@@ -1,0 +1,90 @@
+const tokenPattern = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[^\n]|[^"\\\n])*"|`[^`]*`|'(?:\\[^\n]|[^'\\\n])*'|[\p{L}_][\p{L}\p{Nd}_]*|[^\s]/gu;
+
+type Token = { text: string; start: number; end: number };
+
+function tokens(source: string): Token[] {
+  return [...source.matchAll(tokenPattern)].flatMap(([text], index, matches) => {
+    if (text.startsWith("//") || text.startsWith("/*")) return [];
+    const start = matches[index]!.index;
+    return [{ text, start, end: start + text.length }];
+  });
+}
+
+function literal(text: string): string | undefined {
+  if (text.startsWith("`")) return text.slice(1, -1).replaceAll("\r", "");
+  if (!text.startsWith('"')) return;
+  return text.slice(1, -1).replace(/\\(x[0-9a-f]{2}|u[0-9a-f]{4}|U[0-9a-f]{8}|[0-7]{3}|["\\])/gi, (escape, value: string) => {
+    if (value === '"' || value === "\\") return value;
+    const octal = /^[0-7]/.test(value);
+    const code = Number.parseInt(octal ? value : value.slice(1), octal ? 8 : 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : escape;
+  });
+}
+
+function validModulePath(path: string): boolean {
+  return /^[a-zA-Z0-9][a-zA-Z0-9._~/-]*$/.test(path) && path.split("/").every((part) => part && part !== "." && part !== "..");
+}
+
+function checkModulePath(path: string): void {
+  if (!validModulePath(path)) throw new Error("Invalid Go module path.");
+}
+
+export function modulePath(goMod: string): string | undefined {
+  const match = /^[ \t]*module[ \t]+("(?:\\.|[^"\\\n])*"|`[^`\n]*`|[^\s]+)[ \t]*(?:\/\/[^\n]*)?\r?$/m.exec(goMod);
+  if (!match?.[1]) return;
+  const path = literal(match[1]) ?? match[1];
+  return validModulePath(path) ? path : undefined;
+}
+
+function importSpecs(source: string): Token[] {
+  const all = tokens(source);
+  const specs: Token[] = [];
+  for (let i = 0; i < all.length; i++) {
+    if (all[i]?.text !== "import") continue;
+    const next = all[++i];
+    if (!next) break;
+    if (next.text === "(") {
+      while (++i < all.length && all[i]?.text !== ")") {
+        const spec = all[i]!;
+        if (literal(spec.text) !== undefined) specs.push(spec);
+      }
+    } else {
+      const spec = literal(next.text) === undefined ? all[++i] : next;
+      if (spec && literal(spec.text) !== undefined) specs.push(spec);
+    }
+  }
+  return specs;
+}
+
+export function detectReproModule(source: string, headModule: string): string {
+  if (headModule !== "github.com/expr-lang/expr" && headModule !== "github.com/antonmedv/expr") return headModule;
+  const paths = importSpecs(source).map(({ text }) => literal(text) ?? "");
+  const old = "github.com/antonmedv/expr";
+  return paths.some((path) => path === old || path.startsWith(`${old}/`)) ? old : "github.com/expr-lang/expr";
+}
+
+export function rewriteImports(source: string, from: string, to: string): string {
+  checkModulePath(from);
+  checkModulePath(to);
+  if (from === to) return source;
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const spec of importSpecs(source)) {
+    const path = literal(spec.text)!;
+    if (path !== from && !path.startsWith(`${from}/`)) continue;
+    parts.push(source.slice(cursor, spec.start), JSON.stringify(to + path.slice(from.length)));
+    cursor = spec.end;
+  }
+  return parts.join("") + source.slice(cursor);
+}
+
+export function reproTestName(source: string): string {
+  const all = tokens(source);
+  const names = all.flatMap(({ text }, i) => {
+    const name = all[i + 1]?.text;
+    return text === "func" && name && /^Test(?:[^\p{Ll}][\p{L}\p{Nd}_]*)?$/u.test(name) && all[i + 2]?.text === "("
+      ? [name] : [];
+  });
+  if (names.length !== 1 || !names[0]) throw new Error("Expected exactly one named Go reproduction test.");
+  return names[0];
+}
