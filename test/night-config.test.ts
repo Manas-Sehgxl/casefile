@@ -5,12 +5,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { loadNightConfig, loadNightDirectories } from "../src/night-config.ts";
-import { caseDirectory } from "../src/night-paths.ts";
+import { caseDirectory, confinedDirectory, pathWithin } from "../src/night-paths.ts";
 
 async function setup(t: TestContext) {
   const temp = await mkdtemp(join(tmpdir(), "casefile-config-test-"));
-  t.after(() => rm(temp, { recursive: true, force: true }));
+  const cwd = process.cwd();
+  t.after(async () => { process.chdir(cwd); await rm(temp, { recursive: true, force: true }); });
   const base = await realpath(temp);
+  process.chdir(base);
   const root = join(base, "config");
   const outside = join(base, "outside");
   await Promise.all([mkdir(root), mkdir(outside)]);
@@ -26,6 +28,32 @@ function bothReject(path: string, reason: RegExp): void {
   assert.throws(() => loadNightConfig(path), reason);
   assert.throws(() => loadNightDirectories(path), reason);
 }
+
+test("night config refuses files outside the working directory, including through a symlink", async (t) => {
+  const { root, outside, write } = await setup(t);
+  await write({});
+  const path = join(outside, "night.json");
+  await writeFile(path, "{}");
+  const link = join(root, "linked.json");
+  await symlink(path, link);
+  process.chdir(root);
+  for (const input of [path, "../outside/night.json", link]) {
+    bothReject(input, /must stay inside the current working directory/);
+  }
+});
+
+test("a matching directory name prefix is not enough for containment", async (t) => {
+  const { base } = await setup(t);
+  const root = join(base, "night");
+  const sibling = join(base, "night-other");
+  await Promise.all([mkdir(root), mkdir(sibling)]);
+  const path = join(sibling, "x.json");
+  await writeFile(path, "{}");
+  process.chdir(root);
+  bothReject(path, /must stay inside the current working directory/);
+  assert.throws(() => confinedDirectory(root, path), /must stay inside the config directory/);
+  assert.throws(() => pathWithin(root, "..", "night-other", "x.json"), /Invalid path component/);
+});
 
 test("night config refuses state or runs outside its own directory", async (t) => {
   const { outside, path, write } = await setup(t);

@@ -1,15 +1,14 @@
 import { appendFileSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
 import { loadNightConfig } from "../src/night-config.ts";
-import { pathWithin, resolveNightConfigPath } from "../src/night-paths.ts";
+import { pathWithin } from "../src/night-paths.ts";
 import { writeJson } from "../src/durable.ts";
 import { createPublisher } from "../src/publisher.ts";
 import { runNight } from "../src/night.ts";
 import { RunLog } from "../src/run-log.ts";
 
-const path = resolveNightConfigPath(process.argv[2] ?? "");
-const root = dirname(path);
-const stop = process.argv[3];
+const root = process.cwd();
+const config = loadNightConfig("casefile.config.json");
+const stop = process.argv[2];
 if (stop) {
   const event = RunLog.prototype.event;
   RunLog.prototype.event = function (entry) {
@@ -31,7 +30,7 @@ const fetcher: typeof fetch = async (input) => {
   return Response.json({ total: 0, issues: [] });
 };
 let clock = Date.parse("2030-01-02T00:00:00Z");
-await runNight(loadNightConfig(path), { fetch: fetcher, now: () => clock,
+await runNight(config, { fetch: fetcher, now: () => clock,
   publisher: (target) => ({
     ...createPublisher({ allowedRepos: [target.githubRepo] }),
     async pushFix({ expectedHead }) {

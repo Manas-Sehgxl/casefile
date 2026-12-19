@@ -5,8 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { loadNightConfig } from "../src/night-config.ts";
-import { fixture } from "./crew-fakes.ts";
+import { fixture, loadFixtureConfig } from "./crew-fakes.ts";
 
 const exec = promisify(execFile);
 const night = fileURLToPath(new URL("../src/night.ts", import.meta.url));
@@ -40,10 +39,10 @@ test("prepares distinct release and recent first-parent pairs and retries only u
   }
   await writeFile(join(repoDir, "go.sum"), "sum2\n");
   const headSha = commit("head changes go.sum only");
-  const cfg = loadNightConfig(config);
+  const cfg = loadFixtureConfig(root);
   cfg.targets[0]!.headSha = headSha;
   await writeFile(config, JSON.stringify(cfg));
-  const prepare = () => exec(process.execPath, [night, "prepare", "--config", config], { signal: t.signal });
+  const prepare = () => exec(process.execPath, [night, "prepare", "--config", config], { cwd: root, signal: t.signal });
   const { stdout } = await prepare();
   assert.match(stdout, /6 distinct module pairs; 0 already downloaded/);
   assert.match(stdout, /module pair \d\/6 \[[^\]]+\]: failed/);
@@ -61,15 +60,15 @@ test("prepares distinct release and recent first-parent pairs and retries only u
 });
 
 test("prepares the remaining libraries after a vet build failure and exits unsuccessfully", async (t) => {
-  const { config, commit, repoDir } = await fixture(t, "dry", false);
-  const cfg = loadNightConfig(config);
+  const { root, config, commit, repoDir } = await fixture(t, "dry", false);
+  const cfg = loadFixtureConfig(root);
   const healthy = cfg.targets[0]!;
   await appendFile(join(repoDir, "library.go"), "// broken vet build\n");
   const headSha = commit("broken vet build");
   cfg.targets = [{ ...healthy, name: "kong", headSha }, healthy];
   await writeFile(config, JSON.stringify(cfg));
 
-  await assert.rejects(exec(process.execPath, [night, "prepare", "--config", config], { signal: t.signal }), {
+  await assert.rejects(exec(process.execPath, [night, "prepare", "--config", config], { cwd: root, signal: t.signal }), {
     code: 1, stdout: /sample: offline baseline stored\./,
     stderr: /Could not prepare 1 target\(s\):\nkong: go vet did not complete with usable output: \.\/library\.go:3:1: undefined: missing/,
   });

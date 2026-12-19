@@ -4,6 +4,25 @@ Casefile investigates ordinary Go library bugs in frozen local copies. It tries 
 
 Built with Tirion. Claude Code helped to plan, direct and review the work.
 
+## Pull the plug yourself
+
+On Linux with Node.js 22.18+, Git, `tar`, and `flock`, run `npm ci` once and then:
+
+```sh
+npm run demo
+```
+
+No account, model, key, or container is needed. The real night workflow works through three reports against a tiny Go library with 40 commits and six tags. It uses recorded agent answers and gate responses, and a local bare Git remote with a local pull-request registry. If Go is installed, it runs the library's checks locally with downloads disabled; otherwise, it uses recorded results. The startup banner tells you which edges are in use.
+
+The pauses give you about 90 seconds to stop it. Press Ctrl+C, close the terminal, or kill the Node process and run `npm run demo` again. Completed work stays in `demo/.state`; work interrupted before its result was saved can run again. For a hands-free test:
+
+```sh
+npm run demo -- --reset --kill-at history
+npm run demo -- --fast
+```
+
+The first command kills itself after saving bisect step 3. The second should say it is carrying on from step 4 without repeating steps 1–3. `--fast` skips pauses, and `--reset` clears only the demo. The final check lists durable step counts, the two local pull requests, and the report path. A failed check exits with status 1.
+
 ## The crew
 
 | Agent | Job | Time limit per call |
@@ -19,7 +38,7 @@ Casefile runs the tests and checks history itself. It tests the reproduction thr
 
 1. Use Node.js 22.18 or newer on a POSIX system. Install Git, the GitHub CLI (`gh`), `tar`, Podman, and Tirion. Sign in to GitHub with `gh` and to a working model provider in Tirion. Casefile does not load `.env`.
 2. Run `npm ci` once. Load `docker.io/library/golang:1.26` into Podman before running Casefile. Casefile does not pull the image for you.
-3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. Relative paths use the real location of the regular `.json` config file; `stateDir` and `runsDir` must stay within its directory after resolving symlinks, while each target’s repository and report directory must already exist but may be elsewhere. Keep the repository and its history available for the whole night.
+3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. The regular `.json` config file must be inside the current working directory after resolving symlinks. Relative paths use the config file’s real location; `stateDir` and `runsDir` must be subdirectories of its directory after resolving symlinks, while each target’s repository and report directory must already exist but may be elsewhere. Keep the repository and its history available for the whole night.
 4. Put one JSON file per report in its target's report directory. For example:
 
    ```json
@@ -70,6 +89,30 @@ Use the timestamped directory name for `<night>`. Keep the event journal and `st
 The HTML uses the clock and time zone of the computer that builds it. Commit links use the target’s configured GitHub repository. To preview a six-case night and a twenty-five-case night offline, run `node scripts/render-fixtures.ts` and open the printed file URLs. The Latin-subset fonts and their SIL Open Font License texts are in `assets/fonts/`.
 
 To post the short message, set `CASEFILE_REPORT_WEBHOOK_URL` to a Slack or Discord webhook and add `--send`. Mentions are disabled. The night never posts automatically.
+
+## Score a finished night
+
+After the official night is complete, supply a separate JSON answer file kept outside the repository and Go cache. The crew does not read the answer file.
+
+```sh
+CASEFILE_ANSWERS=/path/to/answers.json npm run score -- prepare --config casefile.config.json
+CASEFILE_ANSWERS=/path/to/answers.json npm run score -- --night <id>
+```
+
+Use `--config FILE` if the night used a different config path. `CASEFILE_ANSWERS` is the only way to supply an answers file. It must be a regular `.json` file and may be outside the working directory. The answers are a JSON array, for example:
+
+```json
+[
+  { "case": "expr-841", "answerable": true, "repoDir": "/path/to/a/full/clone", "fixSha": "0123456789abcdef0123456789abcdef01234567", "testFiles": ["builtin/builtin_test.go"], "note": "" },
+  { "case": "expr-1017", "answerable": false }
+]
+```
+
+The scorer counts the distinct cases in the completed night’s event journal. It compares the named test files against the maintainer commit’s first parent and runs the new or changed `Test` functions on a clean copy of the crew’s saved fix, using the maintainer versions of the listed files. It runs the saved crew reproduction separately on the maintainer fix and on the crew fix. The scorer only gives credit for declining when the crew ended with `cannot_tell`. Reports can set `"hint": true` to mark that they themselves suggested a fix.
+
+`score prepare` downloads the modules required by the maintainer fix commits into the night's shared Go cache. Use the same config for preparation and scoring. The score checks run in Podman with networking disabled and that cache mounted read-only. Missing dependencies or incompatible tests can prevent a comparison. If the crew fix already failed the maintainer tests, missing checks are noted rather than changing the decision to `cannot compare`. If the crew named a culprit, the scorer also checks ancestry and runs the reproduction on that commit’s first parent. Leave `CASEFILE_ANSWERS` unset to run just those history checks.
+
+The score is written to `score.json`, `report.html`, and `report.md` in the night directory. Rebuilding the report does not require the answers file. If scoring is interrupted, rerun the same command to pick up saved checks.
 
 ## Develop
 

@@ -32,8 +32,8 @@ const row = (minute: number, data: Partial<RunEvent>): RunEvent => ({ at: at(min
 function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "casefile-report-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const paths = { nightDir: join(root, night), stateDir: join(root, "state") };
-  mkdirSync(paths.nightDir);
+  const paths = { nightDir: join(root, "runs", night), stateDir: join(root, "state") };
+  mkdirSync(paths.nightDir, { recursive: true });
   function events(entries: RunEvent[], tail = "") {
     writeFileSync(join(paths.nightDir, "events.jsonl"), `${entries.map((entry) => `${JSON.stringify(entry)}\n`).join("")}${tail}`);
   }
@@ -166,9 +166,9 @@ test("CLI rebuilds offline and reports missing values without guessing", (t) => 
   const f = setup(t);
   const entry = fileURLToPath(new URL("../src/report.ts", import.meta.url));
   const config = join(f.root, "report.json");
-  writeFileSync(config, JSON.stringify({ runsDir: ".", stateDir: "state", targets: [{ repoDir: "no checkout" }] }));
+  writeFileSync(config, JSON.stringify({ runsDir: "runs", stateDir: "state", targets: [{ repoDir: "no checkout" }] }));
   const args = [entry, night, "--config", config];
-  const result = execFileSync(process.execPath, args, { encoding: "utf8" });
+  const result = execFileSync(process.execPath, args, { cwd: f.root, encoding: "utf8" });
   assert.match(result, /Wrote/);
   assert.match(readFileSync(join(f.paths.nightDir, "report.html"), "utf8"), /<footer[^>]*><p>There are no saved records for this night/);
   assert.match(readFileSync(join(f.paths.nightDir, "report-message.txt"), "utf8"), /Totals are unknown/);

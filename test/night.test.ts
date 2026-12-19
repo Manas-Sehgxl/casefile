@@ -13,9 +13,9 @@ let compileCache: string;
 before(async () => { compileCache = await mkdtemp(join(tmpdir(), "casefile-test-cache-")); });
 after(() => rm(compileCache, { recursive: true, force: true }));
 
-async function run(config: string, signal: AbortSignal, stop?: string) {
-  const child = spawn(process.execPath, [worker, config, ...(stop ? [stop] : [])], {
-    stdio: ["ignore", "pipe", "pipe"], signal, killSignal: "SIGKILL", env: { ...process.env, NODE_COMPILE_CACHE: compileCache },
+async function run(cwd: string, signal: AbortSignal, stop?: string) {
+  const child = spawn(process.execPath, [worker, ...(stop ? [stop] : [])], {
+    cwd, stdio: ["ignore", "pipe", "pipe"], signal, killSignal: "SIGKILL", env: { ...process.env, NODE_COMPILE_CACHE: compileCache },
   });
   let diagnostics = "";
   child.stdout.on("data", (data: Buffer) => { diagnostics += data.toString(); });
@@ -44,7 +44,7 @@ describe("night outcomes", { concurrency: 4 }, () => {
 for (const [mode, publish, outcome] of scenarios) {
   test(`night: ${mode}`, { timeout: 35_000 }, async (t) => {
     const f = await fixture(t, mode, publish);
-    const diagnostics = await run(f.config, t.signal);
+    const diagnostics = await run(f.root, t.signal);
     const state = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
     assert.equal(state.outcome, outcome, `${diagnostics}\n${JSON.stringify(state)}`);
     const calls = (await readFile(join(f.root, "calls"), "utf8")).trim().split("\n");
@@ -122,8 +122,8 @@ const stops = ["read:Started", "reproduce:Attempt 1", "challenge:same_bug", "his
 test("night resumes across SIGKILL at every case step", { timeout: 58_000 }, async (t) => {
   const [control, restarted] = await Promise.all([fixture(t, "happy", true), fixture(t, "happy", true)]);
   async function finish(f: typeof control, checkpoints: readonly string[]) {
-    for (const stop of checkpoints) await run(f.config, t.signal, stop);
-    const diagnostics = await run(f.config, t.signal);
+    for (const stop of checkpoints) await run(f.root, t.signal, stop);
+    const diagnostics = await run(f.root, t.signal);
     const state = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
     assert.equal(state.outcome, "fixed", diagnostics);
     assert.equal(state.history?.kind, "culprit");
@@ -140,14 +140,14 @@ test("night resumes across SIGKILL at every case step", { timeout: 58_000 }, asy
 
 test("a crash after completion and a report write failure leave the night intact", { timeout: 35_000 }, async (t) => {
   const f = await fixture(t, "decline", false);
-  await run(f.config, t.signal, "night:Night complete");
+  await run(f.root, t.signal, "night:Night complete");
   assert.equal((JSON.parse(await readFile(f.state, "utf8")) as CaseState).outcome, "cannot_tell");
   assert.equal(await readFile(join(f.root, "calls"), "utf8"), "read\n");
   const [id] = await readdir(join(f.root, "runs"));
   const night = join(f.root, "runs", id!);
   await mkdir(join(night, "report.html"));
   const journal = await readFile(join(night, "events.jsonl"), "utf8");
-  const diagnostics = await run(f.config, t.signal);
+  const diagnostics = await run(f.root, t.signal);
   assert.match(diagnostics, /Could not write the morning report/);
   assert.equal(await readFile(join(night, "events.jsonl"), "utf8"), journal);
   assert.equal(await readFile(join(f.root, "reporter-calls"), "utf8"), "one\n");
@@ -163,8 +163,8 @@ describe("case errors", { concurrency: 3 }, () => {
   ] as const) {
     test(mode, { timeout: 30_000 }, async (t) => {
       const f = await fixture(t, mode, false);
-      if (mode === "infra-once") await run(f.config, t.signal, `${step}:Retrying once`);
-      await run(f.config, t.signal);
+      if (mode === "infra-once") await run(f.root, t.signal, `${step}:Retrying once`);
+      await run(f.root, t.signal);
       const first = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
       const second = JSON.parse(await readFile(join(dirname(dirname(f.state)), "sample-1001", "case.json"), "utf8")) as CaseState;
       assert.equal(first.outcome, mode === "infra-once" ? "reproduction_disputed" : "error");

@@ -6,6 +6,14 @@ import { after } from "node:test";
 import type { TestContext } from "node:test";
 import { executable } from "./fake-gh.ts";
 import { resolveProgram } from "../src/programs.ts";
+import { loadNightConfig } from "../src/night-config.ts";
+
+export function loadFixtureConfig(root: string): ReturnType<typeof loadNightConfig> {
+  const cwd = process.cwd();
+  process.chdir(root);
+  try { return loadNightConfig("casefile.config.json"); }
+  finally { process.chdir(cwd); }
+}
 
 const shared = String.raw`
 const assert = require('node:assert/strict');

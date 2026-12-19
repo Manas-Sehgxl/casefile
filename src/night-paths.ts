@@ -1,5 +1,5 @@
 import { lstatSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { missing } from "./durable.ts";
 import { checkPath } from "./history-git.ts";
 
@@ -21,21 +21,23 @@ function canonicalPath(path: string): string {
   return join(realpathSync.native(ancestor), ...suffix.reverse());
 }
 
-export function resolveNightConfigPath(path: string): string {
+export function resolveNightConfigPath(input: string): string {
+  checkPath(input);
+  const base = realpathSync.native(process.cwd());
+  const path = realpathSync.native(resolve(base, input));
+  if (!path.startsWith(base + sep)) throw new Error("Config must stay inside the current working directory.");
   checkPath(path);
-  const config = realpathSync.native(path);
-  checkPath(config);
-  if (!config.endsWith(".json") || !statSync(config).isFile()) throw new Error("Expected a regular .json config file.");
-  return config;
+  if (!path.endsWith(".json") || !statSync(path).isFile()) throw new Error("Expected a regular .json config file.");
+  return path;
 }
 
 export function confinedDirectory(root: string, input: string): string {
   checkPath(input);
-  const path = canonicalPath(resolve(root, input));
-  const suffix = relative(root, path);
-  if (isAbsolute(suffix) || suffix === ".." || suffix.startsWith(`..${sep}`)) {
-    throw new Error("State and run directories must stay inside the config directory.");
-  }
+  const outside = "State and run directories must stay inside the config directory.";
+  let path = resolve(root, input);
+  if (!path.startsWith(root + sep)) throw new Error(outside);
+  path = canonicalPath(path);
+  if (!path.startsWith(root + sep)) throw new Error(outside);
   checkPath(path);
   if (exists(path) && !statSync(path).isDirectory()) throw new Error("Expected a directory.");
   return path;
@@ -47,6 +49,7 @@ export function pathWithin(root: string, ...parts: string[]): string {
     if (part === "." || part === ".." || basename(part) !== part || isAbsolute(part)) throw new Error("Invalid path component.");
   }
   const path = resolve(root, ...parts);
+  if (!path.startsWith(root + sep)) throw new Error("Managed path must stay inside its root.");
   if (canonicalPath(path) !== path) throw new Error("Unexpected symbolic link in managed path.");
   return path;
 }

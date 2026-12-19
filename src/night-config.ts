@@ -1,4 +1,4 @@
-import { readdirSync, realpathSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { readText } from "./durable.ts";
 import { dirname, resolve } from "node:path";
 import { checkPath, checkSha } from "./history-git.ts";
@@ -80,6 +80,13 @@ export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir"
   return nightDirectories(root, row);
 }
 
+export function reportDirectories(config?: string): Pick<NightConfig, "stateDir" | "runsDir"> {
+  if (config !== undefined) return loadNightDirectories(config);
+  const name = "casefile.config.json";
+  if (lstatSync(name, { throwIfNoEntry: false })) return loadNightDirectories(name);
+  return nightDirectories(realpathSync.native(process.cwd()), {});
+}
+
 export function loadNightConfig(path: string): NightConfig {
   const { root, row } = readConfig(path);
   if (!Array.isArray(row.targets) || !row.targets.length) throw new Error("Expected at least one target.");
@@ -109,7 +116,8 @@ export function reportsFor(target: Target, invalid: () => void): Report[] {
       const createdAt = text(row.createdAt, "createdAt", 40);
       if (!/^\d{4}-\d{2}-\d{2}T/.test(createdAt) || !Number.isFinite(Date.parse(createdAt))) throw new Error("Invalid report date.");
       reports.push({ number: number(row.number, "issue number", 1, Number.MAX_SAFE_INTEGER),
-        title: text(row.title, "title", 1_000), body: text(row.body, "body", 100_000), createdAt });
+        title: text(row.title, "title", 1_000), body: text(row.body, "body", 100_000), createdAt,
+        ...(row.hint === true && { hint: true as const }) });
     } catch { invalid(); }
   }
   reports.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.number - b.number);

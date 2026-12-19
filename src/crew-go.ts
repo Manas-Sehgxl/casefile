@@ -19,14 +19,15 @@ export interface CrewGo {
   timeoutMs: number;
   concurrency: number;
   signal?: AbortSignal;
+  runner?: typeof runGo;
 }
 
 export interface Baseline { failures: string[]; vet: VetFinding[] }
 export const testName = "TestCasefileRepro";
 export const regressionName = "TestReportedRegression";
 
-export async function go(args: string[], dir: string, options: CrewGo): Promise<GoRunResult> {
-  const result = await runGo(args, { ...options, dir, maxOutputBytes: 64 * 1024 * 1024 });
+export async function go(args: string[], dir: string, options: CrewGo, download = false): Promise<GoRunResult> {
+  const result = await (options.runner ?? runGo)(args, { ...options, dir, download, maxOutputBytes: 64 * 1024 * 1024 });
   if (result.exitCode === 125 && !result.timedOut) throw new Error("Podman did not start the Go container.");
   return result;
 }

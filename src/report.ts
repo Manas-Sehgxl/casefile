@@ -1,18 +1,19 @@
-import { lstatSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { confinedDirectory, pathWithin } from "./night-paths.ts";
+import { pathWithin } from "./night-paths.ts";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { durableWrite } from "./durable.ts";
-import { loadNightDirectories } from "./night-config.ts";
+import { durableWrite, readJson } from "./durable.ts";
+import { reportDirectories } from "./night-config.ts";
 import { readReportData } from "./report-data.ts";
 import type { ReportData, ReportPaths } from "./report-data.ts";
 import { renderReportHtml } from "./report-html.ts";
 import { renderReportMarkdown, renderReportMessage, sendReportMessage } from "./report-text.ts";
 import type { RunLog } from "./run-log.ts";
+import type { Score } from "./score-data.ts";
 
-export function writeNightReport(paths: ReportPaths): ReportData {
+export function writeNightReport(paths: ReportPaths, score?: Score): ReportData {
   const data = readReportData(paths);
+  if (score) data.score = score;
   durableWrite(pathWithin(paths.nightDir, "report.html"), renderReportHtml(data));
   durableWrite(pathWithin(paths.nightDir, "report.md"), renderReportMarkdown(data));
   durableWrite(pathWithin(paths.nightDir, "report-message.txt"), renderReportMessage(data));
@@ -38,20 +39,13 @@ export async function finishNightReport(paths: ReportPaths, log: RunLog, titleTi
   catch { console.error("Could not write the morning report. The night data is intact. Rebuild it with npm run report."); }
 }
 
-function directories(config: string | undefined) {
-  const name = config ?? "casefile.config.json";
-  if (config !== undefined || lstatSync(name, { throwIfNoEntry: false })) return loadNightDirectories(name);
-  const root = realpathSync(".");
-  return { runsDir: confinedDirectory(root, "runs"), stateDir: confinedDirectory(root, ".casefile") };
-}
-
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { config: { type: "string" }, send: { type: "boolean" } } });
   const [id] = positionals;
   if (positionals.length !== 1 || !id || !/^\d{8}T\d{9}Z$/.test(id)) throw new Error("Usage: npm run report -- <night> [--config FILE] [--send]");
-  const { runsDir, stateDir } = directories(values.config);
+  const { runsDir, stateDir } = reportDirectories(values.config);
   const nightDir = pathWithin(runsDir, id);
-  const data = writeNightReport({ nightDir, stateDir });
+  const data = writeNightReport({ nightDir, stateDir }, readJson<Score>(pathWithin(nightDir, "score.json")));
   console.log(`Wrote ${id}/report.html, report.md and report-message.txt.`);
   if (values.send) {
     const url = process.env.CASEFILE_REPORT_WEBHOOK_URL;

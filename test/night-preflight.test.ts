@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { loadNightConfig } from "../src/night-config.ts";
 import { runNight } from "../src/night.ts";
 import { preflightNight } from "../src/night-preflight.ts";
-import { fixture } from "./crew-fakes.ts";
+import { fixture, loadFixtureConfig } from "./crew-fakes.ts";
 
 const exists: typeof fetch = async (input) => {
   const url = new URL(String(input));
@@ -15,8 +14,8 @@ const exists: typeof fetch = async (input) => {
 };
 
 test("preflight stops before creating a night and warns only on inconclusive app evidence", async (t) => {
-  const { root, config: path, git } = await fixture(t, "", false);
-  const config = loadNightConfig(path);
+  const { root, git } = await fixture(t, "", false);
+  const config = loadFixtureConfig(root);
   const modeFile = join(root, "mode");
   for (const [mode, message] of [
     ["missing-github", /GitHub repository crew\/fixture is not reachable/],

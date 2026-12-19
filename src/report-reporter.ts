@@ -9,7 +9,7 @@ import type { ReportData } from "./report-data.ts";
 import type { RunLog } from "./run-log.ts";
 import { runTirion } from "./tirion.ts";
 
-const schema = { type: "object", properties: { title: { type: "string", maxLength: 80 } }, required: ["title"], additionalProperties: false };
+const schema = { type: "object", properties: { title: { type: "string" } }, required: ["title"], additionalProperties: false };
 
 async function askReporter(dir: string, plainTitle: string, timeoutMs: number, log: RunLog, caseId: string, signal?: AbortSignal): Promise<string | undefined> {
   const result = await journaledResult({ dir, note: (message, activity) => log.event({ caseId, step: "finish", message, activity }),
