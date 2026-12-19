@@ -1,0 +1,23 @@
+{
+  "name": "casefile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A text-only Omega agent backed by the Tirion CLI",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "hello": "node src/hello.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}
