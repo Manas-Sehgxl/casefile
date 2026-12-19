@@ -1,17 +1,20 @@
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { dirname, join } from "node:path";
 import type { Candidate, CaseContext } from "./case-state.ts";
 import { runWorker } from "./crew-agents.ts";
 import { commitFix, copyFix, crewGit, fixChanges, freshCheckout, installRepro, snapshot } from "./crew-checkout.ts";
 import type { Snapshot } from "./crew-checkout.ts";
 import { fullSuite, go, regressionName, reproRun, testFailures } from "./crew-go.ts";
 import { readJson, writeJson } from "./durable.ts";
+import { newVetFindings, vetFindings } from "./go-vet.ts";
+import { unknownHistory } from "./history.ts";
 import { fixPrompt } from "./prompts/crew.ts";
 import { writeRegression } from "./regression.ts";
 
 async function origin(ctx: CaseContext): Promise<string> {
   const { state, options } = ctx;
-  if (state.history?.kind === "always_broken") return "always broken";
+  if (state.history?.kind === "always_broken") return "The bug appeared in the oldest release tested.";
+  if (state.history?.kind === "history_unknown") return unknownHistory(state.history.untestableReleases);
   if (state.history?.kind !== "culprit") return "No single culprit established.";
   return (await crewGit(state.target.repoDir, ["show", "--format=short", "--no-ext-diff", "--no-textconv", state.history.sha, "--"], options.signal)).slice(0, 20_000);
 }
@@ -83,11 +86,12 @@ async function verify(ctx: CaseContext, attempt: number): Promise<string> {
     const result = await withCandidate(ctx, `verify-repro-${attempt}-${i}`, (dir) => reproRun(dir, ctx.options.go, regression.name, regression.dir));
     if (result.verdict.kind !== "good") return `Fixed reproduction check ${i} was ${result.verdict.kind}.\n${result.output}`;
   }
-  const dirs = new Set(ctx.state.candidate!.changes.filter((name) => name.endsWith(".go")).map(posix.dirname));
-  dirs.add(regression.dir);
-  const vet = await withCandidate(ctx, `vet-${attempt}`, (dir) => go(["vet", ...[...dirs].map((name) => `./${name}`)], dir, ctx.options.go));
-  if (vet.exitCode !== 0 || vet.timedOut) return `go vet failed.\n${vet.output.slice(-12_000)}`;
   const baseline = await ctx.options.baseline();
+  const vet = await withCandidate(ctx, `vet-full-${attempt}`, (dir) => go(["vet", "./..."], dir, ctx.options.go));
+  let newFindings: string[];
+  try { newFindings = newVetFindings(baseline.vet, vetFindings(vet)); }
+  catch { return "go vet did not complete with usable output."; }
+  if (newFindings.length) return `New go vet findings:\n${newFindings.slice(0, 30).join("\n")}`;
   const suite = await withCandidate(ctx, `suite-${attempt}`, (dir) => fullSuite(dir, ctx.options.go));
   let failures: string[];
   try { failures = testFailures(suite); }

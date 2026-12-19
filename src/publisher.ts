@@ -1,7 +1,7 @@
 import { checkBranch, command, github, repoName } from "./publisher-command.ts";
 import { checkLocalPath, pushFix } from "./publisher-git.ts";
 import type { PushFixOptions } from "./publisher-git.ts";
-import { asRecord, checkPrNumber, checkSha, neutraliseGitHub, oneLine } from "./publish-values.ts";
+import { asRecord, checkPrNumber, checkSha, isSonarApp, neutraliseGitHub, oneLine } from "./publish-values.ts";
 import { isGatePass } from "./sonar.ts";
 import type { GateCheck, GatePass } from "./sonar.ts";
 
@@ -107,7 +107,7 @@ async function findCheck(repo: string, headSha: string, signal?: AbortSignal): P
   });
   const checks = pages(result).flatMap((page) => pages(asRecord(page)?.check_runs)).map(asRecord);
   const matches = checks.filter((check) => check?.name === "SonarCloud Code Analysis"
-    && check.head_sha === headSha && asRecord(check.app)?.slug === "sonarcloud");
+    && check.head_sha === headSha && isSonarApp(asRecord(check.app)?.slug));
   const check = matches.length === 1 ? matches[0] : undefined;
   if (check?.status !== "completed") return undefined;
   if (check.conclusion === "success") return { headSha, status: "passed" };

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { readCase } from "./case-state.ts";
 import type { CaseState, Outcome } from "./case-state.ts";
 import { missing } from "./durable.ts";
+import { unknownHistory } from "./history.ts";
 import { asRecord, checkPrNumber } from "./publish-values.ts";
 import { repoName } from "./publisher-command.ts";
 import type { Verdict } from "./verdict.ts";
@@ -124,6 +125,7 @@ function culprit(history: CaseState["history"], repo: unknown): ReportCase["culp
 
 function historyStatus(history: CaseState["history"], found: ReportCase["culprit"]): string {
   if (found) return `The crew found ${found.sha.slice(0, 7)}.`;
+  if (history?.kind === "history_unknown") return unknownHistory(history.untestableReleases);
   if (history?.kind === "always_broken") return "The bug appeared in the oldest release the crew could test.";
   if (history?.kind === "suspects") return "The crew could not identify a single culprit.";
   if (history?.kind === "not_reproduced") return "The bug did not appear in the latest version tested.";

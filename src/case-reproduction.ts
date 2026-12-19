@@ -6,7 +6,7 @@ import { freshCheckout, readRepro, ReproContractError, snapshot } from "./crew-c
 import type { Snapshot } from "./crew-checkout.ts";
 import { clearHistoryCheckouts, reproAt } from "./crew-go.ts";
 import { readJson, writeJson } from "./durable.ts";
-import { findCulprit } from "./history.ts";
+import { findCulprit, unknownHistory } from "./history.ts";
 import { reproducePrompt } from "./prompts/crew.ts";
 
 export async function readStep(ctx: CaseContext): Promise<void> {
@@ -82,6 +82,11 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
   const target = state.target;
   const source = state.repro.source;
   let bisectStep = 0;
+  let untestable = 0;
+  const flush = () => {
+    if (untestable > 3) options.event("history", `${untestable - 3} more releases untestable.`);
+    untestable = 0;
+  };
   const history = await findCulprit({ repoDir: target.repoDir, headSha: target.headSha, repro: source,
     concurrency: options.go.concurrency, signal: options.signal, journalPath: join(options.dir, "history.jsonl"),
     async run(sha) {
@@ -91,12 +96,16 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
     onRange(range) { options.event("history", "Recorded the bisect range.", { range }); },
     onEvent(bisect) {
       const { phase, remaining, sha, tag, verdict, cached } = bisect;
+      if (phase === "release" && verdict.kind === "untestable") untestable++;
+      else flush();
       const short = sha.slice(0, 7);
       let label = `head ${short}`;
       if (phase === "release") label = `release ${tag}`;
       if (phase === "bisect") label = `bisect step ${++bisectStep}, ${remaining} commits left, ${short}`;
-      options.event("history", `${label} ${verdict.kind}${cached ? " (cached)" : ""}`, { bisect });
+      options.event("history", `${label} ${verdict.kind}${cached ? " (cached)" : ""}`, { bisect, journalOnly: untestable > 3 });
     },
   });
+  flush();
+  if (history.kind === "history_unknown") options.event("history", unknownHistory(history.untestableReleases));
   ctx.save({ history, feedback: "" });
 }

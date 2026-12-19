@@ -13,11 +13,11 @@ Built with Tirion. Claude Code helped to plan, direct and review the work.
 | Skeptic | Checks that the test matches the report. | `askMs` |
 | Fixer | Tries to fix the cause without weakening existing tests. | `workMs` |
 
-Casefile runs the tests and checks history itself. It tests the reproduction three times at the frozen head. It checks a candidate with the reproduction, `go vet`, and the test suite against the baseline.
+Casefile runs the tests and checks history itself. It tests the reproduction three times at the frozen head. It checks a candidate with the reproduction, then compares `go vet` findings and test failures against the baseline. Existing findings don’t reject a fix; an additional occurrence does.
 
 ## Prepare a night
 
-1. Use Node.js 22.18 or newer on a POSIX system. Install Git, `tar`, Podman, and Tirion. Sign in to a working model provider in Tirion. Casefile does not load `.env`.
+1. Use Node.js 22.18 or newer on a POSIX system. Install Git, the GitHub CLI (`gh`), `tar`, Podman, and Tirion. Sign in to GitHub with `gh` and to a working model provider in Tirion. Casefile does not load `.env`.
 2. Run `npm ci` once. Load `docker.io/library/golang:1.26` into Podman before running Casefile. Casefile does not pull the image for you.
 3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. Paths are relative to the config file. Keep the repository and its history available for the whole night.
 4. Put one JSON file per report in its target's report directory. For example:
@@ -26,7 +26,7 @@ Casefile runs the tests and checks history itself. It tests the reproduction thr
    { "number": 123, "title": "Option has no effect", "body": "Expected one but got zero after enabling the option.", "createdAt": "2026-01-01T00:00:00Z" }
    ```
 
-5. Prepare the Go module cache and the baseline. This is the step that can download Go dependencies. The baseline runs offline.
+5. Prepare the Go module cache and the baseline. This downloads distinct root `go.mod`/`go.sum` pairs from the frozen head, reachable release tags, and first-parent history between the newest 12 releases and the head. The baseline runs offline. Failed historical downloads are reported and retried on the next preparation; successful pairs are reused.
 
    ```sh
    npm run prepare-night -- --config casefile.config.json
@@ -41,11 +41,11 @@ npm run status -- --config casefile.config.json
 
 `npm run night` does not install packages. The crew takes the oldest pending report first. Set `minHours` to keep the night open for new report files after the backlog clears. A dry run (`publish: false`) does not push, open a pull request, or check the gate. A fix that passes local checks in a dry run ends as `fix_unchecked`, not `fixed`.
 
-For a publishing run, set `publish: true` before starting. Set `githubRepo` to your own fork or mirror, not the upstream repository. Sign in with `gh` and give that account permission to push and manage pull requests in the configured repository. Set `sonarProjectKey` to the SonarQube Cloud project that analyzes its pull requests. Set `SONAR_TOKEN` if the project needs it. The night uses the model provider and, when publishing, GitHub and SonarQube Cloud. Podman runs the night's Go checks without network access.
+For a publishing run, set `publish: true` before starting. Set `githubRepo` to your own fork or mirror, not the upstream repository. Sign in with `gh` and give that account permission to push and manage pull requests in the configured repository. Set `sonarProjectKey` to the SonarQube Cloud project that analyzes its pull requests. Set `SONAR_TOKEN` if the project needs it. Before starting a new night, Casefile uses `gh` and SonarQube Cloud to verify each configured GitHub fork or mirror and SonarQube project, even in a dry run. For a manually mirrored repository, set its local `origin` to the mirror and `upstream` to the original GitHub repository. A publishing run also checks for a SonarQube app suite on the default branch and warns if it cannot verify the suite. Podman runs the night's Go checks without network access.
 
 ## Logs and restarts
 
-Each night writes `night.log` and `events.jsonl` in a timestamped directory under `runsDir`. The log names the case, step, activity, and outcome. It records model token counts when available. For example:
+Each night writes `night.log` and `events.jsonl` in a timestamped directory under `runsDir`. The log names the case, step, activity, and outcome. It records model token counts when available. The human log summarizes runs of untestable releases after the first three and logs gate waits once a minute after the initial wait message. The journal keeps individual release results and gate activity transitions for the report’s timing. For example:
 
 ```text
 00:00:00  sample-123      read       work    Started.
@@ -65,7 +65,7 @@ npm run report -- <night>
 npm run report -- <night> --config casefile.config.json
 ```
 
-Use the timestamped directory name for `<night>`. Keep the event journal and `stateDir/cases`; the rebuild reads them without Git, the model, or network access. Older journals may lack the original bisect range or stop markers. The report identifies missing evidence instead of estimating it from log messages.
+Use the timestamped directory name for `<night>`. Keep the event journal and `stateDir/cases`; the rebuild reads them without Git, the model, or network access. Older journals may lack the original bisect range or stop markers. The report identifies missing evidence instead of estimating it from log messages. If no older release was testable, it reports `history_unknown` rather than treating the bug as always broken.
 
 The HTML uses the clock and time zone of the computer that builds it. Commit links use the target’s configured GitHub repository. To preview a six-case night and a twenty-five-case night offline, run `node scripts/render-fixtures.ts` and open the printed file URLs. The Latin-subset fonts and their SIL Open Font License texts are in `assets/fonts/`.
 

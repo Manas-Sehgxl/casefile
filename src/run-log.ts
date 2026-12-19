@@ -9,6 +9,7 @@ export interface CaseEventDetails {
   activity?: "work" | "waiting";
   bisect?: HistoryEvent;
   range?: readonly string[];
+  journalOnly?: boolean;
 }
 
 export interface RunEvent extends CaseEventDetails {
@@ -49,7 +50,7 @@ export class RunLog {
     const events = repairJournal(this.path) as RunEvent[];
     this.last = events.at(-1);
     this.reporting = events.some(({ kind }) => kind === "reporting");
-    const lines = events.map(line);
+    const lines = events.filter(({ journalOnly }) => !journalOnly).map(line);
     durableWrite(this.human, lines.length ? `${lines.join("\n")}\n` : "");
     for (const event of events) if (event.caseId && event.call) this.count(event.caseId, event.call);
   }
@@ -57,7 +58,7 @@ export class RunLog {
   event(event: Omit<RunEvent, "at">): void {
     const entry = { ...event, at: new Date(this.clock()).toISOString(), message: safe(event.message) };
     appendLine(this.path, JSON.stringify(entry));
-    appendLine(this.human, line(entry));
+    if (!entry.journalOnly) appendLine(this.human, line(entry));
   }
 
   tokens(caseId: string, step: Step, id: string, usage: TirionUsage): void {

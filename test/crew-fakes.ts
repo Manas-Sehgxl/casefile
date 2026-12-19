@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { after } from "node:test";
 import type { TestContext } from "node:test";
 import { executable } from "./fake-gh.ts";
 import { resolveProgram } from "../src/programs.ts";
@@ -24,6 +25,7 @@ if (name === 'reporter') appendFileSync(join(__dirname, 'reporter-calls'), 'one\
 else count(name);
 const counts = readFileSync(join(__dirname, 'calls'), 'utf8').trim().split('\n');
 const attempts = counts.filter((entry) => entry === name).length;
+if (name === 'fix' && mode === 'gate-unavailable') assert.match(prompt, /History unknown:.*6 untestable releases/);
 const later = name === 'read' && prompt.includes('Later report');
 if (mode === 'refused-' + name && !later) {
   const error = 'cyber_policy: flagged /home/private/token';
@@ -68,9 +70,25 @@ const podman = shared + String.raw`
 assert.equal(flag('--network'), args.includes('download') ? 'bridge' : 'none');
 if (!args.includes('download')) assert.ok(args.includes('GOPROXY=off'));
 const dir = flag('-v').slice(0, -':/work'.length);
-const bad = readFileSync(join(dir, 'library.go'), 'utf8').includes('Bug = true');
-if (args.includes('download')) return count('download');
-if (args.includes('vet')) return count('vet');
+if (args.includes('download')) {
+  const mod = /\/\/ (\w+)/.exec(readFileSync(join(dir, 'go.mod'), 'utf8'))?.[1] ?? 'head';
+  const sum = require('node:fs').existsSync(join(dir, 'go.sum')) ? readFileSync(join(dir, 'go.sum'), 'utf8').trim() : '-';
+  count('download:' + mod + ':' + sum);
+  if (mod === 'failure') process.exitCode = 1;
+  return;
+}
+const library = readFileSync(join(dir, 'library.go'), 'utf8');
+const bad = library.includes('Bug = true');
+if (args.includes('vet')) {
+  count('vet');
+  assert.equal(args.at(-1), './...');
+  if (mode === 'dry' || mode === 'limit') {
+    console.error('# example.invalid/fixture\nlibrary_test.go:' + (bad ? 10 : 20) + ':3: old problem');
+    if (library.includes('attempt 1')) console.error('library_test.go:21:3: old problem');
+    process.exitCode = 1;
+  }
+  return;
+}
 if (args.includes('-run')) {
   const Test = flag('-run').slice(1, -1);
   const regression = Test !== 'TestCasefileRepro';
@@ -84,6 +102,11 @@ if (args.includes('-run')) {
   }
   count((regression ? 'verify' : 'repro') + ':' + (bad ? 'bad' : 'good'));
   output({ Action: 'run', Package, Test });
+  if (!bad && !regression && mode === 'gate-unavailable') {
+    output({ Action: 'build-fail', Package, FailedBuild: Package });
+    process.exitCode = 1;
+    return;
+  }
   if (bad && mode !== 'no-repro') output({ Action: 'output', Package, Test, Output: 'CASEFILE_BUG: fake symptom' });
   output({ Action: bad ? 'fail' : 'pass', Package, Test });
   process.exitCode = bad ? 1 : 0;
@@ -109,7 +132,15 @@ if (args[0] === 'pr') {
 }
 const [method, endpoint] = args.slice(4, 6);
 const repo = 'crew/fixture';
-if (endpoint === 'repos/' + repo) return output({ full_name: repo, default_branch: 'main' });
+if (endpoint === 'repos/' + repo) {
+  if (mode === 'missing-github') process.exit(1);
+  return output({ full_name: repo, default_branch: 'main', fork: mode !== 'upstream' });
+}
+if (endpoint === 'repos/' + repo + '/git/ref/heads/main') return output({ object: { sha: 'a'.repeat(40) } });
+if (endpoint === 'repos/' + repo + '/commits/' + 'a'.repeat(40) + '/check-suites') {
+  if (mode === 'unknown-app') process.exit(1);
+  return output([{ check_suites: [{ app: { slug: mode === 'missing-app' ? 'another-app' : 'sonarqubecloud' } }] }]);
+}
 if (method === 'GET' && endpoint.endsWith('/pulls')) {
   const old = { number: 1, draft: false, state: 'closed', base: { repo: { full_name: repo } },
     head: { ref: 'casefile/sample-1000', repo: { full_name: repo }, sha: 'a'.repeat(40) } };
@@ -135,31 +166,50 @@ if (method === 'PATCH') {
 assert.fail(args.join(' '));
 `;
 
-export async function fixture(t: TestContext, mode: string, publish: boolean) {
-  const root = await mkdtemp(join(tmpdir(), "casefile-night-test-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const repoDir = join(root, "repo");
-  const reportsDir = join(root, "reports");
-  const realGit = resolveProgram("git");
-  await mkdir(repoDir);
-  await mkdir(reportsDir);
+function localGit(repoDir: string, realGit: string) {
   const run = (...args: string[]) => execFileSync(realGit, args, { cwd: repoDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  run("init", "-qb", "main", "--template=");
-  await writeFile(join(repoDir, "go.mod"), "module example.invalid/fixture\n\ngo 1.22\n");
-  await writeFile(join(repoDir, "library.go"), "package fixture\nconst Bug = false\n");
-  await writeFile(join(repoDir, "library_test.go"), "package fixture\n");
   const commit = (text: string) => {
     run("add", ".");
     run("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--no-gpg-sign", "-qm", text);
     return run("rev-parse", "HEAD");
   };
-  commit("good");
+  return { run, commit };
+}
+
+async function seedRepo(realGit: string) {
+  const repoDir = await mkdtemp(join(tmpdir(), "casefile-test-seed-"));
+  after(() => rm(repoDir, { recursive: true, force: true }));
+  const { run, commit } = localGit(repoDir, realGit);
+  run("init", "-qb", "main", "--template=");
+  await writeFile(join(repoDir, "go.mod"), "module example.invalid/fixture\n\ngo 1.22\n");
+  await writeFile(join(repoDir, "library.go"), "package fixture\nconst Bug = false\n");
+  await writeFile(join(repoDir, "library_test.go"), "package fixture\n");
+  const good = commit("good");
   run("tag", "v1.0.0");
   await writeFile(join(repoDir, "library.go"), "package fixture\nconst Bug = true\n");
   const culprit = commit("regression");
   await writeFile(join(repoDir, "other"), "unchanged\n");
   const headSha = commit("head");
   run("branch", "casefile/sample-1000", headSha);
+  return { repoDir, good, culprit, headSha };
+}
+
+let seed: ReturnType<typeof seedRepo> | undefined;
+
+export async function fixture(t: TestContext, mode: string, publish: boolean) {
+  const realGit = resolveProgram("git");
+  const base = await (seed ??= seedRepo(realGit));
+  const root = await mkdtemp(join(tmpdir(), "casefile-night-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const repoDir = join(root, "repo");
+  const reportsDir = join(root, "reports");
+  const { headSha, culprit } = base;
+  const { run, commit } = localGit(repoDir, realGit);
+  await Promise.all([cp(base.repoDir, repoDir, { recursive: true }), mkdir(reportsDir)]);
+  if (mode === "gate-unavailable") {
+    for (let i = 1; i <= 5; i++) run("tag", `v1.${i}.0`, base.good);
+    run("tag", "v2.0.0");
+  }
   await writeFile(join(reportsDir, "1000.json"), JSON.stringify({ number: 1000, title: "Wrong answer", body: "Expected one but got zero", createdAt: "2026-01-01T00:00:00Z" }));
   if (mode.startsWith("infra-") || mode.startsWith("refused-")) {
     await writeFile(join(reportsDir, "1001.json"), JSON.stringify({ number: 1001, title: "Later report", body: "No detail", createdAt: "2026-01-02T00:00:00Z" }));
@@ -171,5 +221,5 @@ export async function fixture(t: TestContext, mode: string, publish: boolean) {
     publish, executables: { tirion: join(root, "tirion"), podman: join(root, "podman"), gh: join(root, "gh"), git: realGit },
     timeouts: { askMs: 12_000, workMs: 18_000, goMs: 12_000, gateMs: 1_500, pollMs: 20 },
   }));
-  return { root, config, culprit, state: join(root, ".casefile", "cases", "sample-1000", "case.json") };
+  return { root, config, culprit, commit, git: run, repoDir, state: join(root, ".casefile", "cases", "sample-1000", "case.json") };
 }

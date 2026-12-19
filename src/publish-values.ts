@@ -1,3 +1,5 @@
+export function isSonarApp(value: unknown): boolean { return value === "sonarqubecloud" || value === "sonarcloud"; }
+
 export function checkSha(sha: string): void {
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw new Error("Expected a full lowercase commit SHA.");
 }

@@ -104,4 +104,11 @@ export class CaseContext {
   }
 }
 
-export function readCase(dir: string): CaseState | undefined { return readJson<CaseState>(join(dir, "case.json")); }
+export function readCase(dir: string): CaseState | undefined {
+  const state = readJson<CaseState>(join(dir, "case.json"));
+  const history = state?.history;
+  if (state && history?.kind === "always_broken" && (history.oldestBad.tag === "HEAD" || history.oldestBad.sha === state.target.headSha)) {
+    state.history = { kind: "history_unknown", steps: history.steps, untestableReleases: history.olderUntestable };
+  }
+  return state;
+}

@@ -91,6 +91,13 @@ test("reports the oldest bad release and only counts older untestable releases",
   assert.equal(result.olderUntestable, 2);
 });
 
+test("reports unknown history when only head was testable or no older release exists", async (t) => {
+  const { options, git, shas } = await setup(t, [[skip, "v1.0.0"], [skip, "v1.1.0"], [bug, "v2.0.0"]]);
+  assert.deepEqual(await findCulprit(options), { kind: "history_unknown", untestableReleases: 2, steps: 3 });
+  git("tag", "-d", "v1.0.0", "v1.1.0");
+  assert.deepEqual(await findCulprit({ ...options, headSha: shas[2]! }), { kind: "history_unknown", untestableReleases: 0, steps: 1 });
+});
+
 test("stops before scanning releases if head does not reproduce", async (t) => {
   const { options, shas, counts } = await setup(t, [[bug, "v1.0.0"], [good]]);
   assert.deepEqual(await findCulprit(options), { kind: "not_reproduced", sha: shas[1], verdict: good, steps: 1 });

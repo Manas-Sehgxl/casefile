@@ -20,6 +20,15 @@ export async function git(repoDir: string, args: readonly string[], signal?: Abo
   return stdout;
 }
 
+export async function gitBlob(repoDir: string, sha: string, signal?: AbortSignal): Promise<Buffer> {
+  checkPath(repoDir);
+  checkSha(sha);
+  const { stdout } = await exec(program("git"), ["--no-replace-objects", "cat-file", "blob", sha], {
+    cwd: repoDir, encoding: "buffer", maxBuffer: 64 * 1024 * 1024, signal,
+  });
+  return stdout;
+}
+
 type Version = { core: bigint[]; pre: string[] };
 
 function version(tag: string): Version | undefined {

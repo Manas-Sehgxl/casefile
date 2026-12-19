@@ -19,6 +19,9 @@ if (stop) {
 const mode = readFileSync(join(root, "mode"), "utf8");
 const fetcher: typeof fetch = async (input) => {
   const url = new URL(String(input));
+  if (url.pathname.endsWith("/components/show")) {
+    return Response.json({ component: { key: "fixture" } });
+  }
   const remote = JSON.parse(readFileSync(join(root, "remote.json"), "utf8")) as { sha: string };
   const pushes = readFileSync(join(root, "calls"), "utf8").split("\n").filter((call) => call === "push").length;
   const status = mode === "gate-retry" && pushes === 1 ? "ERROR" : "OK";

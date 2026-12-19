@@ -10,6 +10,7 @@ const pending: GateResult = { status: "unavailable", reason: "Awaiting analysis 
 function origin(ctx: CaseContext): PrBodyOptions["origin"] {
   const history = ctx.state.history;
   if (history?.kind === "culprit") return { kind: "commit", sha: history.sha, summary: history.subject };
+  if (history?.kind === "history_unknown") return history;
   return { kind: history?.kind === "always_broken" ? "always-broken" : "unknown" };
 }
 
@@ -28,10 +29,17 @@ async function gate(ctx: CaseContext): Promise<GateResult> {
   const publisher = options.publisher!;
   const pr = state.pr!;
   const headSha = state.candidate!.sha;
+  let started = false;
   return waitForGate({ projectKey: state.target.sonarProjectKey, pullRequest: pr.number, headSha,
     timeoutMs: options.config.timeouts.gateMs, pollMs: options.config.timeouts.pollMs, signal: options.signal, fetch: options.fetch,
     githubCheck: (sha, signal) => publisher.githubCheck(pr, sha, signal),
-    onActivity: (activity) => options.event("gate", activity === "waiting" ? "Waiting for the next gate check." : "Checking the gate again.", { activity }),
+    onActivity(activity) {
+      if (!started && activity === "waiting") {
+        started = true;
+        options.event("gate", "Waiting for the quality gate.", { activity });
+      } else options.event("gate", "Gate poll activity changed.", { activity, journalOnly: true });
+    },
+    onHeartbeat: (activity) => options.event("gate", "Still waiting for the quality gate.", { activity }),
   });
 }
 
@@ -80,6 +88,7 @@ export function gateSteps(ctx: CaseContext) {
     await ctx.once("ready", async () => {
       const result = proof ?? await gate(ctx);
       options.signal?.throwIfAborted();
+      if (!proof) options.event("gate", `Gate recheck: ${result.status}.`);
       if (result.status !== "passed") return { status: result.status, findings: formatFindings(result) };
       const publisher = options.publisher!;
       const pr = state.pr!;

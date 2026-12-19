@@ -17,7 +17,7 @@ import { makeReportFixture } from "./fixtures/report-night.ts";
 
 const fixtureDir = fileURLToPath(new URL("./fixtures/report/", import.meta.url));
 const night = "20261219T120945228Z";
-const at = (minute: number) => new Date(Date.UTC(2026, 11, 19, 12, minute)).toISOString();
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 19, 12) + minute * 60_000).toISOString();
 const sha = (position: number) => position.toString(16).padStart(7, "0").padEnd(40, "a");
 const source = 'func TestCasefileRepro(t *testing.T) { t.Fatal("CASEFILE_BUG: disabled function ran") }';
 const reproHash = createHash("sha256").update(source).digest("hex");
@@ -78,7 +78,9 @@ test("full night keeps first tie, honest hour slices, actions, and a 300-commit 
   const call = { id: "read", usage: { inputTokens: 15, outputTokens: 3 } };
   f.events([row(0, { kind: "start" }), row(2, { caseId: a.id, range, call }), row(3, { caseId: a.id, call }),
     row(12, { caseId: b.id }), row(25, { caseId: c.id }), row(30, { kind: "stop" }), row(45, { kind: "restart" }),
-    row(48, { caseId: d.id }), row(50, { activity: "waiting", message: "not parsed" }), row(70, { kind: "complete" })], '{"torn":');
+    row(48, { caseId: d.id }), row(50, { step: "gate", activity: "waiting", message: "not parsed" }),
+    row(50.25, { step: "gate", journalOnly: true }), row(50.5, { step: "gate", journalOnly: true, activity: "waiting" }),
+    row(70, { kind: "complete" })], '{"torn":');
   const data = writeNightReport(f.paths);
   assert.equal(data.headline, "Two bugs fixed, two still at large");
   assert.equal(data.evidence?.case.id, a.id);
@@ -89,8 +91,8 @@ test("full night keeps first tie, honest hour slices, actions, and a 300-commit 
   assert.equal(data.timeline.cases.size, 4);
   assert.ok(data.timeline.ticks.length >= 1);
   assert.ok(data.timeline.ticks.every(({ left }) => left >= 0 && left <= 100));
-  assert.equal(data.timeline.waiting, 20 * 60_000);
-  assert.equal(data.timeline.work, 35 * 60_000);
+  assert.equal(data.timeline.waiting, 19.75 * 60_000);
+  assert.equal(data.timeline.work, 35.25 * 60_000);
   assert.equal(data.timeline.gap, 15 * 60_000);
   assert.deepEqual(data.timeline.marks.map(({ kind }) => kind), ["stop", "restart"]);
   assert.ok(data.timeline.marks[0]!.left < data.timeline.marks[1]!.left);

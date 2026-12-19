@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { cleanCheckouts, materializeCheckout } from "./checkout.ts";
 import { freshCheckout } from "./crew-checkout.ts";
@@ -7,6 +7,8 @@ import { detectReproModule, modulePath } from "./go-source.ts";
 import { runGo } from "./go-runner.ts";
 import type { GoRunResult } from "./go-runner.ts";
 import { git } from "./history-git.ts";
+import { vetFindings } from "./go-vet.ts";
+import type { VetFinding } from "./go-vet.ts";
 import type { Target } from "./night-config.ts";
 import { checkTestDir } from "./regression.ts";
 import { classifyVerdict } from "./verdict.ts";
@@ -19,12 +21,12 @@ export interface CrewGo {
   signal?: AbortSignal;
 }
 
-export interface Baseline { failures: string[] }
+export interface Baseline { failures: string[]; vet: VetFinding[] }
 export const testName = "TestCasefileRepro";
 export const regressionName = "TestReportedRegression";
 
-export async function go(args: string[], dir: string, options: CrewGo, download = false): Promise<GoRunResult> {
-  const result = await runGo(args, { ...options, dir, download, maxOutputBytes: 64 * 1024 * 1024 });
+export async function go(args: string[], dir: string, options: CrewGo): Promise<GoRunResult> {
+  const result = await runGo(args, { ...options, dir, maxOutputBytes: 64 * 1024 * 1024 });
   if (result.exitCode === 125 && !result.timedOut) throw new Error("Podman did not start the Go container.");
   return result;
 }
@@ -74,19 +76,15 @@ export function fullSuite(dir: string, options: CrewGo): Promise<GoRunResult> {
   return go(["test", "-json", "-count=1", `-p=${options.concurrency}`, "./..."], dir, options);
 }
 
-export async function storeBaseline(target: Target, path: string, options: CrewGo, download: boolean): Promise<Baseline> {
+export async function storeBaseline(target: Target, path: string, options: CrewGo): Promise<Baseline> {
   const existing = readJson<Baseline>(path);
-  if (existing && !download) return existing;
+  if (existing?.vet) return existing;
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const temp = mkdtempSync(join(dirname(path), "baseline-"));
   try {
     const dir = await freshCheckout(target.repoDir, target.headSha, temp, "casefile/baseline", options.signal);
-    if (download) {
-      if (!lstatSync(join(dir, "go.mod")).isFile()) throw new Error("No regular go.mod to prepare.");
-      const run = await go(["mod", "download", "all"], dir, options, true);
-      if (run.exitCode !== 0 || run.timedOut) throw new Error("Go dependency download failed.");
-    }
-    const baseline: Baseline = { failures: testFailures(await fullSuite(dir, options)) };
+    const vet = vetFindings(await go(["vet", "./..."], dir, options));
+    const baseline: Baseline = { vet, failures: existing?.failures ?? testFailures(await fullSuite(dir, options)) };
     options.signal?.throwIfAborted();
     writeJson(path, baseline);
     return baseline;

@@ -118,6 +118,27 @@ test("uses only the exact-SHA check when analysis metadata omits the commit", as
   assert.deepEqual(result.issues, []);
 });
 
+test("gate heartbeats are one minute apart and stop on cancellation", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const started = Promise.withResolvers<void>();
+  const controller = new AbortController();
+  const heartbeats: string[] = [];
+  const result = waitForGate({ ...defaults, timeoutMs: 10_000, pollMs: 9_000, signal: controller.signal,
+    fetch: api(() => analysis(old)), onActivity: () => started.resolve(), onHeartbeat: (activity) => heartbeats.push(activity),
+  });
+  await started.promise;
+  t.mock.timers.tick(59_999);
+  assert.deepEqual(heartbeats, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(heartbeats, ["waiting"]);
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(heartbeats, ["waiting", "waiting"]);
+  controller.abort();
+  assert.equal((await result).status, "unavailable");
+  t.mock.timers.tick(60_000);
+  assert.equal(heartbeats.length, 2);
+});
+
 test("times out even if an injected fetch hangs and respects cancellation", async () => {
   const fetch: typeof globalThis.fetch = () => new Promise(() => {});
   assert.equal((await waitForGate({ ...defaults, timeoutMs: 20, fetch })).status, "unavailable");

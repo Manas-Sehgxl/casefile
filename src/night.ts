@@ -13,7 +13,9 @@ import { missing, readJson, writeJson } from "./durable.ts";
 import { loadNightConfig, reportsFor } from "./night-config.ts";
 import type { NightConfig, Target } from "./night-config.ts";
 import { lockNight } from "./night-lock.ts";
+import { preflightNight } from "./night-preflight.ts";
 import { configurePrograms } from "./programs.ts";
+import { prepareModules } from "./prepare-modules.ts";
 import type { Report } from "./prompts/crew.ts";
 import { createPublisher } from "./publisher.ts";
 import type { Publisher } from "./publisher.ts";
@@ -53,8 +55,9 @@ export async function prepareNight(config: NightConfig, signal?: AbortSignal): P
     configurePrograms(config.executables, ["git", "podman"]);
     const go = goOptions(config, signal);
     for (const target of config.targets) {
-      await storeBaseline(target, prepPath(config, target), go, true);
-      console.log(`${target.name}: dependencies downloaded and offline baseline stored.`);
+      await prepareModules(target, go, console.log);
+      await storeBaseline(target, prepPath(config, target), go);
+      console.log(`${target.name}: offline baseline stored.`);
     }
   } finally { release(); }
 }
@@ -82,7 +85,7 @@ function nextJob(config: NightConfig, log: RunLog): Job | undefined {
   return jobs.find(({ id }) => !readCase(jobDir(config, id))?.outcome);
 }
 
-function openNight(path: string, config: NightConfig, now: number): { state: NightState; resumed: boolean } {
+async function openNight(path: string, config: NightConfig, now: () => number, options: NightOptions) {
   const saved = readJson<NightState>(path);
   const hash = createHash("sha256").update(JSON.stringify(config)).digest("hex");
   if (saved?.version === 1 && !saved.finished) {
@@ -91,9 +94,11 @@ function openNight(path: string, config: NightConfig, now: number): { state: Nig
     return { state: saved, resumed: true };
   }
   if (saved && saved.version !== 1) throw new Error("Unsupported night state version.");
-  const idTime = Math.max(now, (saved?.idTime ?? saved?.started ?? -1) + 1);
+  await preflightNight(config, options.fetch, options.signal);
+  const started = now();
+  const idTime = Math.max(started, (saved?.idTime ?? saved?.started ?? -1) + 1);
   const id = new Date(idTime).toISOString().replace(/[-:.]/g, "");
-  const state: NightState = { version: 1, id, started: now, idTime, config: hash };
+  const state: NightState = { version: 1, id, started, idTime, config: hash };
   writeJson(path, state);
   return { state, resumed: false };
 }
@@ -126,9 +131,9 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   const baseline = async () => {
     const path = join(config.stateDir, "baselines", night.id, `${job.target.name}.json`);
     const existing = readJson<Baseline>(path);
-    if (existing) return existing;
+    if (existing?.vet) return existing;
     const prepared = readJson<Baseline>(prepPath(config, job.target));
-    if (!prepared) return storeBaseline(job.target, path, go, false);
+    if (!prepared?.vet) return storeBaseline(job.target, path, go);
     mkdirSync(join(config.stateDir, "baselines", night.id), { recursive: true, mode: 0o700 });
     writeJson(path, prepared);
     return prepared;
@@ -202,10 +207,10 @@ export async function runNight(config: NightConfig, options: NightOptions = {}):
   const omegaHome = process.env.OMEGA_HOME;
   try {
     process.env.OMEGA_HOME = join(config.stateDir, "omega");
-    configurePrograms(config.executables, ["git", "tar", "podman", "tirion", ...(config.publish ? ["gh" as const] : [])]);
+    configurePrograms(config.executables, ["git", "tar", "podman", "tirion", "gh"]);
     const now = options.now ?? Date.now;
     const path = join(config.stateDir, "night.json");
-    const { state, resumed } = openNight(path, config, now());
+    const { state, resumed } = await openNight(path, config, now, options);
     const nightDir = join(config.runsDir, state.id);
     const log = new RunLog(nightDir, now);
     if (resumed && log.last && log.last.kind !== "complete") log.event({ kind: "restart", step: "night", activity: "work",

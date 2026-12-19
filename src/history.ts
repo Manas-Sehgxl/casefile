@@ -32,18 +32,24 @@ export type HistoryResult = { steps: number } & (
   | { kind: "culprit"; sha: string; subject: string; authorDate: string; lastGood: string }
   | { kind: "suspects"; suspects: string[]; lastGood: string; firstBad: string; reason?: string }
   | { kind: "always_broken"; oldestBad: Release; olderUntestable: number }
+  | { kind: "history_unknown"; untestableReleases: number }
   | { kind: "not_reproduced"; sha: string; verdict: Verdict }
 );
 
 type Observation = { verdict: Verdict; cached: boolean };
-type Scan = { good: Release; bad: Release } | { bad: Release; olderUntestable: number };
+type Scan = { good: Release; bad: Release } | { oldestBad?: Release; olderUntestable: number };
+
+export function unknownHistory(untestableReleases: number): string {
+  const releases = untestableReleases === 1 ? "release" : "releases";
+  return `History unknown: no older release could be tested (${untestableReleases} untestable ${releases}).`;
+}
 
 async function scanReleases(
   tags: Release[], headSha: string, concurrency: number,
   observe: (sha: string) => Promise<Observation>,
   report: (phase: "release", sha: string, observation: Observation, remaining: number, tag: string) => void,
 ): Promise<Scan> {
-  let bad = { tag: "HEAD", sha: headSha };
+  let oldestBad: Release | undefined;
   let olderUntestable = 0;
   for (let offset = 0; offset < tags.length; offset += concurrency) {
     const batch = tags.slice(offset, offset + concurrency);
@@ -54,9 +60,9 @@ async function scanReleases(
       for (const [i, release] of batch.entries()) {
         const observation = await pending[i]!;
         report("release", release.sha, observation, tags.length - offset - i - 1, release.tag);
-        if (observation.verdict.kind === "good") return { good: release, bad };
+        if (observation.verdict.kind === "good") return { good: release, bad: oldestBad ?? { tag: "HEAD", sha: headSha } };
         if (observation.verdict.kind === "bug") {
-          bad = release;
+          oldestBad = release;
           olderUntestable = 0;
         } else {
           olderUntestable++;
@@ -66,7 +72,7 @@ async function scanReleases(
       await drained;
     }
   }
-  return { bad, olderUntestable };
+  return { oldestBad, olderUntestable };
 }
 
 function midpoint(lo: number, hi: number, skipped: Set<number>): number | undefined {
@@ -129,9 +135,12 @@ export async function findCulprit(options: HistoryOptions): Promise<HistoryResul
     const head = await observe(headSha);
     report("head", headSha, head, 0);
     if (head.verdict.kind !== "bug") return { kind: "not_reproduced", sha: headSha, verdict: head.verdict, steps };
-    const tags = await releases(repoDir, headSha, signal);
+    const tags = (await releases(repoDir, headSha, signal)).filter(({ sha }) => sha !== headSha);
     const scan = await scanReleases(tags, headSha, concurrency, observe, report);
-    if (!("good" in scan)) return { kind: "always_broken", oldestBad: scan.bad, olderUntestable: scan.olderUntestable, steps };
+    if (!("good" in scan)) {
+      return scan.oldestBad ? { kind: "always_broken", oldestBad: scan.oldestBad, olderUntestable: scan.olderUntestable, steps }
+        : { kind: "history_unknown", untestableReleases: scan.olderUntestable, steps };
+    }
     const firstParent = (await git(repoDir, ["rev-list", "--first-parent", scan.bad.sha], signal)).trim().split("\n");
     firstParent.forEach(checkSha);
     const start = firstParent.indexOf(scan.good.sha);

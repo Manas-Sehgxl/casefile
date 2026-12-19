@@ -95,7 +95,7 @@ export async function runGo(goArgs: readonly string[], options: GoRunOptions): P
   signal?.throwIfAborted();
   const podman = program("podman");
   const name = `casefile-${randomUUID()}`;
-  const network = options.download && goArgs.join(" ") === "mod download all";
+  const network = options.download && goArgs.length === 3 && goArgs[0] === "mod" && goArgs[1] === "download" && goArgs[2] === "all";
   if (options.download && !network) throw new Error("Network is only available for module downloads.");
   const args = ["run", "--rm", "--network", network ? "bridge" : "none", "--security-opt", "label=disable", "--cap-drop", "all",
     "--security-opt", "no-new-privileges", "--memory", "4g", "--pids-limit", "512", "--cpus", String(cpus),
