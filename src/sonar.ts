@@ -36,6 +36,8 @@ export interface GateOptions {
   pollMs: number;
   signal?: AbortSignal;
   fetch?: typeof fetch;
+  onActivity?: (activity: "work" | "waiting") => void;
+  onHeartbeat?: (activity: "work" | "waiting") => void;
   githubCheck?: (headSha: string, signal: AbortSignal) => Promise<GateCheck | undefined>;
 }
 
@@ -97,7 +99,9 @@ async function poll(options: GateOptions, signal: AbortSignal, note: (reason: st
         failures = 0;
       }
     }
+    options.onActivity?.("waiting");
     await delay(Math.min(wait, 2_147_483_647), undefined, { signal });
+    options.onActivity?.("work");
   }
 }
 
@@ -118,15 +122,25 @@ export async function waitForGate(options: GateOptions): Promise<GateResult> {
     status: "unavailable", reason: options.signal?.aborted ? "Quality gate wait cancelled." : `Quality gate timed out. ${reason}`,
   });
   let onAbort: (() => void) | undefined;
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let activity: "work" | "waiting" = "work";
+  const onActivity = (next: typeof activity): void => {
+    activity = next;
+    options.onActivity?.(next);
+    if (next === "waiting" && options.onHeartbeat && heartbeat === undefined) {
+      heartbeat = setInterval(() => { if (!signal.aborted) options.onHeartbeat?.(activity); }, 60_000);
+    }
+  };
   try {
     if (signal.aborted) return unavailable();
     const stopped = new Promise<GateResult>((resolve) => {
       onAbort = () => resolve(unavailable());
       signal.addEventListener("abort", onAbort, { once: true });
     });
-    const result = await Promise.race([stopped, poll(options, signal, (message) => { reason = message; })]);
+    const result = await Promise.race([stopped, poll({ ...options, onActivity }, signal, (message) => { reason = message; })]);
     return signal.aborted || performance.now() >= deadline ? unavailable() : result;
   } finally {
+    clearInterval(heartbeat);
     clearTimeout(timer);
     if (onAbort) signal.removeEventListener("abort", onAbort);
     timeout.abort();

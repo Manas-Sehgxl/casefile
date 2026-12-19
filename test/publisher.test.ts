@@ -46,6 +46,7 @@ async function ghFixture(t: TestContext) {
     patches: number;
     ready: number;
     checkSha: string;
+    app?: string;
     prs: { body: string; title: string; state: string; head: { sha: string } }[];
   }
   const read = async (): Promise<State> => JSON.parse(await readFile(path, "utf8")) as State;
@@ -146,6 +147,11 @@ test("markReady uses only an exact, authentic gate pass and rechecks the live PR
     githubCheck: (sha, signal) => publisher.githubCheck(pr, sha, signal),
   });
   assert.equal(gate.status, "passed");
+  await change((state) => { state.app = "sonarqubecloud"; });
+  assert.deepEqual(await publisher.githubCheck(pr, head), { headSha: head, status: "passed" });
+  await change((state) => { state.app = "other-app"; });
+  assert.equal(await publisher.githubCheck(pr, head), undefined);
+  await change((state) => { state.app = "sonarcloud"; });
   type StatusOnly = { status: "passed"; headSha: string };
   const statusOnlyIsNotProof: StatusOnly extends Parameters<typeof publisher.markReady>[2] ? never : true = true;
   assert.ok(statusOnlyIsNotProof);

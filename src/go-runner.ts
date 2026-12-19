@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
 import { promisify } from "node:util";
 import { checkPath } from "./history-git.ts";
+import { program } from "./programs.ts";
 
 const exec = promisify(execFile);
 const truncation = Buffer.from("\n[casefile: output truncated]\n");
@@ -15,6 +16,8 @@ export interface GoRunOptions {
   image?: string;
   maxOutputBytes?: number;
   signal?: AbortSignal;
+  download?: boolean;
+  readOnlyCache?: boolean;
 }
 
 export interface GoRunResult {
@@ -70,9 +73,9 @@ function killGroup(pid: number | undefined): void {
   }
 }
 
-async function killContainer(name: string): Promise<void> {
+async function killContainer(podman: string, name: string): Promise<void> {
   try {
-    await exec("podman", ["kill", name], { timeout: 5_000, killSignal: "SIGKILL" });
+    await exec(podman, ["kill", name], { timeout: 5_000, killSignal: "SIGKILL" });
   } catch (error) {
     // --rm may already have removed a container that exited with the client.
     const result = error as { code?: unknown; stderr?: unknown };
@@ -91,16 +94,22 @@ export async function runGo(goArgs: readonly string[], options: GoRunOptions): P
   if (!/^[a-z][a-z0-9]*$/.test(goArgs[0] ?? "") || goArgs.some((arg) => arg.includes("\0"))) throw new Error("Invalid Go arguments.");
   const [dir, cache] = await Promise.all([mountDir(options.dir), mountDir(options.cacheDir)]);
   signal?.throwIfAborted();
+  const podman = program("podman");
   const name = `casefile-${randomUUID()}`;
-  const args = ["run", "--rm", "--network", "none", "--security-opt", "label=disable", "--cap-drop", "all",
+  const network = options.download && goArgs.length === 3 && goArgs[0] === "mod" && goArgs[1] === "download" && goArgs[2] === "all";
+  if (options.download && !network) throw new Error("Network is only available for module downloads.");
+  if (options.download && options.readOnlyCache) throw new Error("Downloads require a writable module cache.");
+  const cacheMount = options.readOnlyCache
+    ? ["-v", `${cache}:/cache:ro`, "-e", "GOCACHE=/tmp/casefile-build", "-e", "GOPATH=/tmp/casefile-go"]
+    : ["-v", `${cache}:/cache`, "-e", "GOCACHE=/cache/build", "-e", "GOPATH=/cache/go"];
+  const args = ["run", "--rm", "--network", network ? "bridge" : "none", "--security-opt", "label=disable", "--cap-drop", "all",
     "--security-opt", "no-new-privileges", "--memory", "4g", "--pids-limit", "512", "--cpus", String(cpus),
     "--pull=never", "--timeout", String(Math.ceil(timeoutMs / 1000) + 1), "--name", name,
-    "-v", `${dir}:/work`, "-v", `${cache}:/cache`, "-w", "/work",
-    "-e", "GOCACHE=/cache/build", "-e", "GOMODCACHE=/cache/mod", "-e", "GOPATH=/cache/go",
-    "-e", "GOFLAGS=-mod=mod", "-e", "GOTOOLCHAIN=local", "-e", "GOPROXY=off", image, "go", ...goArgs];
+    "-v", `${dir}:/work`, ...cacheMount, "-w", "/work", "-e", "GOMODCACHE=/cache/mod",
+    "-e", "GOFLAGS=-mod=mod", "-e", "GOTOOLCHAIN=local", "-e", network ? "GOPROXY=https://proxy.golang.org" : "GOPROXY=off", image, "go", ...goArgs];
   const started = performance.now();
   const capture = outputCapture(maxOutputBytes);
-  const child = spawn("podman", args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(podman, args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let timedOut = false;
   let stopped = false;
   let stopError: unknown;
@@ -122,7 +131,7 @@ export async function runGo(goArgs: readonly string[], options: GoRunOptions): P
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", stop);
-    if (stopped) await killContainer(name);
+    if (stopped) await killContainer(podman, name);
   }
   if (stopError) throw stopError;
   signal?.throwIfAborted();

@@ -67,10 +67,9 @@ function issue(row: Record<string, unknown>, projectKey: string): SonarIssue {
   };
 }
 
-export function sonarApi(projectKey: string, pullRequest: number, fetcher: typeof fetch, signal: AbortSignal) {
-  const pr = String(pullRequest);
+function sonarGet(fetcher: typeof fetch, signal: AbortSignal) {
   const token = process.env.SONAR_TOKEN;
-  async function get(path: string, query: Record<string, string>): Promise<Record<string, unknown>> {
+  return async (path: string, query: Record<string, string>): Promise<Record<string, unknown>> => {
     signal.throwIfAborted();
     const url = new URL(`/api/${path}`, "https://sonarcloud.io");
     url.search = new URLSearchParams(query).toString();
@@ -86,8 +85,18 @@ export function sonarApi(projectKey: string, pullRequest: number, fetcher: typeo
     const body = asRecord(await response.json());
     if (!body) throw new Error(`Invalid SonarCloud ${path} response.`);
     return body;
-  }
+  };
+}
 
+export async function checkSonarProject(projectKey: string, fetcher: typeof fetch, signal: AbortSignal): Promise<void> {
+  if (!/^[A-Za-z0-9_.:-]{1,400}$/.test(projectKey)) throw new Error("Invalid SonarCloud project key.");
+  const result = await sonarGet(fetcher, signal)("components/show", { component: projectKey });
+  if (asRecord(result.component)?.key !== projectKey) throw new Error("SonarQube project not found.");
+}
+
+export function sonarApi(projectKey: string, pullRequest: number, fetcher: typeof fetch, signal: AbortSignal) {
+  const pr = String(pullRequest);
+  const get = sonarGet(fetcher, signal);
   return {
     async analysis(): Promise<{ sha?: string; date?: string; gateStatus?: string } | undefined> {
       const result = await get("project_pull_requests/list", { project: projectKey });

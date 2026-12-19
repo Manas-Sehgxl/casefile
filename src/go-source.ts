@@ -3,9 +3,8 @@ const tokenPattern = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[^\n]|[^"\\\n])*"|`[^`]*
 type Token = { text: string; start: number; end: number };
 
 function tokens(source: string): Token[] {
-  return [...source.matchAll(tokenPattern)].flatMap(([text], index, matches) => {
+  return [...source.matchAll(tokenPattern)].flatMap(({ 0: text, index: start }) => {
     if (text.startsWith("//") || text.startsWith("/*")) return [];
-    const start = matches[index]!.index;
     return [{ text, start, end: start + text.length }];
   });
 }
@@ -78,13 +77,69 @@ export function rewriteImports(source: string, from: string, to: string): string
   return parts.join("") + source.slice(cursor);
 }
 
-export function reproTestName(source: string): string {
-  const all = tokens(source);
+export function goImports(source: string): string[] {
+  return importSpecs(source).map(({ text }) => literal(text)!);
+}
+
+export function goPackageName(source: string): string | undefined {
+  const [keyword, name] = tokens(source);
+  if (keyword?.text === "package" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name?.text ?? "")) return name!.text;
+}
+
+function reproTestToken(all: Token[]): Token {
   const names = all.flatMap(({ text }, i) => {
     const name = all[i + 1]?.text;
     return text === "func" && name && /^Test(?:[^\p{Ll}][\p{L}\p{Nd}_]*)?$/u.test(name) && all[i + 2]?.text === "("
-      ? [name] : [];
+      ? [all[i + 1]!] : [];
   });
   if (names.length !== 1 || !names[0]) throw new Error("Expected exactly one named Go reproduction test.");
   return names[0];
+}
+
+export function reproTestName(source: string): string { return reproTestToken(tokens(source)).text; }
+
+function bodyStart(all: Token[], start: number): number {
+  let depth = 0;
+  for (let i = start; i < all.length; i++) {
+    const { text } = all[i]!;
+    if (text === "{" && depth === 0) return i;
+    if (text === "(" || text === "[") depth++;
+    if (text === ")" || text === "]") depth--;
+    if (depth === 0 && (text === ";" || text === "func")) break;
+  }
+  return all.length;
+}
+
+function bodyEnd(all: Token[], start: number): number {
+  let depth = 0;
+  for (let i = start; i < all.length; i++) {
+    if (all[i]!.text === "{") depth++;
+    if (all[i]!.text === "}" && --depth === 0) return i;
+  }
+  return all.length;
+}
+
+export function goTestFunctions(source: string): Map<string, string> {
+  const all = tokens(source);
+  const tests = new Map<string, string>();
+  let depth = 0;
+  for (let i = 0; i < all.length; i++) {
+    const { text } = all[i]!;
+    if (text === "{") depth++;
+    if (text === "}") depth--;
+    const name = all[i + 1]?.text;
+    if (depth !== 0 || text !== "func" || !name || !/^Test(?:[^\p{Ll}][\p{L}\p{Nd}_]*)?$/u.test(name) || all[i + 2]?.text !== "(") continue;
+    const end = bodyEnd(all, bodyStart(all, i + 2));
+    if (end < all.length) tests.set(name, source.slice(all[i]!.start, all[end]!.end));
+    i = end;
+  }
+  return tests;
+}
+
+export function renameRepro(source: string, packageName: string, testName: string): string {
+  const all = tokens(source);
+  const pkg = all[1];
+  const test = reproTestToken(all);
+  if (all[0]?.text !== "package" || !pkg || pkg.end >= test.start) throw new Error("Expected a Go package declaration.");
+  return source.slice(0, pkg.start) + packageName + source.slice(pkg.end, test.start) + testName + source.slice(test.end);
 }

@@ -1,0 +1,9 @@
+{"sha":"62e68c09921138ba513e06ddd7d17ebbad8583f5","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"bug"}}
+{"sha":"d4722867d2df8480c650afa169b350a03d0b668a","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"good"}}
+{"sha":"21f4f0575591d7097e576edd7983daf23c1e4afe","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"bug"}}
+{"sha":"87df78319489e4c4e00bb3ac1256c63aa8bd63f1","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"bug"}}
+{"sha":"a9ac10fa699b624c7f503e7dcaed40fbcafcf053","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"good"}}
+{"sha":"f0176e7ad3ad7467c9b6a11af930a9512d50edc7","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"good"}}
+{"sha":"552eb1baa42c6d65a9de22f65b2922fdc145541f","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"bug"}}
+{"sha":"391930f25cf8a6208beb2eefe5b6f9b4a3e22a2d","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"good"}}
+{"sha":"75a31bc266b3def5e97c30f3f513e96f43341f28","reproHash":"4f3424b1ea517ca806947f94570cde93645ed56d91a431b9c6fac30adc7d4247","verdict":{"kind":"good"}}

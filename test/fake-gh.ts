@@ -60,7 +60,7 @@ if (method === 'GET' && endpoint === pulls) {
 }
 if (method === 'GET' && check) {
   assert.ok(args.includes('check_name=SonarCloud Code Analysis'));
-  return output([{ check_runs: [{ name: 'SonarCloud Code Analysis', app: { slug: 'sonarcloud' },
+  return output([{ check_runs: [{ name: 'SonarCloud Code Analysis', app: { slug: state.app ?? 'sonarcloud' },
     head_sha: state.checkSha, status: 'completed', conclusion: 'success' }] }]);
 }
 if (method === 'POST' && endpoint === pulls) {

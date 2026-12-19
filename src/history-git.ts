@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { program } from "./programs.ts";
 
 const exec = promisify(execFile);
 
@@ -13,8 +14,17 @@ export function checkPath(path: string): void {
 
 export async function git(repoDir: string, args: readonly string[], signal?: AbortSignal): Promise<string> {
   checkPath(repoDir);
-  const { stdout } = await exec("git", ["--no-replace-objects", ...args], {
+  const { stdout } = await exec(program("git"), ["--no-replace-objects", ...args], {
     cwd: repoDir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, signal,
+  });
+  return stdout;
+}
+
+export async function gitBlob(repoDir: string, sha: string, signal?: AbortSignal): Promise<Buffer> {
+  checkPath(repoDir);
+  checkSha(sha);
+  const { stdout } = await exec(program("git"), ["--no-replace-objects", "cat-file", "blob", sha], {
+    cwd: repoDir, encoding: "buffer", maxBuffer: 64 * 1024 * 1024, signal,
   });
   return stdout;
 }

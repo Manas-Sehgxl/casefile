@@ -1,0 +1,46 @@
+{"step":"night","activity":"work","message":"Publishing enabled.","at":"2026-12-19T12:09:45.228Z"}
+{"caseId":"expr-841","step":"read","message":"Started.","activity":"work","at":"2026-12-19T12:09:45.332Z"}
+{"caseId":"expr-841","step":"read","activity":"work","message":"Model read: 4489 input, 141 output (0 reasoning).","call":{"id":"read","usage":{"inputTokens":4489,"outputTokens":141,"reasoningTokens":0}},"at":"2026-12-19T12:09:51.789Z"}
+{"caseId":"expr-841","step":"reproduce","message":"Started.","activity":"work","at":"2026-12-19T12:09:51.822Z"}
+{"caseId":"expr-841","step":"reproduce","activity":"work","message":"Model reproduce-1: 106666 input, 1393 output (224 reasoning).","call":{"id":"reproduce-1","usage":{"inputTokens":106666,"outputTokens":1393,"reasoningTokens":224}},"at":"2026-12-19T12:10:45.798Z"}
+{"caseId":"expr-841","step":"reproduce","message":"Attempt 1: bug in all three runs.","activity":"work","at":"2026-12-19T12:10:47.632Z"}
+{"caseId":"expr-841","step":"challenge","message":"Started.","activity":"work","at":"2026-12-19T12:10:47.644Z"}
+{"caseId":"expr-841","step":"challenge","activity":"work","message":"Model challenge-1: 7616 input, 79 output (0 reasoning).","call":{"id":"challenge-1","usage":{"inputTokens":7616,"outputTokens":79,"reasoningTokens":0}},"at":"2026-12-19T12:10:51.933Z"}
+{"caseId":"expr-841","step":"challenge","message":"same_bug","activity":"work","at":"2026-12-19T12:10:51.940Z"}
+{"caseId":"expr-841","step":"history","message":"Started.","activity":"work","at":"2026-12-19T12:10:51.968Z"}
+{"caseId":"expr-841","step":"history","message":"Step 1, 0 remaining, 62e68c0 bug.","activity":"work","at":"2026-12-19T12:10:51.982Z"}
+{"caseId":"expr-841","step":"history","message":"Step 2, 101 remaining, 21f4f05 bug.","activity":"work","at":"2026-12-19T12:10:54.050Z"}
+{"caseId":"expr-841","step":"history","message":"Step 3, 100 remaining, d472286 good.","activity":"work","at":"2026-12-19T12:10:54.053Z"}
+{"caseId":"expr-841","step":"history","message":"Step 4, 28 remaining, a9ac10f good.","activity":"work","at":"2026-12-19T12:10:55.366Z"}
+{"caseId":"expr-841","step":"history","message":"Step 5, 14 remaining, f0176e7 good.","activity":"work","at":"2026-12-19T12:10:56.576Z"}
+{"caseId":"expr-841","step":"history","message":"Step 6, 7 remaining, 552eb1b bug.","activity":"work","at":"2026-12-19T12:10:57.398Z"}
+{"caseId":"expr-841","step":"history","message":"Step 7, 3 remaining, 391930f good.","activity":"work","at":"2026-12-19T12:10:57.822Z"}
+{"caseId":"expr-841","step":"history","message":"Step 8, 2 remaining, 75a31bc good.","activity":"work","at":"2026-12-19T12:10:58.229Z"}
+{"caseId":"expr-841","step":"fix","message":"Started.","activity":"work","at":"2026-12-19T12:10:58.257Z"}
+{"caseId":"expr-841","step":"fix","activity":"work","message":"Model fix-1: 222335 input, 2388 output (632 reasoning).","call":{"id":"fix-1","usage":{"inputTokens":222335,"outputTokens":2388,"reasoningTokens":632}},"at":"2026-12-19T12:12:27.861Z"}
+{"caseId":"expr-841","step":"fix","message":"Attempt 1: candidate built.","activity":"work","at":"2026-12-19T12:12:28.278Z"}
+{"caseId":"expr-841","step":"verify","message":"Started.","activity":"work","at":"2026-12-19T12:12:28.294Z"}
+{"caseId":"expr-841","step":"verify","message":"Attempt 1: passed.","activity":"work","at":"2026-12-19T12:13:02.711Z"}
+{"caseId":"expr-841","step":"gate","message":"Started.","activity":"work","at":"2026-12-19T12:13:02.738Z"}
+{"caseId":"expr-841","step":"gate","message":"Attempt 1: passed.","activity":"work","at":"2026-12-19T12:13:36.788Z"}
+{"caseId":"expr-841","step":"finish","message":"Started.","activity":"work","at":"2026-12-19T12:13:36.833Z"}
+{"caseId":"expr-841","step":"finish","message":"Outcome: fixed. Tokens: 341106 input, 4001 output (856 reasoning). Culprit: 552eb1baa42c6d65a9de22f65b2922fdc145541f.","activity":"work","at":"2026-12-19T12:13:40.612Z"}
+{"caseId":"expr-1000","step":"read","message":"Started.","activity":"work","at":"2026-12-19T12:13:40.651Z"}
+{"caseId":"expr-1000","step":"read","activity":"work","message":"Model read: 5204 input, 219 output (0 reasoning).","call":{"id":"read","usage":{"inputTokens":5204,"outputTokens":219,"reasoningTokens":0}},"at":"2026-12-19T12:13:49.724Z"}
+{"caseId":"expr-1000","step":"reproduce","message":"Started.","activity":"work","at":"2026-12-19T12:13:49.808Z"}
+{"caseId":"expr-1000","step":"reproduce","activity":"work","message":"Model reproduce-1: 101345 input, 1809 output (263 reasoning).","call":{"id":"reproduce-1","usage":{"inputTokens":101345,"outputTokens":1809,"reasoningTokens":263}},"at":"2026-12-19T12:14:49.530Z"}
+{"caseId":"expr-1000","step":"reproduce","message":"Attempt 1: bug in all three runs.","activity":"work","at":"2026-12-19T12:14:50.793Z"}
+{"caseId":"expr-1000","step":"challenge","message":"Started.","activity":"work","at":"2026-12-19T12:14:50.801Z"}
+{"caseId":"expr-1000","step":"challenge","activity":"work","message":"Model challenge-1: 8778 input, 74 output (0 reasoning).","call":{"id":"challenge-1","usage":{"inputTokens":8778,"outputTokens":74,"reasoningTokens":0}},"at":"2026-12-19T12:14:54.517Z"}
+{"caseId":"expr-1000","step":"challenge","message":"same_bug","activity":"work","at":"2026-12-19T12:14:54.524Z"}
+{"caseId":"expr-1000","step":"history","message":"Started.","activity":"work","at":"2026-12-19T12:14:54.547Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 1, 0 remaining, 62e68c0 bug.","activity":"work","at":"2026-12-19T12:14:54.559Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 2, 101 remaining, 21f4f05 bug.","activity":"work","at":"2026-12-19T12:14:55.215Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 3, 100 remaining, d472286 bug.","activity":"work","at":"2026-12-19T12:14:55.218Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 4, 99 remaining, 87df783 good.","activity":"work","at":"2026-12-19T12:14:55.221Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 5, 32 remaining, a2a9f37 bug.","activity":"work","at":"2026-12-19T12:14:57.175Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 6, 16 remaining, 5ac4a1a bug.","activity":"work","at":"2026-12-19T12:15:02.332Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 7, 8 remaining, 5f4de20 bug.","activity":"work","at":"2026-12-19T12:15:09.402Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 8, 4 remaining, 1c09e5e good.","activity":"work","at":"2026-12-19T12:15:15.204Z"}
+{"caseId":"expr-1000","step":"history","message":"Step 9, 2 remaining, bcb2d51 bug.","activity":"work","at":"2026-12-19T12:15:17.420Z"}
+{"caseId":"expr-1000","step":"fix","message":"Started.","activity":"work","at":"2026-12-19T12:15:17.497Z"}

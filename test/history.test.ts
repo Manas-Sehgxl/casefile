@@ -91,6 +91,13 @@ test("reports the oldest bad release and only counts older untestable releases",
   assert.equal(result.olderUntestable, 2);
 });
 
+test("reports unknown history when only head was testable or no older release exists", async (t) => {
+  const { options, git, shas } = await setup(t, [[skip, "v1.0.0"], [skip, "v1.1.0"], [bug, "v2.0.0"]]);
+  assert.deepEqual(await findCulprit(options), { kind: "history_unknown", untestableReleases: 2, steps: 3 });
+  git("tag", "-d", "v1.0.0", "v1.1.0");
+  assert.deepEqual(await findCulprit({ ...options, headSha: shas[2]! }), { kind: "history_unknown", untestableReleases: 0, steps: 1 });
+});
+
 test("stops before scanning releases if head does not reproduce", async (t) => {
   const { options, shas, counts } = await setup(t, [[bug, "v1.0.0"], [good]]);
   assert.deepEqual(await findCulprit(options), { kind: "not_reproduced", sha: shas[1], verdict: good, steps: 1 });
@@ -131,8 +138,8 @@ test("bisects merges on the first-parent chain and ignores unreachable tags", as
   assert.equal(counts.has(unmerged), false);
 });
 
-test("does not guess when a good release is only on a merged side branch", async (t) => {
-  const { options, shas, git, commit, verdicts } = await setup(t, [[bug], [bug]]);
+test("searches the commit graph when the good release is on a merged side branch", async (t) => {
+  const { options, shas, git, commit, verdicts } = await setup(t, [[good], [bug]]);
   git("switch", "-q", "-c", "feature", shas[0]!);
   const side = commit(good, "v1.0.0");
   git("switch", "-q", "main");
@@ -140,10 +147,9 @@ test("does not guess when a good release is only on a merged side branch", async
   const headSha = git("rev-parse", "HEAD");
   verdicts.set(headSha, bug);
   const result = await findCulprit({ ...options, headSha });
-  assert.equal(result.kind, "suspects");
+  assert.equal(result.kind, "culprit");
   assert.equal(result.lastGood, side);
-  assert.equal(result.firstBad, headSha);
-  assert.match(result.reason ?? "", /first-parent range/);
+  assert.equal(result.sha, shas[1]);
 });
 
 test("resumes after SIGKILL without rerunning a durable verdict and repairs a torn line", { timeout: 7_000 }, async (t) => {
