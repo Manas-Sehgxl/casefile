@@ -14,6 +14,7 @@
     "night": "node src/night.ts",
     "prepare-night": "node src/night.ts prepare",
     "status": "node src/night.ts status",
+    "report": "node src/report.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },

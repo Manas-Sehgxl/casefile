@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -58,6 +58,13 @@ for (const [mode, publish, outcome] of scenarios) {
       assert.equal(state.gatePassed, undefined);
     }
     if (mode === "gate-retry") {
+      const [night] = await readdir(join(f.root, "runs"));
+      const report = await readFile(join(f.root, "runs", night!, "report.html"), "utf8");
+      assert.match(report, /The case of the wrong answer/);
+      assert.match(report, /among 3 commits/);
+      assert.match(report, /Blue marks the recorded candidate window/);
+      assert.match(report, /https:\/\/github.com\/crew\/fixture\/pull\/2/);
+      assert.equal(await readFile(join(f.root, "reporter-calls"), "utf8"), "one\n");
       assert.equal(state.history?.kind, "culprit");
       assert.equal(state.history.sha, f.culprit);
       assert.equal(calls.filter((call) => call === "push").length, 2);
@@ -103,6 +110,20 @@ test("night resumes across SIGKILL", { concurrency: 4, timeout: 58_000 }, async 
       assert.equal(log.match(/Process stopped at/g)?.length, pair.length);
     });
   })]);
+});
+
+test("a crash after completion and a report write failure leave the night intact", { timeout: 25_000 }, async (t) => {
+  const f = await fixture(t, "decline", false);
+  await run(f.config, t.signal, "night:Night complete");
+  const [id] = await readdir(join(f.root, "runs"));
+  const night = join(f.root, "runs", id!);
+  await mkdir(join(night, "report.html"));
+  const journal = await readFile(join(night, "events.jsonl"), "utf8");
+  const diagnostics = await run(f.config, t.signal);
+  assert.match(diagnostics, /Could not write the morning report/);
+  assert.equal(await readFile(join(night, "events.jsonl"), "utf8"), journal);
+  assert.equal(await readFile(join(f.root, "reporter-calls"), "utf8"), "one\n");
+  assert.equal((JSON.parse(await readFile(join(f.root, ".casefile", "night.json"), "utf8")) as { finished: boolean }).finished, true);
 });
 
 describe("case errors", { concurrency: 3 }, () => {

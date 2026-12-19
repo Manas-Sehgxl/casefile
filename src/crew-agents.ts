@@ -79,12 +79,13 @@ export async function retryAgent<T>(options: AgentOptions, invoke: () => Promise
       if (wait === undefined) throw error;
       options.note(wait < 60_000 ? `Retrying model after ${wait} ms.` : `Waiting ${Math.ceil(wait / 60_000)} min for model availability.`, "waiting");
       await options.wait(Math.min(wait, 2_147_483_647));
+      options.note("Model wait ended.", "work");
     }
   }
 }
 
-async function journaledResult(
-  options: AgentOptions, id: string, run: (dir: string, resultFile: string) => Promise<TirionResult>,
+export async function journaledResult(
+  options: Pick<AgentOptions, "dir" | "usage" | "note">, id: string, run: (dir: string, resultFile: string) => Promise<TirionResult>,
 ): Promise<TirionResult> {
   const done = join(options.dir, `${id}.json`);
   const started = join(options.dir, `${id}-running.json`);
@@ -108,7 +109,7 @@ async function journaledResult(
     throw error;
   }
   writeJson(done, result);
-  if (result.usage) options.usage(id, result.usage);
+  options.usage(id, result.usage ?? {});
   return result;
 }
 

@@ -64,6 +64,15 @@ function target(value: unknown, root: string): Target {
     repoDir: directory(root, row.repoDir, true), reportsDir: directory(root, row.reportsDir, true) };
 }
 
+function nightDirectories(root: string, row: Record<string, unknown>): Pick<NightConfig, "stateDir" | "runsDir"> {
+  return { stateDir: directory(root, row.stateDir ?? ".casefile", false), runsDir: directory(root, row.runsDir ?? "runs", false) };
+}
+
+export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir" | "runsDir"> {
+  checkPath(path);
+  return nightDirectories(dirname(resolve(path)), object(JSON.parse(readFileSync(path, "utf8"))));
+}
+
 export function loadNightConfig(path: string): NightConfig {
   checkPath(path);
   const root = dirname(resolve(path));
@@ -79,8 +88,8 @@ export function loadNightConfig(path: string): NightConfig {
   for (const key of ["tirion", "git", "podman", "gh", "tar"] as const) {
     if (overrides[key] !== undefined) executables[key] = text(overrides[key], "executable");
   }
-  return { targets, executables, publish: row.publish, stateDir: directory(root, row.stateDir ?? ".casefile", false),
-    runsDir: directory(root, row.runsDir ?? "runs", false), minHours: number(row.minHours ?? 0, "minHours", 0, 168, false),
+  return { targets, executables, publish: row.publish, ...nightDirectories(root, row),
+    minHours: number(row.minHours ?? 0, "minHours", 0, 168, false),
     concurrency: number(row.concurrency ?? 3, "concurrency", 1, 16),
     timeouts: { askMs: timer("askMs", 180_000), workMs: timer("workMs", 900_000),
       goMs: timer("goMs", 300_000), gateMs: timer("gateMs", 300_000), pollMs: timer("pollMs", 5_000) } };

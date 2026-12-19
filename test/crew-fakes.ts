@@ -19,8 +19,9 @@ const output = (value) => console.log(JSON.stringify(value));
 
 const tirion = shared + String.raw`
 const prompt = readFileSync(0, 'utf8');
-const name = prompt.startsWith('Reproducer:') ? 'reproduce' : prompt.startsWith('Fixer:') ? 'fix' : prompt.includes('Independently compare') ? 'challenge' : 'read';
-count(name);
+const name = prompt.startsWith('Reporter:') ? 'reporter' : prompt.startsWith('Reproducer:') ? 'reproduce' : prompt.startsWith('Fixer:') ? 'fix' : prompt.includes('Independently compare') ? 'challenge' : 'read';
+if (name === 'reporter') appendFileSync(join(__dirname, 'reporter-calls'), 'one\n', { flush: true });
+else count(name);
 const counts = readFileSync(join(__dirname, 'calls'), 'utf8').trim().split('\n');
 const attempts = counts.filter((entry) => entry === name).length;
 const later = name === 'read' && prompt.includes('Later report');
@@ -37,7 +38,7 @@ if (mode === 'limit' && name === 'read' && attempts === 1) {
   output({ exit_classification: 'failure', error: 'quota exhausted; resets in 14m' });
   process.exit(1);
 }
-let result = 'done';
+let result = name === 'reporter' ? JSON.stringify({ title: 'The case of the wrong answer' }) : 'done';
 if (name === 'read') result = JSON.stringify({ decision: mode === 'decline' || later ? 'cannot_tell' : 'actionable', reason: 'detail', expected: 'one', actual: 'zero', snippet: '' });
 if (name === 'challenge') result = JSON.stringify({ verdict: mode === 'infra-once' ? 'unsure' : mode === 'disputed' ? 'different_bug' : 'same_bug', reason: 'checked the claimed behavior' });
 if (flag('--mode') === 'build') {

@@ -8,6 +8,7 @@ import type { Report } from "./prompts/crew.ts";
 import type { Target, NightConfig } from "./night-config.ts";
 import type { Publisher, PullRequest } from "./publisher.ts";
 import type { Verdict } from "./verdict.ts";
+import type { CaseEventDetails } from "./run-log.ts";
 
 export type Step = "read" | "reproduce" | "challenge" | "history" | "fix" | "verify" | "gate" | "finish";
 export type Outcome = "fixed" | "fix_unchecked" | "fix_failed" | "gate_unavailable" | "cannot_tell" | "not_reproduced" | "reproduction_disputed" | "error";
@@ -48,7 +49,7 @@ export interface CaseOptions {
   publisher?: Publisher;
   fetch?: typeof fetch;
   signal?: AbortSignal;
-  event: (step: Step, message: string) => void;
+  event: (step: Step, message: string, details?: CaseEventDetails) => void;
 }
 
 export class CaseContext {

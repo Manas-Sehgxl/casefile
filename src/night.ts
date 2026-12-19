@@ -17,7 +17,9 @@ import { configurePrograms } from "./programs.ts";
 import type { Report } from "./prompts/crew.ts";
 import { createPublisher } from "./publisher.ts";
 import type { Publisher } from "./publisher.ts";
+import { finishNightReport } from "./report.ts";
 import { RunLog } from "./run-log.ts";
+import type { CaseEventDetails } from "./run-log.ts";
 import { TirionError } from "./tirion.ts";
 
 const caseId = /^[a-z][a-z0-9-]{0,31}-[1-9]\d{0,15}$/;
@@ -107,7 +109,8 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const { signal } = options;
   const go = goOptions(config, signal);
-  const logStep = (step: CaseState["step"], message: string) => log.event({ caseId: job.id, step, message, activity: "work" });
+  const logStep = (step: CaseState["step"], message: string, details?: CaseEventDetails) =>
+    log.event({ ...details, caseId: job.id, step, message, activity: details?.activity ?? "work" });
   const step = () => readCase(dir)?.step ?? "read";
   const prior = readCase(dir);
   if (night.retrying && prior?.outcome === "error" && prior.errorKind === "infrastructure" && !prior.retried) {
@@ -200,19 +203,22 @@ export async function runNight(config: NightConfig, options: NightOptions = {}):
     const now = options.now ?? Date.now;
     const path = join(config.stateDir, "night.json");
     const { state, resumed } = openNight(path, config, now());
-    const log = new RunLog(join(config.runsDir, state.id), now);
-    if (resumed && log.last) log.event({ step: "night", activity: "work", message: `Process stopped at ${log.last.at} (last recorded event).` });
+    const nightDir = join(config.runsDir, state.id);
+    const log = new RunLog(nightDir, now);
+    if (resumed && log.last && log.last.kind !== "complete") log.event({ kind: "restart", step: "night", activity: "work",
+      message: `Process stopped at or after ${log.last.at} (last recorded event).` });
     if (resumed && state.active) {
       const step = readCase(jobDir(config, state.active.id))?.step ?? "read";
       log.event({ caseId: state.active.id, step, activity: "work", message: `Picked up ${state.active.id} again at ${step}.` });
     }
-    log.event({ step: "night", activity: "work", message: config.publish ? "Publishing enabled." : "Dry run: publishing and gate disabled." });
-    try { await backlog(config, state, path, log, options); }
-    catch (error) { if (!options.signal?.aborted) throw error; }
-    if (options.signal?.aborted) { log.event({ step: "night", activity: "work", message: "Stopped; checkpoint kept." }); return; }
-    log.event({ step: "night", activity: "work", message: `Night complete. Tokens: ${log.total()}.` });
-    console.log(`Night tokens: ${log.total()}.`);
-    writeJson(path, { ...state, finished: true });
+    if (!log.reporting && log.last?.kind !== "complete") {
+      log.event({ kind: "start", step: "night", activity: "work", message: config.publish ? "Publishing enabled." : "Dry run: publishing and gate disabled." });
+      try { await backlog(config, state, path, log, options); }
+      catch (error) { if (!options.signal?.aborted) throw error; }
+      if (options.signal?.aborted) { log.event({ kind: "stop", step: "night", activity: "work", message: "Stopped; checkpoint kept." }); return; }
+    }
+    await finishNightReport({ nightDir, stateDir: config.stateDir }, log, config.timeouts.askMs, options.signal);
+    if (!options.signal?.aborted) writeJson(path, { ...state, finished: true });
   } finally {
     if (omegaHome === undefined) delete process.env.OMEGA_HOME;
     else process.env.OMEGA_HOME = omegaHome;

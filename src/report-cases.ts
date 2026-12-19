@@ -1,0 +1,142 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { readCase } from "./case-state.ts";
+import type { CaseState, Outcome } from "./case-state.ts";
+import { missing } from "./durable.ts";
+import { asRecord, checkPrNumber } from "./publish-values.ts";
+import { repoName } from "./publisher-command.ts";
+import type { Verdict } from "./verdict.ts";
+
+export const caseIdPattern = /^[a-z][a-z0-9-]{0,31}-[1-9]\d{0,15}$/;
+const shaPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+
+export function journalRows(path: string): unknown[] | undefined {
+  try {
+    const text = readFileSync(path, "utf8");
+    return text.split("\n").slice(0, -1).map((line): unknown => JSON.parse(line));
+  } catch (error) { if (!missing(error)) throw error; }
+}
+
+export function safeText(value: string): string {
+  return value.replace(/[^\S\n\t]/gu, " ").replace(/[\p{Cc}\p{Cf}]/gu, (c) => c === "\n" || c === "\t" ? c : "");
+}
+
+function oneLine(value?: string): string | undefined {
+  return value && safeText(value).replace(/\s+/gu, " ").trim() || undefined;
+}
+
+export function reporterTitle(value: unknown): string | undefined {
+  if (typeof value !== "string" || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)) return;
+  const title = oneLine(value);
+  if (title && [...title].length <= 80 && title.split(" ").length <= 12) return title;
+}
+
+const outcomes: Record<Outcome, string> = {
+  fixed: "The fix passed the quality gate.",
+  fix_unchecked: "The fix did not go through the quality gate.",
+  fix_failed: "The crew did not produce a verified fix.",
+  gate_unavailable: "The crew could not confirm the quality gate result.",
+  cannot_tell: "The crew could not confirm the reported behavior.",
+  not_reproduced: "The crew could not reproduce the bug.",
+  reproduction_disputed: "The crew did not agree that the test matched the report.",
+  error: "An error stopped work on this case.",
+};
+
+export interface ReportCase {
+  id: string;
+  title: string;
+  plainTitle?: string;
+  outcome?: Outcome;
+  status: string;
+  reason?: string;
+  dispute: boolean;
+  titleEligible: boolean;
+  pr?: { url: string; open: boolean };
+  culprit?: { sha: string; subject?: string; date?: string; steps?: number; lastGood?: string };
+  historyStatus: string;
+  actual?: string;
+  source?: string;
+  failure?: { test: string; line: string };
+  observations?: ReportObservation[];
+}
+
+export interface ReportObservation { sha: string; verdict: Verdict }
+
+function observation(value: unknown, hash: string): ReportObservation[] {
+  const row = asRecord(value);
+  if (row?.reproHash !== hash || !isSha(row.sha)) return [];
+  const verdict = asRecord(row.verdict);
+  if (verdict?.kind === "bug" || verdict?.kind === "good") return [{ sha: row.sha, verdict: { kind: verdict.kind } }];
+  if (verdict?.kind === "untestable" && typeof verdict.reason === "string") {
+    return [{ sha: row.sha, verdict: { kind: verdict.kind, reason: safeText(verdict.reason) } }];
+  }
+  return [];
+}
+
+export function isSha(value: unknown): value is string { return typeof value === "string" && shaPattern.test(value); }
+
+function findFailure(output?: string): ReportCase["failure"] {
+  const tests = new Map<string, { test: string; line?: string }>();
+  for (const line of output?.split("\n") ?? []) {
+    if (!line.startsWith("{")) continue;
+    let row: Record<string, unknown> | undefined;
+    try { row = asRecord(JSON.parse(line)); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+    if (!row || typeof row.Package !== "string" || typeof row.Test !== "string") continue;
+    const key = JSON.stringify([row.Package, row.Test]);
+    if (row.Action === "run") tests.set(key, { test: safeText(row.Test) });
+    const test = tests.get(key);
+    if (!test) continue;
+    if (row.Action === "fail" && test.line) return { test: test.test, line: test.line };
+    if (row.Action !== "output" || typeof row.Output !== "string") continue;
+    const marker = row.Output.split("\n").find((part) => part.includes("CASEFILE_BUG:"));
+    if (marker) test.line = safeText(marker).trim();
+  }
+}
+
+function pullRequest(pr: CaseState["pr"]): ReportCase["pr"] {
+  if (!pr || typeof pr.repo !== "string") return;
+  try {
+    checkPrNumber(pr.number);
+    return { url: `https://github.com/${repoName(pr.repo)}/pull/${pr.number}`, open: pr.state === "open" };
+  } catch { return; }
+}
+
+function culprit(history: CaseState["history"]): ReportCase["culprit"] {
+  if (history?.kind !== "culprit" || !isSha(history.sha)) return;
+  return { sha: history.sha, subject: oneLine(history.subject), date: oneLine(history.authorDate),
+    steps: Number.isSafeInteger(history.steps) && history.steps >= 0 ? history.steps : undefined,
+    lastGood: isSha(history.lastGood) ? history.lastGood : undefined };
+}
+
+function historyStatus(history: CaseState["history"], found: ReportCase["culprit"]): string {
+  if (found) return `The crew found ${found.sha.slice(0, 7)}.`;
+  if (history?.kind === "always_broken") return "The bug appeared in the oldest release the crew could test.";
+  if (history?.kind === "suspects") return "The crew could not identify a single culprit.";
+  if (history?.kind === "not_reproduced") return "The history check did not reproduce the bug at the head commit.";
+  return "No culprit was recorded.";
+}
+
+export function loadReportCase(stateDir: string, id: string, title?: string): ReportCase {
+  if (!caseIdPattern.test(id)) throw new Error("Invalid report case id.");
+  const dir = join(stateDir, "cases", id);
+  const state = readCase(dir);
+  const plainTitle = oneLine(state?.report?.title);
+  const outcome = state?.outcome;
+  const reason = state?.reason || (outcome && outcome !== "fixed" ? state?.feedback : undefined);
+  const source = state?.repro?.source;
+  const hash = source && createHash("sha256").update(source).digest("hex");
+  const found = culprit(state?.history);
+  return { id, title: title ?? plainTitle ?? "Report title missing", plainTitle, outcome,
+    status: outcome ? outcomes[outcome] : state ? "No final outcome was recorded." : "Case state is missing.",
+    reason: reason?.trim() ? safeText(reason).trim() : undefined, dispute: outcome === "reproduction_disputed",
+    titleEligible: state?.errorKind !== "refused",
+    pr: pullRequest(state?.pr), culprit: found, historyStatus: historyStatus(state?.history, found),
+    actual: oneLine(state?.reading?.actual), source: source && safeText(source), failure: findFailure(state?.repro?.output),
+    observations: hash ? journalRows(join(dir, "history.jsonl"))?.flatMap((row) => observation(row, hash)) : undefined };
+}
+
+export function verdictLabel(verdict: Verdict): string {
+  if (verdict.kind === "untestable") return `Untestable: ${verdict.reason}`;
+  return verdict.kind === "good" ? "Passed" : "Reproduced the bug";
+}

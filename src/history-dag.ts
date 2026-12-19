@@ -7,9 +7,10 @@ interface Range {
   bad: string;
   signal?: AbortSignal;
   check: (sha: string, remaining: number) => Promise<Verdict>;
+  onRange?: (commits: readonly string[]) => void;
 }
 
-export async function narrowDag({ repoDir, good, bad, signal, check }: Range): Promise<{
+export async function narrowDag({ repoDir, good, bad, signal, check, onRange }: Range): Promise<{
   lastGood: string; firstBad: string; suspects: string[];
 }> {
   let lastGood = good;
@@ -18,6 +19,7 @@ export async function narrowDag({ repoDir, good, bad, signal, check }: Range): P
   const latest = await git(repoDir, ["rev-list", "--topo-order", bad, "--not", good], signal);
   let commits = latest.trim().split("\n").filter(Boolean);
   commits.forEach(checkSha);
+  onRange?.([good, ...commits.toReversed()]);
   while (true) {
     const next = commits.filter((sha) => sha !== firstBad && !skipped.has(sha));
     const sha = next[Math.floor(next.length / 2)];

@@ -36,6 +36,7 @@ export interface GateOptions {
   pollMs: number;
   signal?: AbortSignal;
   fetch?: typeof fetch;
+  onActivity?: (activity: "work" | "waiting") => void;
   githubCheck?: (headSha: string, signal: AbortSignal) => Promise<GateCheck | undefined>;
 }
 
@@ -97,7 +98,9 @@ async function poll(options: GateOptions, signal: AbortSignal, note: (reason: st
         failures = 0;
       }
     }
+    options.onActivity?.("waiting");
     await delay(Math.min(wait, 2_147_483_647), undefined, { signal });
+    options.onActivity?.("work");
   }
 }
 

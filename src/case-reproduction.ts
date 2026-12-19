@@ -77,8 +77,10 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
       if (sha === target.headSha) return { kind: "bug" };
       return (await reproAt(target, sha, source, root, options.go)).verdict;
     },
-    onEvent({ step, remaining, sha, verdict, cached }) {
-      options.event("history", `Step ${step}, ${remaining} remaining, ${sha.slice(0, 7)} ${verdict.kind}${cached ? " (cached)" : ""}.`);
+    onRange(range) { options.event("history", "Recorded the bisect range.", { range }); },
+    onEvent(bisect) {
+      const { step, remaining, sha, verdict, cached } = bisect;
+      options.event("history", `Step ${step}, ${remaining} remaining, ${sha.slice(0, 7)} ${verdict.kind}${cached ? " (cached)" : ""}.`, { bisect });
     },
   });
   ctx.save({ history, feedback: "" });
