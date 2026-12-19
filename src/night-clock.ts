@@ -21,7 +21,7 @@ export async function waitUntil(deadline: number, signal?: AbortSignal, clock: N
 
 function bootTime(): number {
   try { return Number.parseFloat(readFileSync("/proc/uptime", "utf8")) * 1000; }
-  catch { return NaN; }
+  catch { return Number.NaN; }
 }
 
 export function nightClock(options: NightClockOptions): () => { runningMs: number; sleepMs: number } {

@@ -3,12 +3,12 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { batteryWarning, holdSleepInhibitor } from "../src/night-power.ts";
-import { executable } from "./fake-gh.ts";
+import { executable, fakeBin } from "./fake-gh.ts";
 
 async function tempDir(t: TestContext): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "casefile-power-"));
@@ -43,10 +43,11 @@ async function checkRelease(dir: string, signal: AbortSignal) {
   }
 }
 
-test("holds the inhibitor until normal release", linux, async (t) => {
-  const dir = await tempDir(t);
+test("resolves the inhibitor from PATH and holds it until normal release", linux, async (t) => {
+  const dir = await fakeBin(t);
+  await fakeInhibitor(dir);
   const warnings: string[] = [];
-  const release = await holdSleepInhibitor(await fakeInhibitor(dir), (message) => warnings.push(message));
+  const release = await holdSleepInhibitor(undefined, (message) => warnings.push(message));
   try { await assert.rejects(readFile(join(dir, "released")), { code: "ENOENT" }); }
   finally { release(); }
   await checkRelease(dir, t.signal);
@@ -75,6 +76,17 @@ test("warns once when no inhibitor is available", linux, async (t) => {
   const dir = await tempDir(t);
   const warnings: string[] = [];
   const release = await holdSleepInhibitor(join(dir, "missing"), (message) => warnings.push(message));
+  release();
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0]!, /Could not inhibit sleep and idle/);
+});
+
+test("warns once when the inhibitor is only on a relative PATH entry", linux, async (t) => {
+  const dir = await fakeBin(t);
+  await fakeInhibitor(dir);
+  process.env.PATH = relative(process.cwd(), dir);
+  const warnings: string[] = [];
+  const release = await holdSleepInhibitor(undefined, (message) => warnings.push(message));
   release();
   assert.equal(warnings.length, 1);
   assert.match(warnings[0]!, /Could not inhibit sleep and idle/);

@@ -1,14 +1,22 @@
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { resolveProgram } from "./programs.ts";
 
 const warning = "kong: Could not inhibit sleep and idle. Keep this computer awake while the night runs.";
 // Only the night owns the write end. EOF also releases the inhibitor after SIGKILL.
 const hold = 'process.stdout.write("ready\\n"); process.stdin.resume();';
 
-export async function holdSleepInhibitor(executable = "systemd-inhibit", warn = console.warn): Promise<() => void> {
-  if (process.platform !== "linux") { warn(warning); return () => {}; }
-  const child = spawn(executable, ["--what=sleep:idle", "--mode=block", "--who=casefile", "--why=Casefile night is running",
+function inhibitorPath(executable?: string): string | undefined {
+  if (process.platform !== "linux") return;
+  try { return resolveProgram("systemd-inhibit", executable); }
+  catch { return; }
+}
+
+export async function holdSleepInhibitor(executable?: string, warn = console.warn): Promise<() => void> {
+  const path = inhibitorPath(executable);
+  if (path === undefined) { warn(warning); return () => {}; }
+  const child = spawn(path, ["--what=sleep:idle", "--mode=block", "--who=casefile", "--why=Casefile night is running",
     "--", process.execPath, "--eval", hold], { stdio: ["pipe", "pipe", "ignore"] });
   const release = () => child.stdin.end();
   child.stdin.on("error", () => {});
