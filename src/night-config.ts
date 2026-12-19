@@ -20,7 +20,7 @@ export interface NightConfig {
   runsDir: string;
   minHours: number;
   concurrency: number;
-  timeouts: { modelMs: number; goMs: number; gateMs: number; pollMs: number };
+  timeouts: { askMs: number; workMs: number; goMs: number; gateMs: number; pollMs: number };
   publish: boolean;
   executables: Partial<Record<Program, string>>;
 }
@@ -82,7 +82,8 @@ export function loadNightConfig(path: string): NightConfig {
   return { targets, executables, publish: row.publish, stateDir: directory(root, row.stateDir ?? ".casefile", false),
     runsDir: directory(root, row.runsDir ?? "runs", false), minHours: number(row.minHours ?? 0, "minHours", 0, 168, false),
     concurrency: number(row.concurrency ?? 3, "concurrency", 1, 16),
-    timeouts: { modelMs: timer("modelMs", 180_000), goMs: timer("goMs", 300_000), gateMs: timer("gateMs", 300_000), pollMs: timer("pollMs", 5_000) } };
+    timeouts: { askMs: timer("askMs", 180_000), workMs: timer("workMs", 900_000),
+      goMs: timer("goMs", 300_000), gateMs: timer("gateMs", 300_000), pollMs: timer("pollMs", 5_000) } };
 }
 
 export function reportsFor(target: Target, invalid: () => void): Report[] {

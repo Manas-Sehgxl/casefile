@@ -14,10 +14,12 @@ export async function runCase(options: CaseOptions): Promise<CaseState> {
   ctx.save({});
   const tools = new ToolRegistry();
   const steps = [inputStep()];
+  let stepError: unknown;
   function add(name: string, run: () => Promise<void>): void {
     tools.register(tool({ name, description: `Run the ${name} case step.`, inputSchema: {}, async execute() {
       options.signal?.throwIfAborted();
-      await run();
+      try { await run(); }
+      catch (error) { stepError = error; throw error; }
       return true;
     } }));
     steps.push(toolStep(name, name));
@@ -45,6 +47,7 @@ export async function runCase(options: CaseOptions): Promise<CaseState> {
   const input = { input: { caseId: options.id }, signal: options.signal };
   const result = checkpoint ? await runner.resume(workflow, input, { checkpoint }) : await runner.run(workflow, input);
   options.signal?.throwIfAborted();
-  if (result.status !== "succeeded" || !ctx.state.outcome) throw new Error(`Workflow stopped in ${ctx.state.step}: ${result.steps.at(-1)?.error}`);
+  if (stepError !== undefined) throw stepError;
+  if (result.status !== "succeeded" || !ctx.state.outcome) throw new Error("The case workflow did not finish.");
   return ctx.state;
 }

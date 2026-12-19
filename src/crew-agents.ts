@@ -10,7 +10,8 @@ import { createTirionModel } from "./tirion-model.ts";
 
 export interface AgentOptions {
   dir: string;
-  timeoutMs: number;
+  askMs: number;
+  workMs: number;
   signal?: AbortSignal;
   wait: (ms: number) => Promise<unknown>;
   note: (message: string, mode: "work" | "waiting") => void;
@@ -58,7 +59,7 @@ function oneOf<T extends string>(value: string, allowed: readonly T[]): T {
 
 function recovered(path: string): TirionResult | undefined {
   try { return readTirionResult(readFileSync(path, "utf8"), "", 0, null, 0); }
-  catch (error) { if (!missing(error) && !(error instanceof TirionError)) throw error; }
+  catch (error) { if (!missing(error) && (!(error instanceof TirionError) || error.kind === "refused")) throw error; }
 }
 
 function pauseFor(error: unknown, ordinal: number): number | undefined {
@@ -87,17 +88,24 @@ async function journaledResult(
 ): Promise<TirionResult> {
   const done = join(options.dir, `${id}.json`);
   const started = join(options.dir, `${id}-running.json`);
+  const refused = join(options.dir, `${id}-refused.json`);
+  if (readJson<boolean>(refused)) throw new TirionError("refused", "The model provider refused the request.");
   let result = readJson<TirionResult>(done);
-  const previous = readJson<string>(started);
-  if (!result && previous) {
-    result = recovered(join(previous, "result.json"));
-    if (!result) options.note("Previous model call was in flight; running it again.", "work");
-  }
-  if (!result) {
-    const dir = mkdtempSync(join(options.dir, `${id}-`));
-    const file = join(dir, "result.json");
-    writeJson(started, dir);
-    result = await run(dir, file);
+  try {
+    const previous = readJson<string>(started);
+    if (!result && previous) {
+      result = recovered(join(previous, "result.json"));
+      if (!result) options.note("Previous model call has no saved result; running it again.", "work");
+    }
+    if (!result) {
+      const dir = mkdtempSync(join(options.dir, `${id}-`));
+      const file = join(dir, "result.json");
+      writeJson(started, dir);
+      result = await run(dir, file);
+    }
+  } catch (error) {
+    if (error instanceof TirionError && error.kind === "refused") writeJson(refused, true);
+    throw error;
   }
   writeJson(done, result);
   if (result.usage) options.usage(id, result.usage);
@@ -105,7 +113,7 @@ async function journaledResult(
 }
 
 async function ask(options: AgentOptions, id: string, instructions: string, data: unknown, schema: Record<string, unknown>): Promise<string> {
-  const model = createTirionModel({ schema, timeoutMs: options.timeoutMs, run: (prompt, input) => journaledResult(
+  const model = createTirionModel({ schema, timeoutMs: options.askMs, run: (prompt, input) => journaledResult(
     options, id, (_dir, resultFile) => runTirion(prompt, { ...input, resultFile, signal: options.signal }),
   ) });
   const result = await retryAgent(options, () => runAgent({ name: id === "read" ? "Reader" : "Skeptic", instructions, model: model.id, tools: [] },
@@ -135,13 +143,13 @@ export async function runWorker(
     writeJson(checkoutFile, checkout);
     const goCache = join(dir, "build");
     mkdirSync(goCache);
-    const input: TirionOptions = { cwd: checkout, mode: "build", timeoutMs: options.timeoutMs, resultFile, goCache };
+    const input: TirionOptions = { cwd: checkout, mode: "build", timeoutMs: options.workMs, resultFile, goCache };
     const supervisor = new SubagentSupervisor({ store: new FileSubagentSessionStore(join(dir, "sessions.json")) });
     try {
       const session = await supervisor.start({ task, stdin: task, signal: options.signal,
         sandbox: new LocalSandbox({ mode: "local", root: checkout, inheritEnv: false }),
         profile: { id, name: id.startsWith("fix") ? "Fixer" : "Reproducer", runtime: "code-agent", command: program("tirion"),
-          args: tirionArgs(input), env: tirionEnv(goCache), cwd: checkout, timeoutMs: options.timeoutMs },
+          args: tirionArgs(input), env: tirionEnv(goCache), cwd: checkout, timeoutMs: options.workMs },
       });
       const finished = (await supervisor.wait(session.id)).result;
       options.signal?.throwIfAborted();

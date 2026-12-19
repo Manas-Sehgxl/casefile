@@ -16,14 +16,20 @@ import { lockNight } from "./night-lock.ts";
 import { configurePrograms } from "./programs.ts";
 import type { Report } from "./prompts/crew.ts";
 import { createPublisher } from "./publisher.ts";
+import type { Publisher } from "./publisher.ts";
 import { RunLog } from "./run-log.ts";
+import { TirionError } from "./tirion.ts";
 
 const caseId = /^[a-z][a-z0-9-]{0,31}-[1-9]\d{0,15}$/;
 const minute = 60_000;
 interface Job { id: string; target: Target; report: Report }
-interface NightState { version: 1; id: string; started: number; config: string; active?: Job; finished?: boolean }
+interface NightState {
+  version: 1; id: string; started: number; config: string; finished?: boolean;
+  active?: Job; retrying?: boolean; retries?: Job[];
+}
 export interface NightOptions {
   fetch?: typeof fetch;
+  publisher?: (target: Target) => Publisher;
   signal?: AbortSignal;
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
@@ -89,14 +95,26 @@ function openNight(path: string, config: NightConfig, now: number): { state: Nig
   return { state, resumed: false };
 }
 
-async function processJob(config: NightConfig, night: NightState, job: Job, log: RunLog, options: NightOptions): Promise<void> {
+function describeFailure(error: unknown): string {
+  if (!(error instanceof TirionError)) return "A required operation failed.";
+  if (error.kind === "refused") return "The model provider refused the request.";
+  if (error.kind === "timed_out") return "The model call timed out.";
+  return "The model call did not complete successfully.";
+}
+
+async function processJob(config: NightConfig, night: NightState, job: Job, log: RunLog, options: NightOptions): Promise<CaseState> {
   const dir = jobDir(config, job.id);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const { signal } = options;
   const go = goOptions(config, signal);
   const logStep = (step: CaseState["step"], message: string) => log.event({ caseId: job.id, step, message, activity: "work" });
   const step = () => readCase(dir)?.step ?? "read";
-  const agents = { dir, signal, timeoutMs: config.timeouts.modelMs, wait: (ms: number) => sleep(options, ms),
+  const prior = readCase(dir);
+  if (night.retrying && prior?.outcome === "error" && prior.errorKind === "infrastructure" && !prior.retried) {
+    logStep(prior.step, "Retrying once after the rest of the backlog (infrastructure error).");
+    writeJson(join(dir, "case.json"), { ...prior, outcome: undefined, reason: undefined, errorKind: undefined, retried: true });
+  }
+  const agents = { dir, signal, askMs: config.timeouts.askMs, workMs: config.timeouts.workMs, wait: (ms: number) => sleep(options, ms),
     usage: (id: string, usage: Parameters<RunLog["tokens"]>[3]) => log.tokens(job.id, step(), id, usage),
     note: (message: string, activity: "work" | "waiting") => log.event({ caseId: job.id, step: step(), message, activity }),
   };
@@ -113,37 +131,52 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   let saved: CaseState;
   try {
     saved = await runCase({ ...job, dir, config, go, agents, baseline, signal, fetch: options.fetch, event: logStep,
-      publisher: config.publish ? createPublisher({ allowedRepos: [job.target.githubRepo] }) : undefined,
+      publisher: config.publish ? options.publisher?.(job.target) ?? createPublisher({ allowedRepos: [job.target.githubRepo] }) : undefined,
     });
   } catch (error) {
     signal?.throwIfAborted();
-    if (process.env.CASEFILE_TEST_DEBUG) console.error(error);
     const recovered = readCase(dir);
+    const step = recovered?.step ?? "read";
     saved = { ...(recovered ?? { report: job.report, target: job.target, step: "read", reproAttempt: 0, fixAttempt: 0,
       attempts: [], feedback: "", disputed: false }), outcome: "error",
-      reason: `Case stopped in ${recovered?.step ?? "read"}.`,
+      reason: `Case stopped in ${step}: ${describeFailure(error)}`,
+      errorKind: error instanceof TirionError && error.kind === "refused" ? "refused" : "infrastructure",
     };
     writeJson(join(dir, "case.json"), saved);
-    logStep(saved.step, `Case error (${error instanceof Error ? error.name.replace(/[^A-Za-z_]/g, "") : "unknown"}).`);
+    logStep(saved.step, saved.reason!);
   }
   logStep(saved.step, `Outcome: ${saved.outcome}. Tokens: ${log.total(job.id)}.${saved.history?.kind === "culprit" ? ` Culprit: ${saved.history.sha}.` : ""}`);
   console.log(`${job.id}: ${saved.outcome}. Tokens: ${log.total(job.id)}.`);
+  return saved;
 }
 
 function sleep(options: NightOptions, ms: number): Promise<unknown> {
   return options.sleep ? options.sleep(ms, options.signal) : delay(ms, undefined, { signal: options.signal });
 }
 
+function selectJob(config: NightConfig, state: NightState, log: RunLog): Job | undefined {
+  if (state.active) return state.active;
+  const fresh = nextJob(config, log);
+  if (fresh) return fresh;
+  const retry = state.retries?.shift();
+  state.retrying = retry ? true : undefined;
+  return retry;
+}
+
 async function backlog(config: NightConfig, state: NightState, path: string, log: RunLog, options: NightOptions): Promise<void> {
   const now = options.now ?? Date.now;
   let heartbeat = now();
   while (!options.signal?.aborted) {
-    const job = state.active ?? nextJob(config, log);
+    const job = selectJob(config, state, log);
     if (job) {
       state.active = job;
       writeJson(path, state);
-      await processJob(config, state, job, log, options);
+      const result = await processJob(config, state, job, log, options);
+      if (!state.retrying && result.outcome === "error" && result.errorKind === "infrastructure") {
+        (state.retries ??= []).push(job);
+      }
       state.active = undefined;
+      state.retrying = undefined;
       writeJson(path, state);
       heartbeat = now();
       continue;

@@ -1,16 +1,22 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
-import { describe, test } from "node:test";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { CaseState } from "../src/case-state.ts";
 import { fixture } from "./crew-fakes.ts";
 
 const worker = fileURLToPath(new URL("./night-worker.ts", import.meta.url));
+let compileCache: string;
+before(async () => { compileCache = await mkdtemp(join(tmpdir(), "casefile-test-cache-")); });
+after(() => rm(compileCache, { recursive: true, force: true }));
 
-async function run(config: string, stop?: string) {
-  const child = spawn(process.execPath, [worker, config, ...(stop ? [stop] : [])], { stdio: ["ignore", "pipe", "pipe"] });
+async function run(config: string, signal: AbortSignal, stop?: string) {
+  const child = spawn(process.execPath, [worker, config, ...(stop ? [stop] : [])], {
+    stdio: ["ignore", "pipe", "pipe"], signal, killSignal: "SIGKILL", env: { ...process.env, NODE_COMPILE_CACHE: compileCache },
+  });
   let diagnostics = "";
   child.stdout.on("data", (data: Buffer) => { diagnostics += data.toString(); });
   child.stderr.on("data", (data: Buffer) => { diagnostics += data.toString(); });
@@ -28,16 +34,17 @@ async function run(config: string, stop?: string) {
 }
 
 const scenarios = [
-  ["happy", true, "fixed"], ["decline", true, "cannot_tell"], ["no-repro", false, "not_reproduced"],
+  ["decline", false, "cannot_tell"], ["no-repro", false, "not_reproduced"],
   ["disputed", false, "reproduction_disputed"], ["tamper", false, "fix_failed"], ["gate-retry", true, "fixed"],
-  ["gate-unavailable", true, "gate_unavailable"], ["limit", false, "fixed"], ["dry", false, "fixed"],
+  ["gate-unavailable", true, "gate_unavailable"], ["limit", false, "fix_unchecked"], ["dry", false, "fix_unchecked"],
 ] as const;
 
-describe("night outcomes", { concurrency: 3 }, () => {
+describe("night", { concurrency: true }, () => {
+describe("night outcomes", { concurrency: 4 }, () => {
 for (const [mode, publish, outcome] of scenarios) {
   test(`night: ${mode}`, { timeout: 35_000 }, async (t) => {
     const f = await fixture(t, mode, publish);
-    const diagnostics = await run(f.config);
+    const diagnostics = await run(f.config, t.signal);
     const state = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
     assert.equal(state.outcome, outcome, `${diagnostics}\n${JSON.stringify(state)}`);
     const calls = (await readFile(join(f.root, "calls"), "utf8")).trim().split("\n");
@@ -46,10 +53,14 @@ for (const [mode, publish, outcome] of scenarios) {
     if (mode === "no-repro") assert.equal(calls.filter((call) => call === "reproduce").length, 3);
     if (mode === "disputed") assert.equal(calls.filter((call) => call === "challenge").length, 2);
     if (mode === "tamper") assert.equal(calls.filter((call) => call === "fix").length, 3);
-    if (mode === "happy" || mode === "gate-retry") {
+    if (outcome === "fix_unchecked") {
+      assert.equal(state.verified, true);
+      assert.equal(state.gatePassed, undefined);
+    }
+    if (mode === "gate-retry") {
       assert.equal(state.history?.kind, "culprit");
       assert.equal(state.history.sha, f.culprit);
-      assert.equal(calls.filter((call) => call === "push").length, mode === "happy" ? 1 : 2);
+      assert.equal(calls.filter((call) => call === "push").length, 2);
       assert.equal(calls.filter((call) => call === "draft").length, 1);
       assert.equal(calls.filter((call) => call === "ready").length, 1);
     }
@@ -58,24 +69,72 @@ for (const [mode, publish, outcome] of scenarios) {
 }
 });
 
-test("night resumes across SIGKILL at every case stage", { timeout: 35_000 }, async (t) => {
-  const f = await fixture(t, "happy", true);
-  for (const stop of ["read:Started", "reproduce:Attempt 1", "challenge:same_bug", "history:Step 3", "fix:Attempt 1", "verify:Attempt 1", "gate:Attempt 1", "finish:Started"]) {
-    await run(f.config, stop);
-  }
-  await run(f.config);
-  const state = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
-  assert.equal(state.outcome, "fixed", JSON.stringify(state));
-  const calls = (await readFile(join(f.root, "calls"), "utf8")).trim().split("\n");
-  for (const name of ["read", "reproduce", "challenge", "fix", "vet", "push", "draft", "ready", "suite:bad", "suite:good"]) {
-    assert.equal(calls.filter((call) => call === name).length, 1, name);
-  }
-  assert.equal(calls.filter((call) => call === "repro:bad").length, 3);
-  assert.equal(calls.filter((call) => call === "repro:good").length, 1);
-  assert.equal(calls.filter((call) => call === "verify:good").length, 3);
-  const nights = await readdir(join(f.root, "runs"));
+async function nightLog(root: string): Promise<string> {
+  const nights = await readdir(join(root, "runs"));
   assert.equal(nights.length, 1);
-  const log = await readFile(join(f.root, "runs", nights[0]!, "night.log"), "utf8");
-  assert.match(log, /Process stopped at/);
-  assert.match(log, /Picked up sample-1000 again at history/);
+  return readFile(join(root, "runs", nights[0]!, "night.log"), "utf8");
+}
+
+const stops = [
+  ["read:Started", "reproduce:Attempt 1"], ["challenge:same_bug", "history:Step 3"],
+  ["fix:Attempt 1", "verify:Attempt 1"], ["gate:Attempt 1", "finish:Started"],
+] as const;
+
+test("night resumes across SIGKILL", { concurrency: 4, timeout: 58_000 }, async (t) => {
+  const control = await fixture(t, "happy", true);
+  const reference = run(control.config, t.signal).then(async (diagnostics) => {
+    const state = JSON.parse(await readFile(control.state, "utf8")) as CaseState;
+    assert.equal(state.outcome, "fixed", diagnostics);
+    assert.equal(state.history?.kind, "culprit");
+    assert.equal(state.history.sha, control.culprit);
+    return readFile(join(control.root, "calls"), "utf8");
+  });
+  await Promise.all([reference, ...stops.map((pair) => {
+    const stages = pair.map((stop) => stop.split(":")[0]!);
+    return t.test(stages.join(" and "), { timeout: 50_000 }, async (sub) => {
+      const f = await fixture(sub, "happy", true);
+      for (const stop of pair) await run(f.config, sub.signal, stop);
+      const diagnostics = await run(f.config, sub.signal);
+      const state = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
+      assert.equal(state.outcome, "fixed", diagnostics);
+      assert.deepEqual((await readFile(join(f.root, "calls"), "utf8")).trim().split("\n"), (await reference).trim().split("\n"));
+      const log = await nightLog(f.root);
+      for (const stage of stages) assert.ok(log.includes(`Picked up sample-1000 again at ${stage}.`), log);
+      assert.equal(log.match(/Process stopped at/g)?.length, pair.length);
+    });
+  })]);
+});
+
+describe("case errors", { concurrency: 3 }, () => {
+  for (const [mode, step, expectedCalls] of [
+    ["refused-read", "read", ["read", "read"]],
+    ["refused-fix", "fix", ["read", "reproduce", "challenge", "fix", "read"]],
+    ["infra-always", "read", ["read", "read", "read"]],
+    ["infra-once", "challenge", ["read", "reproduce", "challenge", "read", "challenge"]],
+  ] as const) {
+    test(mode, { timeout: 30_000 }, async (t) => {
+      const f = await fixture(t, mode, false);
+      if (mode === "infra-once") await run(f.config, t.signal, `${step}:Retrying once`);
+      await run(f.config, t.signal);
+      const first = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
+      const second = JSON.parse(await readFile(join(dirname(dirname(f.state)), "sample-1001", "case.json"), "utf8")) as CaseState;
+      assert.equal(first.outcome, mode === "infra-once" ? "reproduction_disputed" : "error");
+      assert.equal(first.step, step);
+      assert.equal(second.outcome, "cannot_tell");
+      const calls = (await readFile(join(f.root, "calls"), "utf8")).trim().split("\n");
+      assert.deepEqual(calls.filter((call) => !call.startsWith("repro:")), expectedCalls);
+      const log = await nightLog(f.root);
+      assert.doesNotMatch(log, /private|cyber_policy/);
+      if (mode.startsWith("refused-")) {
+        assert.equal(first.errorKind, "refused");
+        assert.equal(first.reason, `Case stopped in ${step}: The model provider refused the request.`);
+        assert.doesNotMatch(log, /Retrying/);
+      } else {
+        assert.equal(first.retried, true);
+        assert.match(log, /sample-1001[^\n]*Outcome: cannot_tell\.[\s\S]*Retrying once after the rest of the backlog/);
+        if (mode === "infra-always") assert.equal(log.match(/Retrying once/g)?.length, 1);
+      }
+    });
+  }
+});
 });

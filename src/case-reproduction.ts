@@ -43,14 +43,7 @@ export async function reproduceStep(ctx: CaseContext, attempt: number): Promise<
   if (state.outcome || state.accepted || state.reproAttempt >= attempt) return;
   ctx.transition("reproduce");
   await clearHistoryCheckouts(join(options.dir, "checkouts"));
-  const result = await ctx.once(`reproduction-${attempt}`, async () => {
-    try { return await tryRepro(ctx, attempt); }
-    catch (error) {
-      options.signal?.throwIfAborted();
-      if (error instanceof Error && error.name === "TirionError") return { feedback: "Reproducer could not finish this attempt." };
-      throw error;
-    }
-  });
+  const result = await ctx.once(`reproduction-${attempt}`, () => tryRepro(ctx, attempt));
   const failure = !result.repro && attempt === 3;
   ctx.save({ ...result, repro: result.repro, reproAttempt: attempt,
     ...(failure && { outcome: state.disputed ? "reproduction_disputed" : "not_reproduced" }),

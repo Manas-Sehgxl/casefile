@@ -1,6 +1,8 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadNightConfig } from "../src/night-config.ts";
+import { writeJson } from "../src/durable.ts";
+import { createPublisher } from "../src/publisher.ts";
 import { runNight } from "../src/night.ts";
 import { RunLog } from "../src/run-log.ts";
 
@@ -26,5 +28,12 @@ const fetcher: typeof fetch = async (input) => {
 };
 let clock = Date.parse("2030-01-02T00:00:00Z");
 await runNight(loadNightConfig(path), { fetch: fetcher, now: () => clock,
+  publisher: (target) => ({
+    ...createPublisher({ allowedRepos: [target.githubRepo] }),
+    async pushFix({ expectedHead }) {
+      appendFileSync(join(root, "calls"), "push\n", { flush: true });
+      writeJson(join(root, "remote.json"), { sha: expectedHead });
+    },
+  }),
   async sleep(ms) { appendFileSync(join(root, "waits"), `${ms}\n`); clock += ms; },
 });

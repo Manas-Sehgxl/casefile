@@ -23,6 +23,8 @@ const fail = (error, code = 1, classification = 'failure') => {
 if (prompt === 'disconnect') return fail('reconnect attempts exhausted', 75, 'connection_lost');
 if (prompt === 'plan limit') return fail('quota exhausted; resets in 14m');
 if (prompt === 'generic error') return fail('configuration broke');
+if (prompt === 'cyber policy') return fail('cyber_policy: private text', 75);
+if (prompt === 'flagged stderr') { console.error('REQUEST_FLAGGED: private text'); process.exit(1); }
 if (prompt === 'malformed') return console.log('not JSON');
 if (prompt === 'no usage') response.usage = {};
 if (prompt === 'environment') response.final_text = JSON.stringify(process.env);

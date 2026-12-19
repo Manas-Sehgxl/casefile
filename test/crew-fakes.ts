@@ -23,13 +23,23 @@ const name = prompt.startsWith('Reproducer:') ? 'reproduce' : prompt.startsWith(
 count(name);
 const counts = readFileSync(join(__dirname, 'calls'), 'utf8').trim().split('\n');
 const attempts = counts.filter((entry) => entry === name).length;
+const later = name === 'read' && prompt.includes('Later report');
+if (mode === 'refused-' + name && !later) {
+  const error = 'cyber_policy: flagged /home/private/token';
+  output({ exit_classification: 'failure', error });
+  process.exit(75);
+}
+if (!later && ((mode === 'infra-always' && name === 'read') || (mode === 'infra-once' && name === 'challenge' && attempts === 1))) {
+  output({ exit_classification: 'failure', error: 'connection setup failed: /home/private/token' });
+  process.exit(1);
+}
 if (mode === 'limit' && name === 'read' && attempts === 1) {
   output({ exit_classification: 'failure', error: 'quota exhausted; resets in 14m' });
   process.exit(1);
 }
 let result = 'done';
-if (name === 'read') result = JSON.stringify({ decision: mode === 'decline' ? 'cannot_tell' : 'actionable', reason: 'detail', expected: 'one', actual: 'zero', snippet: '' });
-if (name === 'challenge') result = JSON.stringify({ verdict: mode === 'disputed' ? 'different_bug' : 'same_bug', reason: 'checked the claimed behavior' });
+if (name === 'read') result = JSON.stringify({ decision: mode === 'decline' || later ? 'cannot_tell' : 'actionable', reason: 'detail', expected: 'one', actual: 'zero', snippet: '' });
+if (name === 'challenge') result = JSON.stringify({ verdict: mode === 'infra-once' ? 'unsure' : mode === 'disputed' ? 'different_bug' : 'same_bug', reason: 'checked the claimed behavior' });
 if (flag('--mode') === 'build') {
   assert.ok(!args.includes('--allow-network'));
   assert.ok(args.includes('web*') && args.includes('mcp*'));
@@ -107,25 +117,6 @@ if (method === 'PATCH') {
 assert.fail(args.join(' '));
 `;
 
-const git = shared + String.raw`
-const { spawnSync } = require('node:child_process');
-const p = join(__dirname, 'remote.json');
-if (args.includes('ls-remote')) {
-  try { const row = JSON.parse(readFileSync(p, 'utf8')); console.log(row.sha + '\t' + row.ref); }
-  catch (e) { if (e.code !== 'ENOENT') throw e; }
-  return;
-}
-if (args.includes('push')) {
-  const [sha, ref] = args.at(-1).split(':');
-  count('push');
-  writeFileSync(p + '.tmp', JSON.stringify({ sha, ref }), { flush: true });
-  renameSync(p + '.tmp', p);
-  return;
-}
-const real = readFileSync(join(__dirname, 'real-git'), 'utf8');
-process.exit(spawnSync(real, args, { stdio: 'inherit' }).status ?? 1);
-`;
-
 export async function fixture(t: TestContext, mode: string, publish: boolean) {
   const root = await mkdtemp(join(tmpdir(), "casefile-night-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -151,13 +142,15 @@ export async function fixture(t: TestContext, mode: string, publish: boolean) {
   await writeFile(join(repoDir, "other"), "unchanged\n");
   const headSha = commit("head");
   await writeFile(join(reportsDir, "1000.json"), JSON.stringify({ number: 1000, title: "Wrong answer", body: "Expected one but got zero", createdAt: "2026-01-01T00:00:00Z" }));
+  if (mode.startsWith("infra-") || mode.startsWith("refused-")) {
+    await writeFile(join(reportsDir, "1001.json"), JSON.stringify({ number: 1001, title: "Later report", body: "No detail", createdAt: "2026-01-02T00:00:00Z" }));
+  }
   await writeFile(join(root, "mode"), mode);
-  await writeFile(join(root, "real-git"), realGit);
-  await Promise.all([executable(root, "tirion", tirion), executable(root, "podman", podman), executable(root, "gh", gh), executable(root, "git", git)]);
+  await Promise.all([executable(root, "tirion", tirion), executable(root, "podman", podman), executable(root, "gh", gh)]);
   const config = join(root, "casefile.config.json");
   await writeFile(config, JSON.stringify({ targets: [{ name: "sample", repoDir, headSha, githubRepo: "crew/fixture", sonarProjectKey: "fixture", reportsDir }],
-    publish, executables: Object.fromEntries(["tirion", "podman", "gh", "git"].map((name) => [name, join(root, name)])),
-    timeouts: { modelMs: 8_000, goMs: 8_000, gateMs: 250, pollMs: 20 },
+    publish, executables: { tirion: join(root, "tirion"), podman: join(root, "podman"), gh: join(root, "gh"), git: realGit },
+    timeouts: { askMs: 12_000, workMs: 18_000, goMs: 12_000, gateMs: 1_500, pollMs: 20 },
   }));
   return { root, config, culprit, state: join(root, ".casefile", "cases", "sample-1000", "case.json") };
 }

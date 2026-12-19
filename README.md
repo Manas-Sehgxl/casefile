@@ -1,16 +1,66 @@
 # casefile
 
-Casefile is the start of a TypeScript project for investigating Go library bugs. Today it runs one text-only Omega agent backed by the Tirion CLI. It does not investigate repositories or run overnight jobs yet.
+Casefile investigates ordinary Go library bugs in frozen local copies. It tries to write a failing test, find the commit that introduced the bug, and verify a fix. A publishing run can open a draft pull request and mark it ready after the SonarQube Cloud gate passes. Some reports do not yield a reproduction, a single culprit, or a verified fix.
 
-## Run it
+Built with Tirion. Claude Code helped to plan, direct and review the work.
 
-Use Node.js 22.18 or newer on a POSIX system. Install `tirion` on your `PATH` and configure a working subscription-backed provider in your Tirion user settings. Casefile uses that sign-in; it does not load `.env` or pass provider API key variables to Tirion.
+## The crew
+
+| Agent | Job | Time limit per call |
+| --- | --- | --- |
+| Reader | Finds the expected and actual behavior in a report. | `askMs`, 3 minutes by default |
+| Reproducer | Writes a test that fails for the reported behavior. | `workMs`, 15 minutes by default |
+| Skeptic | Checks that the test matches the report. | `askMs` |
+| Fixer | Tries to fix the cause without weakening existing tests. | `workMs` |
+
+Casefile runs the tests and checks history itself. It tests the reproduction three times at the frozen head. It checks a candidate with the reproduction, `go vet`, and the test suite against the baseline.
+
+## Prepare a night
+
+1. Use Node.js 22.18 or newer on a POSIX system. Install Git, `tar`, Podman, and Tirion. Sign in to a working model provider in Tirion. Casefile does not load `.env`.
+2. Run `npm ci` once. Load `docker.io/library/golang:1.26` into Podman before running Casefile. Casefile does not pull the image for you.
+3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. Paths are relative to the config file. Keep the repository and its history available for the whole night.
+4. Put one JSON file per report in its target's report directory. For example:
+
+   ```json
+   { "number": 123, "title": "Option has no effect", "body": "Expected one but got zero after enabling the option.", "createdAt": "2026-01-01T00:00:00Z" }
+   ```
+
+5. Prepare the Go module cache and the baseline. This is the step that can download Go dependencies. The baseline runs offline.
+
+   ```sh
+   npm run prepare-night -- --config casefile.config.json
+   ```
+
+## Run a night
 
 ```sh
-npm ci
-npm run hello -- "Reply with the word ready"
+npm run night -- --config casefile.config.json
+npm run status -- --config casefile.config.json
+```
+
+`npm run night` does not install packages. The crew takes the oldest pending report first. Set `minHours` to keep the night open for new report files after the backlog clears. A dry run (`publish: false`) does not push, open a pull request, or check the gate. A fix that passes local checks in a dry run ends as `fix_unchecked`, not `fixed`.
+
+For a publishing run, set `publish: true` before starting. Set `githubRepo` to your own fork or mirror, not the upstream repository. Sign in with `gh` and give that account permission to push and manage pull requests in the configured repository. Set `sonarProjectKey` to the SonarQube Cloud project that analyzes its pull requests. Set `SONAR_TOKEN` if the project needs it. The night uses the model provider and, when publishing, GitHub and SonarQube Cloud. Podman runs the night's Go checks without network access.
+
+## Logs and restarts
+
+Each night writes `night.log` and `events.jsonl` in a timestamped directory under `runsDir`. The log names the case, step, activity, and outcome. It records model token counts when available. For example:
+
+```text
+00:00:00  sample-123      read       work    Started.
+00:00:00  sample-123      finish     work    Outcome: fix_unchecked. Tokens: 12 input, 8 output (0 reasoning).
+```
+
+If the process stops, use the same command and config. Keep `stateDir` and `runsDir`. Casefile resumes the active case from its saved checkpoint and reuses saved results. Work that was in flight or whose result was not saved can run again. An infrastructure error gets one retry after the other pending reports. A provider refusal ends that case as `error`, without a retry. The night continues.
+
+Casefile does not merge pull requests. It writes only to the GitHub destination you configure when publishing. Do not configure the upstream repository as that destination. Local runs do not fetch upstream history. Go checks cannot download modules during the night; prepare them ahead of time.
+
+## Develop
+
+```sh
 npm run typecheck
 npm test
 ```
 
-The agent starts Tirion in Ask mode in an empty temporary directory, with Tirion tools disabled. Omega agents that declare tools are not supported. Tests use a fake CLI and make no model calls.
+Tests use temporary directories and fake executables. They make no network or model calls.

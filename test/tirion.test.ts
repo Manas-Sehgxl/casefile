@@ -54,6 +54,8 @@ const failures = [
   ["disconnect", "connection_lost", 75, true, /reconnect attempts exhausted/],
   ["plan limit", "plan_limit_reached", 1, false, /quota exhausted/],
   ["generic error", "failure", 1, false, /configuration broke/],
+  ["cyber policy", "refused", 75, false, /^The model provider refused the request\.$/],
+  ["flagged stderr", "refused", 1, false, /^The model provider refused the request\.$/],
   ["malformed", "failure", 0, false, /unexpected result-json/],
 ] as const;
 

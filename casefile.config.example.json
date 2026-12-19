@@ -1,0 +1,24 @@
+{
+  "targets": [
+    {
+      "name": "sample",
+      "repoDir": "./frozen/sample",
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "githubRepo": "your-crew/sample",
+      "sonarProjectKey": "your-crew_sample",
+      "reportsDir": "./reports/sample"
+    }
+  ],
+  "publish": false,
+  "stateDir": ".casefile",
+  "runsDir": "runs",
+  "minHours": 0,
+  "concurrency": 3,
+  "timeouts": {
+    "askMs": 180000,
+    "workMs": 900000,
+    "goMs": 300000,
+    "gateMs": 300000,
+    "pollMs": 5000
+  }
+}

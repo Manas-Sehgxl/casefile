@@ -30,6 +30,7 @@ export type TirionErrorKind =
   | "cancelled"
   | "connection_lost"
   | "plan_limit_reached"
+  | "refused"
   | "failure";
 
 export class TirionError extends Error {
@@ -119,6 +120,7 @@ function cancelled(): TirionError {
 function exitKind(envelope: Record<string, unknown>, code: number | null, signal: NodeJS.Signals | null, detail: string): TirionErrorKind {
   const classification = envelope.exit_classification;
   if (classification === "cancelled" || code === 130 || code === 143 || signal === "SIGINT" || signal === "SIGTERM") return "cancelled";
+  if (/cyber_policy|flagged/i.test(detail)) return "refused";
   if (code === 75) return "connection_lost";
   if (/\busage_limit_reached\b|\bquota exhausted; resets in\b|\bplan limit reached\b/i.test(detail)) return "plan_limit_reached";
   return "failure";
@@ -130,6 +132,7 @@ export function readTirionResult(stdout: string, stderr: string, code: number | 
     const detail = typeof envelope.error === "string" ? envelope.error : "";
     const diagnostics = stderr.trim();
     const kind = exitKind(envelope, code, signal, `${detail}\n${diagnostics}`);
+    if (kind === "refused") throw new TirionError(kind, "The model provider refused the request.", code);
     const message = detail || diagnostics || `unexpected result-json output (exit ${code ?? signal})`;
     throw new TirionError(kind, `Tirion: ${message}`, code);
   }

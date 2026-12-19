@@ -41,7 +41,6 @@ export function gateSteps(ctx: CaseContext) {
     if (state.outcome || state.gatePassed || !state.verified || state.fixAttempt !== attempt || !state.candidate) return;
     ctx.transition("gate");
     if (!options.config.publish) {
-      ctx.save({ gatePassed: true });
       options.event("gate", "Dry run: no push, pull request, or gate.");
       return;
     }
@@ -72,8 +71,11 @@ export function gateSteps(ctx: CaseContext) {
     const { options, state } = ctx;
     if (state.outcome) return;
     ctx.transition("finish");
+    if (!options.config.publish && state.verified) {
+      ctx.finish("fix_unchecked", "Dry run: verified locally; gate skipped.");
+      return;
+    }
     if (!state.gatePassed) { ctx.finish("fix_failed"); return; }
-    if (!options.config.publish) { ctx.finish("fixed", "Dry run: verified locally; gate skipped."); return; }
     await ctx.once("ready", async () => {
       const result = proof ?? await gate(ctx);
       options.signal?.throwIfAborted();

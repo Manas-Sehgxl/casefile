@@ -10,7 +10,7 @@ import type { Publisher, PullRequest } from "./publisher.ts";
 import type { Verdict } from "./verdict.ts";
 
 export type Step = "read" | "reproduce" | "challenge" | "history" | "fix" | "verify" | "gate" | "finish";
-export type Outcome = "fixed" | "fix_failed" | "gate_unavailable" | "cannot_tell" | "not_reproduced" | "reproduction_disputed" | "error";
+export type Outcome = "fixed" | "fix_unchecked" | "fix_failed" | "gate_unavailable" | "cannot_tell" | "not_reproduced" | "reproduction_disputed" | "error";
 export interface Reproduction { source: string; output: string }
 export interface Candidate { dir: string; sha: string; changes: string[] }
 export interface CaseState {
@@ -19,6 +19,8 @@ export interface CaseState {
   step: Step;
   outcome?: Outcome;
   reason?: string;
+  errorKind?: "infrastructure" | "refused";
+  retried?: boolean;
   reading?: Reading;
   repro?: Reproduction;
   history?: HistoryResult;

@@ -7,7 +7,6 @@ import type { Snapshot } from "./crew-checkout.ts";
 import { fullSuite, go, regressionName, reproRun, testFailures } from "./crew-go.ts";
 import { readJson, writeJson } from "./durable.ts";
 import { fixPrompt } from "./prompts/crew.ts";
-import { TirionError } from "./tirion.ts";
 
 async function origin(ctx: CaseContext): Promise<string> {
   const { state, options } = ctx;
@@ -20,18 +19,12 @@ async function candidate(ctx: CaseContext, attempt: number): Promise<{ candidate
   const { state, options } = ctx;
   const repro = state.repro!;
   const prompt = fixPrompt({ report: state.report, ...repro, origin: await origin(ctx), feedback: state.feedback });
-  let checkout: string;
-  try {
-    ({ checkout } = await runWorker(options.agents, `fix-${attempt}`, prompt, async (dir) => {
-      const work = await freshCheckout(state.target.repoDir, state.target.headSha, dir, ctx.branch, options.signal);
-      installRepro(work, repro.source);
-      writeJson(join(dir, "before.json"), snapshot(work));
-      return work;
-    }));
-  } catch (error) {
-    if (error instanceof TirionError && !options.signal?.aborted) return { feedback: "Fixer could not finish this attempt." };
-    throw error;
-  }
+  const { checkout } = await runWorker(options.agents, `fix-${attempt}`, prompt, async (dir) => {
+    const work = await freshCheckout(state.target.repoDir, state.target.headSha, dir, ctx.branch, options.signal);
+    installRepro(work, repro.source);
+    writeJson(join(dir, "before.json"), snapshot(work));
+    return work;
+  });
   const before = readJson<Snapshot>(join(dirname(checkout), "before.json"))!;
   const after = snapshot(checkout);
   let changes: string[];
@@ -57,7 +50,7 @@ export function rejectFix(ctx: CaseContext, attempt: number, findings: string): 
 
 export async function fixStep(ctx: CaseContext, attempt: number): Promise<void> {
   const { state, options } = ctx;
-  if (state.outcome || state.gatePassed || state.fixAttempt >= attempt) return;
+  if (state.outcome || state.verified || state.fixAttempt >= attempt) return;
   ctx.transition("fix");
   const result = await ctx.once(`candidate-result-${attempt}`, () => candidate(ctx, attempt));
   if (result.candidate) ctx.save({ candidate: result.candidate, fixAttempt: attempt, verified: false });
