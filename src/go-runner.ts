@@ -17,6 +17,7 @@ export interface GoRunOptions {
   maxOutputBytes?: number;
   signal?: AbortSignal;
   download?: boolean;
+  readOnlyCache?: boolean;
 }
 
 export interface GoRunResult {
@@ -97,11 +98,14 @@ export async function runGo(goArgs: readonly string[], options: GoRunOptions): P
   const name = `casefile-${randomUUID()}`;
   const network = options.download && goArgs.join(" ") === "mod download all";
   if (options.download && !network) throw new Error("Network is only available for module downloads.");
+  if (options.download && options.readOnlyCache) throw new Error("Downloads require a writable module cache.");
+  const cacheMount = options.readOnlyCache
+    ? ["-v", `${cache}:/cache:ro`, "-e", "GOCACHE=/tmp/casefile-build", "-e", "GOPATH=/tmp/casefile-go"]
+    : ["-v", `${cache}:/cache`, "-e", "GOCACHE=/cache/build", "-e", "GOPATH=/cache/go"];
   const args = ["run", "--rm", "--network", network ? "bridge" : "none", "--security-opt", "label=disable", "--cap-drop", "all",
     "--security-opt", "no-new-privileges", "--memory", "4g", "--pids-limit", "512", "--cpus", String(cpus),
     "--pull=never", "--timeout", String(Math.ceil(timeoutMs / 1000) + 1), "--name", name,
-    "-v", `${dir}:/work`, "-v", `${cache}:/cache`, "-w", "/work",
-    "-e", "GOCACHE=/cache/build", "-e", "GOMODCACHE=/cache/mod", "-e", "GOPATH=/cache/go",
+    "-v", `${dir}:/work`, ...cacheMount, "-w", "/work", "-e", "GOMODCACHE=/cache/mod",
     "-e", "GOFLAGS=-mod=mod", "-e", "GOTOOLCHAIN=local", "-e", network ? "GOPROXY=https://proxy.golang.org" : "GOPROXY=off", image, "go", ...goArgs];
   const started = performance.now();
   const capture = outputCapture(maxOutputBytes);

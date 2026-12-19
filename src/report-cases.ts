@@ -133,7 +133,9 @@ function historyStatus(history: CaseState["history"], found: ReportCase["culprit
 export function loadReportCase(stateDir: string, id: string, title?: string): ReportCase {
   if (!caseIdPattern.test(id)) throw new Error("Invalid report case id.");
   const dir = join(stateDir, "cases", id);
-  const state = readCase(dir);
+  let state: CaseState | undefined;
+  try { state = readCase(dir); }
+  catch (error) { if (!(error instanceof SyntaxError)) throw error; }
   const plainTitle = oneLine(state?.report?.title);
   const outcome = state?.outcome;
   const reason = state?.reason || (outcome && outcome !== "fixed" ? state?.feedback : undefined);

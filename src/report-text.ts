@@ -1,5 +1,6 @@
 import type { ReportCase } from "./report-cases.ts";
 import type { ReportAction, ReportData } from "./report-data.ts";
+import { renderScoreMarkdown } from "./score-view.ts";
 
 const md = (value: string): string => value.replace(/[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g, (char) => `&#${char.charCodeAt(0)};`);
 const paragraph = (value: string): string => md(value).replace(/\s*\n\s*/g, "\n> ");
@@ -32,7 +33,8 @@ export function renderReportMarkdown(data: ReportData): string {
     ...(data.actions.length ? ["## Needs you", data.actions.map(action).join("\n")] : []),
     ...(t.ticks.length ? ["## The night, hour by hour", md(`Local time · ${t.zone}`), "See report.html for the chart.", ...t.marks.map(({ label }) => md(label))] : []),
     ...(data.cold.length ? ["## Cold cases", ...data.cold.map(caseText)] : []),
-    ...(data.solved.length ? ["## Solved", ...data.solved.map(caseText)] : []), ...data.closing.map(md), ...data.notes.map(md),
+    ...(data.solved.length ? ["## Solved", ...data.solved.map(caseText)] : []),
+    data.score && renderScoreMarkdown(data.score, md), ...data.closing.map(md), ...data.notes.map(md),
   ].filter(Boolean).join("\n\n") + "\n";
 }
 

@@ -3,9 +3,8 @@ const tokenPattern = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[^\n]|[^"\\\n])*"|`[^`]*
 type Token = { text: string; start: number; end: number };
 
 function tokens(source: string): Token[] {
-  return [...source.matchAll(tokenPattern)].flatMap(([text], index, matches) => {
+  return [...source.matchAll(tokenPattern)].flatMap(({ 0: text, index: start }) => {
     if (text.startsWith("//") || text.startsWith("/*")) return [];
-    const start = matches[index]!.index;
     return [{ text, start, end: start + text.length }];
   });
 }
@@ -98,6 +97,44 @@ function reproTestToken(all: Token[]): Token {
 }
 
 export function reproTestName(source: string): string { return reproTestToken(tokens(source)).text; }
+
+function bodyStart(all: Token[], start: number): number {
+  let depth = 0;
+  for (let i = start; i < all.length; i++) {
+    const { text } = all[i]!;
+    if (text === "{" && depth === 0) return i;
+    if (text === "(" || text === "[") depth++;
+    if (text === ")" || text === "]") depth--;
+    if (depth === 0 && (text === ";" || text === "func")) break;
+  }
+  return all.length;
+}
+
+function bodyEnd(all: Token[], start: number): number {
+  let depth = 0;
+  for (let i = start; i < all.length; i++) {
+    if (all[i]!.text === "{") depth++;
+    if (all[i]!.text === "}" && --depth === 0) return i;
+  }
+  return all.length;
+}
+
+export function goTestFunctions(source: string): Map<string, string> {
+  const all = tokens(source);
+  const tests = new Map<string, string>();
+  let depth = 0;
+  for (let i = 0; i < all.length; i++) {
+    const { text } = all[i]!;
+    if (text === "{") depth++;
+    if (text === "}") depth--;
+    const name = all[i + 1]?.text;
+    if (depth !== 0 || text !== "func" || !name || !/^Test(?:[^\p{Ll}][\p{L}\p{Nd}_]*)?$/u.test(name) || all[i + 2]?.text !== "(") continue;
+    const end = bodyEnd(all, bodyStart(all, i + 2));
+    if (end < all.length) tests.set(name, source.slice(all[i]!.start, all[end]!.end));
+    i = end;
+  }
+  return tests;
+}
 
 export function renameRepro(source: string, packageName: string, testName: string): string {
   const all = tokens(source);

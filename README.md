@@ -71,6 +71,29 @@ The HTML uses the clock and time zone of the computer that builds it. Commit lin
 
 To post the short message, set `CASEFILE_REPORT_WEBHOOK_URL` to a Slack or Discord webhook and add `--send`. Mentions are disabled. The night never posts automatically.
 
+## Score a finished night
+
+After the official night is complete, supply a separate JSON answer file kept outside the repository and Go cache. The crew does not read the answer file.
+
+```sh
+npm run score -- --night <id> --answers /path/to/answers.json
+```
+
+Use `--config FILE` if the night used a different config path. The answers are a JSON array, for example:
+
+```json
+[
+  { "case": "expr-841", "answerable": true, "repoDir": "/path/to/a/full/clone", "fixSha": "0123456789abcdef0123456789abcdef01234567", "testFiles": ["builtin/builtin_test.go"], "note": "" },
+  { "case": "expr-1017", "answerable": false }
+]
+```
+
+The scorer counts the distinct cases in the completed night’s event journal. It compares the named test files against the maintainer commit’s first parent and runs the new or changed `Test` functions on a clean copy of the crew’s saved fix, using the maintainer versions of the listed files. It runs the saved crew reproduction separately on the maintainer fix and on the crew fix. The scorer only gives credit for declining when the crew ended with `cannot_tell`. Reports can set `"hint": true` to mark that they themselves suggested a fix.
+
+The checks run in Podman with networking disabled and a read-only prepared Go cache. Missing dependencies or incompatible tests can prevent a comparison. If the crew named a culprit, the scorer also checks ancestry and runs the reproduction on that commit’s first parent. `--answers` can be omitted to run just those history checks.
+
+The score is written to `score.json`, `report.html`, and `report.md` in the night directory. Rebuilding the report does not require the answers file. If scoring is interrupted, rerun the same command to pick up saved checks.
+
 ## Develop
 
 ```sh

@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Score } from "../src/score-data.ts";
+import { goTestFunctions } from "../src/go-source.ts";
+
+const night = "20261219T120945228Z";
+const cli = fileURLToPath(new URL("../src/score.ts", import.meta.url));
+const reportCli = fileURLToPath(new URL("../src/report.ts", import.meta.url));
+const fake = `
+const assert = require('node:assert/strict');
+const { appendFileSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const args = process.argv.slice(2);
+assert.equal(args[args.indexOf('--network') + 1], 'none');
+assert.ok(args.includes('--pull=never'));
+assert.ok(args.includes('GOPROXY=off'));
+assert.ok(args.some(arg => arg.endsWith(':/cache:ro')));
+const dir = args[args.indexOf('-v') + 1].slice(0, -':/work'.length);
+const state = readFileSync(join(dir, 'state'), 'utf8');
+const Package = args.at(-1);
+const selector = args[args.indexOf('-run') + 1];
+const names = Package === './casefile_repro' ? ['TestCasefileRepro'] : ['TestChanged', 'TestAdded'];
+assert.equal(selector, '^(' + names.join('|') + ')$');
+appendFileSync(join(__dirname, 'calls'), JSON.stringify([state, Package]) + '\\n');
+if (Package === './casefile_repro') {
+  const source = readFileSync(join(dir, 'casefile_repro', 'repro_test.go'), 'utf8');
+  const module = readFileSync(join(dir, 'go.mod'), 'utf8').trim().slice('module '.length);
+  assert.ok(source.includes(JSON.stringify(module + '/lib')));
+} else {
+  assert.match(readFileSync(join(dir, 'lib', 'lib_test.go'), 'utf8'), /maintainer overlay/);
+}
+if (Package === './lib' && state === 'build') {
+  console.log(JSON.stringify({ Action: 'build-output', Output: 'lib/lib_test.go:8: undefined: NewAPI <script>' }));
+  console.log(JSON.stringify({ Action: 'build-fail', ImportPath: 'example.org/lib' }));
+  process.exit(1);
+}
+const failing = Package === './lib' ? state !== 'match' : state === 'bug' || state === 'wrong';
+for (const Test of names) {
+  console.log(JSON.stringify({ Action: 'run', Test, Package }));
+  console.log(JSON.stringify({ Action: failing ? 'fail' : 'pass', Test, Package }));
+}
+process.exitCode = failing ? 1 : 0;
+`;
+
+const before = `package lib
+import "testing"
+func TestSame(t *testing.T) {}
+func TestChanged(t *testing.T) {}
+`;
+const after = before.replace("TestChanged(t *testing.T) {}", 'TestChanged(t *testing.T) { t.Log("maintainer overlay") }') +
+  "func TestAdded(t *testing.T) {}\n";
+const repro = `package casefile_repro
+import (
+  "testing"
+  _ "example.org/old/lib"
+)
+func TestCasefileRepro(t *testing.T) { t.Log("CASEFILE_BUG:") }
+`;
+
+function setup(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), "casefile-score-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = join(root, "repo");
+  const nightDir = join(root, "runs", night);
+  const stateDir = join(root, "state");
+  const config = join(root, "config.json");
+  const answersFile = join(root, "answers.json");
+  mkdirSync(join(repo, "lib"), { recursive: true });
+  mkdirSync(nightDir, { recursive: true });
+  writeFileSync(config, JSON.stringify({ stateDir: "state", runsDir: "runs" }));
+  writeFileSync(join(root, "podman"), `#!${process.execPath}\n${fake}`, { mode: 0o700 });
+  const env = { ...process.env, PATH: `${root}${delimiter}${process.env.PATH}` };
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+  git("init", "-q", "--template=");
+  const commit = (state: string, files: string, mod = "example.org/old") => {
+    writeFileSync(join(repo, "state"), state);
+    writeFileSync(join(repo, "go.mod"), `module ${mod}\n`);
+    writeFileSync(join(repo, "lib", "lib_test.go"), files);
+    git("add", "--", ".");
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", state);
+    return git("rev-parse", "HEAD");
+  };
+  const done = (withAnswers = true) => execFileSync(process.execPath,
+    [cli, "--night", night, "--config", config, ...(withAnswers ? ["--answers", answersFile] : [])], { env, encoding: "utf8", stdio: "pipe" });
+  function events(ids: string[], complete = true) {
+    const rows = ids.map((caseId) => ({ caseId, activity: "work", at: "2026-12-19T12:00:00Z" }));
+    writeFileSync(join(nightDir, "events.jsonl"), [...rows, { kind: complete ? "complete" : "stop", activity: "work", at: "2026-12-19T13:00:00Z" }]
+      .map((row) => JSON.stringify(row) + "\n").join("") + '{"torn":');
+  }
+  function add(n: number, state: Record<string, unknown>) {
+    const id = `expr-${n}`;
+    const dir = join(stateDir, "cases", id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "case.json"), JSON.stringify({ report: { title: `Case ${n}` }, ...state }));
+    return id;
+  }
+  return { repo, nightDir, config, answersFile, git, commit, events, add, done, calls: () => readFileSync(join(root, "calls"), "utf8") };
+}
+
+test("compares independently, counts every case, and resumes before publishing the report", (t) => {
+  const f = setup(t);
+  const parent = f.commit("good", before);
+  const culprit = f.commit("bug", before);
+  const fixed = f.commit("maintainer", after, "example.org/new");
+  const target = { repoDir: f.repo, headSha: culprit };
+  const outcomes = ["match", "different", "build", "wrong"];
+  const ids = outcomes.map((state, i) => {
+    f.git("switch", "-q", "--detach", state === "wrong" ? parent : culprit);
+    const sha = f.commit(state, before);
+    return f.add(i + 1, { target, repro: { source: repro }, outcome: "fix_unchecked", verified: true,
+      report: { hint: i === 0 }, candidate: { dir: f.repo, sha }, ...((i === 0 || i === 3) && { history: { kind: "culprit", sha: culprit } }) });
+  });
+  ids.push(f.add(5, { outcome: "error" }), f.add(6, { outcome: "cannot_tell" }), f.add(7, { outcome: "not_reproduced" }));
+  ids.push(f.add(8, { outcome: "cannot_tell" }), f.add(9, { outcome: "not_reproduced" }));
+  f.events([...ids, ids[0]!]);
+  const yes = (id: string) => ({ case: id, answerable: true, repoDir: f.repo, fixSha: fixed, testFiles: ["lib/lib_test.go"] });
+  writeFileSync(f.answersFile, JSON.stringify([
+    ...ids.slice(0, 5).map(yes), ...ids.slice(5, 7).map((id) => ({ case: id, answerable: false })),
+    { ...yes(ids[7]!), testFiles: ["../evil_test.go"] }, yes("expr-999"),
+  ]));
+
+  const htmlPath = join(f.nightDir, "report.html");
+  mkdirSync(htmlPath);
+  assert.throws(f.done, /EISDIR/);
+  const calls = f.calls();
+  assert.equal(calls.trim().split("\n").length, 14);
+  rmSync(htmlPath, { recursive: true });
+  assert.match(f.done(), /Scored 9 cases/);
+  assert.equal(f.calls(), calls);
+  const score = JSON.parse(readFileSync(join(f.nightDir, "score.json"), "utf8")) as Score;
+  assert.equal(score.total, 9);
+  assert.equal(score.errors, 1);
+  assert.equal(score.hinted, 1);
+  assert.deepEqual(score.cases.map(({ result }) => result), ["matches", "fixes the report, differs from the maintainers",
+    "cannot compare", "wrong", "no fix", "right to decline", "should have declined", "cannot compare", "cannot compare"]);
+  assert.match(score.cases[2]!.reason!, /Go build failed: .*undefined: NewAPI/);
+  assert.equal(score.cases[2]!.b?.kind, "pass");
+  assert.deepEqual(score.cases[0]!.culprit, { sha: culprit, ancestor: true, parent, reproduction: { kind: "pass" } });
+  assert.equal(score.cases[3]!.culprit?.ancestor, false);
+  assert.match(score.cases[7]!.reason!, /repository-relative/);
+  assert.match(score.cases[8]!.reason!, /No answer/);
+  const markdown = readFileSync(join(f.nightDir, "report.md"), "utf8");
+  assert.match(markdown, /How often was the crew right\?[\s\S]*1 of 9 cases &#40;11&#37;&#41;/);
+  assert.match(markdown, /may have seen older code during its training/);
+  assert.match(readFileSync(htmlPath, "utf8"), /undefined: NewAPI &lt;script&gt;/);
+  assert.doesNotMatch(readFileSync(htmlPath, "utf8"), /NewAPI <script>/);
+  rmSync(f.answersFile);
+  execFileSync(process.execPath, [reportCli, night, "--config", f.config]);
+  assert.match(readFileSync(htmlPath, "utf8"), /How often was the crew right\?/);
+  assert.equal(f.calls(), calls);
+
+  f.done(false);
+  const historyOnly = JSON.parse(readFileSync(join(f.nightDir, "score.json"), "utf8")) as Score;
+  assert.equal(historyOnly.cases[0]?.culprit?.reproduction?.kind, "pass");
+  assert.equal(historyOnly.cases[0]?.a, undefined);
+});
+
+test("requires a completed journal before reading answers", (t) => {
+  const f = setup(t);
+  f.events([], false);
+  assert.throws(f.done, /requires a completed night/);
+  assert.throws(() => readFileSync(join(f.nightDir, "score.json")), { code: "ENOENT" });
+});
+
+test("finds only top-level Go Test functions, not methods, literals, or comments", () => {
+  const source = ["func TestΩ(t *testing.T) { t.Log(`func TestString() {}`) }", "func (v T) TestMethod() {}", "// func TestComment() {}",
+    "func Testlower(t *testing.T) {}", "func Test(t *testing.T) {}"].join("\n");
+  assert.deepEqual([...goTestFunctions(source).keys()], ["TestΩ", "Test"]);
+});

@@ -6,6 +6,7 @@ import type { ReportCase, ReportObservation } from "./report-cases.ts";
 import { buildTimeline, duration } from "./report-time.ts";
 import type { ReportTimeline } from "./report-time.ts";
 import type { RunEvent } from "./run-log.ts";
+import type { Score } from "./score-data.ts";
 
 export interface ReportPaths { nightDir: string; stateDir: string }
 export interface ReportAction { id: string; label: string; url?: string }
@@ -36,6 +37,7 @@ export interface ReportData {
   timeline: ReportTimeline;
   closing: string[];
   notes: string[];
+  score?: Score;
 }
 
 const formatter = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });

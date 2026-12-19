@@ -3,6 +3,7 @@ export interface Report {
   title: string;
   body: string;
   createdAt: string;
+  hint?: true;
 }
 
 export function untrusted(data: unknown): string {

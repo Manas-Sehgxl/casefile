@@ -3,6 +3,7 @@ import type { ReportCase } from "./report-cases.ts";
 import type { ReportAction, ReportData, ReportEvidence } from "./report-data.ts";
 import { reportFonts } from "./report-fonts.ts";
 import { duration } from "./report-time.ts";
+import { renderScoreHtml } from "./score-view.ts";
 import type { Outcome } from "./case-state.ts";
 
 const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -122,6 +123,6 @@ export function renderReportHtml(data: ReportData): string {
 <title>${h(data.headline)} · Casefile</title><style>${reportFonts()}${reportStyle}</style></head><body><main>
 <div class="x"><header class="hd"><div class="pad"><h1>${h(data.headline)}</h1></div>${data.date || data.intro.length ? `<div class="pad"><div class="lead">${paras(data.intro)}</div><p class="when">${h(data.date)}</p></div>` : ""}</header></div>
 ${data.evidence ? evidenceSection(data.evidence) : ""}<div class="x">${needs(data.actions)}${timeline(data)}</div>
-${coldCases(data.cold)}<div class="x end">${solvedCases(data.solved)}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
+${coldCases(data.cold)}<div class="x end">${solvedCases(data.solved)}${data.score ? renderScoreHtml(data.score, h) : ""}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
 </main></body></html>\n`;
 }
