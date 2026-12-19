@@ -1,6 +1,5 @@
 import { mkdirSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createHash } from "node:crypto";
@@ -14,10 +13,14 @@ import { loadNightConfig, reportsFor } from "./night-config.ts";
 import type { NightConfig, Target } from "./night-config.ts";
 import { lockNight } from "./night-lock.ts";
 import { caseDirectory, caseIdPattern, pathWithin } from "./night-paths.ts";
-import { preflightNight } from "./night-preflight.ts";
+import { nightClock, waitUntil } from "./night-clock.ts";
+import type { NightClockOptions } from "./night-clock.ts";
+import { batteryWarning, holdSleepInhibitor } from "./night-power.ts";
+import { openNight } from "./night-state.ts";
+import type { Job, NightState } from "./night-state.ts";
 import { goOptions, prepPath, prepareNight } from "./night-prepare.ts";
 import { configurePrograms } from "./programs.ts";
-import type { Report } from "./prompts/crew.ts";
+import { duration } from "./report-time.ts";
 import { createPublisher } from "./publisher.ts";
 import type { Publisher } from "./publisher.ts";
 import { finishNightReport } from "./report.ts";
@@ -27,20 +30,13 @@ import { TirionError } from "./tirion.ts";
 
 export { prepareNight };
 const minute = 60_000;
-interface Job { id: string; target: Target; report: Report }
-interface NightState {
-  version: 1; id: string; started: number; idTime?: number; config: string; finished?: boolean;
-  active?: Job; retrying?: boolean; retries?: Job[];
-}
-export interface NightOptions {
+export interface NightOptions extends NightClockOptions {
   fetch?: typeof fetch;
   onEvent?: (event: RunEvent) => void;
   pace?: () => Promise<void>;
   goRunner?: CrewGo["runner"];
   publisher?: (target: Target) => Publisher;
   signal?: AbortSignal;
-  now?: () => number;
-  sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
 }
 
 export function status(config: NightConfig): { id: string; step: CaseState["step"]; outcome?: CaseState["outcome"] }[] {
@@ -59,24 +55,6 @@ function nextJob(config: NightConfig, log: RunLog): Job | undefined {
   })).map((report) => ({ id: `${target.name}-${report.number}`, target, report })));
   jobs.sort((a, b) => Date.parse(a.report.createdAt) - Date.parse(b.report.createdAt) || a.report.number - b.report.number || a.id.localeCompare(b.id));
   return jobs.find(({ id }) => !readCase(caseDirectory(config.stateDir, id))?.outcome);
-}
-
-async function openNight(path: string, config: NightConfig, now: () => number, options: NightOptions) {
-  const saved = readJson<NightState>(path);
-  const hash = createHash("sha256").update(JSON.stringify(config)).digest("hex");
-  if (saved?.version === 1 && !saved.finished) {
-    if (saved.config !== hash) throw new Error("Config differs from the unfinished night.");
-    if (!/^\d{8}T\d{9}Z$/.test(saved.id)) throw new Error("Invalid saved night id.");
-    return { state: saved, resumed: true };
-  }
-  if (saved && saved.version !== 1) throw new Error("Unsupported night state version.");
-  await preflightNight(config, options.fetch, options.signal);
-  const started = now();
-  const idTime = Math.max(started, (saved?.idTime ?? saved?.started ?? -1) + 1);
-  const id = new Date(idTime).toISOString().replace(/[-:.]/g, "");
-  const state: NightState = { version: 1, id, started, idTime, config: hash };
-  writeJson(path, state);
-  return { state, resumed: false };
 }
 
 function describeFailure(error: unknown): string {
@@ -137,8 +115,8 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   return saved;
 }
 
-function sleep(options: NightOptions, ms: number): Promise<unknown> {
-  return options.sleep ? options.sleep(ms, options.signal) : delay(ms, undefined, { signal: options.signal });
+function sleep(options: NightOptions, ms: number): Promise<void> {
+  return waitUntil((options.now ?? Date.now)() + ms, options.signal, options);
 }
 
 function selectJob(config: NightConfig, state: NightState, log: RunLog): Job | undefined {
@@ -150,9 +128,9 @@ function selectJob(config: NightConfig, state: NightState, log: RunLog): Job | u
   return retry;
 }
 
-async function backlog(config: NightConfig, state: NightState, path: string, log: RunLog, options: NightOptions): Promise<void> {
-  const now = options.now ?? Date.now;
-  let heartbeat = now();
+async function backlog(config: NightConfig, state: NightState, path: string, log: RunLog, options: NightOptions,
+  account: () => number): Promise<void> {
+  let heartbeat = account();
   while (!options.signal?.aborted) {
     const job = selectJob(config, state, log);
     if (job) {
@@ -164,17 +142,18 @@ async function backlog(config: NightConfig, state: NightState, path: string, log
       }
       state.active = undefined;
       state.retrying = undefined;
+      heartbeat = account();
       writeJson(path, state);
-      heartbeat = now();
       continue;
     }
-    const left = state.started + config.minHours * 3_600_000 - now();
+    const running = account();
+    const left = config.minHours * 3_600_000 - running;
     if (left <= 0) break;
-    if (heartbeat <= now()) {
+    if (heartbeat <= running) {
       log.event({ step: "night", activity: "waiting", message: "Backlog empty. Waiting for new reports." });
-      heartbeat = now() + 15 * minute;
+      heartbeat = running + 15 * minute;
     }
-    await sleep(options, Math.min(left, 3 * minute, Math.max(1, heartbeat - now())));
+    await sleep(options, Math.min(left, 3 * minute, heartbeat - running));
   }
 }
 
@@ -186,9 +165,38 @@ export async function runNight(config: NightConfig, options: NightOptions = {}):
     configurePrograms(config.executables, ["git", "tar", "podman", "tirion", "gh"]);
     const now = options.now ?? Date.now;
     const path = pathWithin(config.stateDir, "night.json");
-    const { state, resumed } = await openNight(path, config, now, options);
-    const nightDir = pathWithin(config.runsDir, state.id);
-    const log = new RunLog(nightDir, now, options.onEvent);
+    const { state, resumed, warnings } = await openNight(path, config, now, options);
+    await runOpenedNight(config, options, path, state, resumed, warnings);
+  } finally {
+    if (omegaHome === undefined) delete process.env.OMEGA_HOME;
+    else process.env.OMEGA_HOME = omegaHome;
+    release();
+  }
+}
+
+async function runOpenedNight(config: NightConfig, options: NightOptions, path: string, state: NightState,
+  resumed: boolean, warnings: string[]): Promise<void> {
+  const now = options.now ?? Date.now;
+  const nightDir = pathWithin(config.runsDir, state.id);
+  const priorMs = state.runningMs ?? 0;
+  const sample = nightClock(options);
+  const log = new RunLog(nightDir, () => { account(); return now(); }, options.onEvent);
+  function account(): number {
+    if (log.last?.kind === "complete") return priorMs;
+    const { runningMs, sleepMs } = sample();
+    state.runningMs = priorMs + runningMs;
+    if (sleepMs) log.event({ kind: "sleep", sleepMs, step: "night", activity: "waiting",
+      message: `The computer slept for ${duration(sleepMs)}.` }, now());
+    return state.runningMs;
+  }
+  let savedMs = priorMs;
+  const timer = setInterval(() => {
+    const running = account();
+    if (running - savedMs < 5000) return;
+    writeJson(path, state);
+    savedMs = running;
+  }, 1000).unref();
+  try {
     if (resumed && log.last && log.last.kind !== "complete") log.event({ kind: "restart", step: "night", activity: "work",
       message: `Process stopped at or after ${log.last.at} (last recorded event).` });
     if (resumed && state.active) {
@@ -197,16 +205,16 @@ export async function runNight(config: NightConfig, options: NightOptions = {}):
     }
     if (!log.reporting && log.last?.kind !== "complete") {
       log.event({ kind: "start", step: "night", activity: "work", message: config.publish ? "Publishing enabled." : "Dry run: publishing and gate disabled." });
-      try { await backlog(config, state, path, log, options); }
+      for (const message of warnings) log.event({ step: "night", activity: "work", message });
+      try { await backlog(config, state, path, log, options, account); }
       catch (error) { if (!options.signal?.aborted) throw error; }
       if (options.signal?.aborted) { log.event({ kind: "stop", step: "night", activity: "work", message: "Stopped; checkpoint kept." }); return; }
     }
     await finishNightReport({ nightDir, stateDir: config.stateDir }, log, config.timeouts.askMs, options.signal);
-    if (!options.signal?.aborted) writeJson(path, { ...state, finished: true });
+    if (!options.signal?.aborted) state.finished = true;
   } finally {
-    if (omegaHome === undefined) delete process.env.OMEGA_HOME;
-    else process.env.OMEGA_HOME = omegaHome;
-    release();
+    clearInterval(timer);
+    writeJson(path, state);
   }
 }
 
@@ -220,7 +228,13 @@ async function main(): Promise<void> {
   try {
     if (positionals[0] === "status") for (const row of status(config)) console.log(`${row.id}  ${row.step}${row.outcome ? `  ${row.outcome}` : ""}`);
     else if (positionals[0] === "prepare") await prepareNight(config, controller.signal);
-    else if (!positionals.length) await runNight(config, { signal: controller.signal });
+    else if (!positionals.length) {
+      const warning = batteryWarning();
+      if (warning) console.warn(warning);
+      const release = await holdSleepInhibitor();
+      try { await runNight(config, { signal: controller.signal }); }
+      finally { release(); }
+    }
     else throw new Error("Unknown night command.");
   } finally { process.off("SIGTERM", stop); process.off("SIGINT", stop); }
 }

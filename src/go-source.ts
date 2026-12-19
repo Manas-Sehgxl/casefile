@@ -28,11 +28,24 @@ function checkModulePath(path: string): void {
   if (!validModulePath(path)) throw new Error("Invalid Go module path.");
 }
 
+function moduleToken(line: string): string | undefined {
+  const prefix = /^[ \t]*module[ \t]+/.exec(line);
+  if (!prefix) return;
+  const rest = line.slice(prefix[0].length);
+  const quoted = /^(?:"(?:\\.|[^"\\])*"|`[^`]*`)/.exec(rest)?.[0];
+  const tail = /^[ \t]*(?:\/\/[^\n]*)?\r?$/;
+  if (quoted && tail.test(rest.slice(quoted.length))) return quoted;
+  const bare = /^\S+/.exec(rest)?.[0];
+  if (bare && tail.test(rest.slice(bare.length))) return bare;
+}
+
 export function modulePath(goMod: string): string | undefined {
-  const match = /^[ \t]*module[ \t]+("(?:\\.|[^"\\\n])*"|`[^`\n]*`|[^\s]+)[ \t]*(?:\/\/[^\n]*)?\r?$/m.exec(goMod);
-  if (!match?.[1]) return;
-  const path = literal(match[1]) ?? match[1];
-  return validModulePath(path) ? path : undefined;
+  for (const line of goMod.split("\n")) {
+    const token = moduleToken(line);
+    if (!token) continue;
+    const path = literal(token) ?? token;
+    return validModulePath(path) ? path : undefined;
+  }
 }
 
 function importSpecs(source: string): Token[] {
@@ -123,15 +136,16 @@ export function goTestFunctions(source: string): Map<string, string> {
   const all = tokens(source);
   const tests = new Map<string, string>();
   let depth = 0;
-  for (let i = 0; i < all.length; i++) {
-    const { text } = all[i]!;
-    if (text === "{") depth++;
-    if (text === "}") depth--;
-    const name = all[i + 1]?.text;
-    if (depth !== 0 || text !== "func" || !name || !/^Test(?:[^\p{Ll}][\p{L}\p{Nd}_]*)?$/u.test(name) || all[i + 2]?.text !== "(") continue;
-    const end = bodyEnd(all, bodyStart(all, i + 2));
-    if (end < all.length) tests.set(name, source.slice(all[i]!.start, all[end]!.end));
-    i = end;
+  let i = 0;
+  while (i < all.length) {
+    const first = all[i++]!;
+    if (first.text === "{") depth++;
+    if (first.text === "}") depth--;
+    const name = all[i]?.text;
+    if (depth !== 0 || first.text !== "func" || !name || !/^Test(?:[^\p{Ll}][\p{L}\p{Nd}_]*)?$/u.test(name) || all[i + 1]?.text !== "(") continue;
+    const end = bodyEnd(all, bodyStart(all, i + 1));
+    if (end < all.length) tests.set(name, source.slice(first.start, all[end]!.end));
+    i = end + 1;
   }
   return tests;
 }

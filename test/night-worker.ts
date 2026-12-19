@@ -11,8 +11,8 @@ const config = loadNightConfig("casefile.config.json");
 const stop = process.argv[2];
 if (stop) {
   const event = RunLog.prototype.event;
-  RunLog.prototype.event = function (entry) {
-    event.call(this, entry);
+  RunLog.prototype.event = function (entry, at) {
+    event.call(this, entry, at);
     if (`${entry.step}:${entry.message}`.startsWith(stop)) process.kill(process.pid, "SIGKILL");
   };
 }

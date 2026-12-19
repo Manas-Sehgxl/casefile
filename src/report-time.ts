@@ -12,7 +12,7 @@ export function duration(ms: number): string {
   return parts.flatMap((n, i) => n ? [`${n} ${["h", "min", "s"][i]}`] : []).join(" ") || "0 s";
 }
 
-type Mode = "work" | "waiting" | "gap";
+type Mode = "work" | "waiting" | "gap" | "sleep";
 interface Span { start: number; end: number; mode: Mode; caseId?: string }
 interface Position { left: number; label: string }
 interface Bar extends Position { width: number }
@@ -25,6 +25,7 @@ export interface ReportTimeline {
   work: number;
   waiting: number;
   gap: number;
+  sleep: number;
 }
 
 function modeBetween(a: RunEvent, b: RunEvent): Mode {
@@ -32,19 +33,28 @@ function modeBetween(a: RunEvent, b: RunEvent): Mode {
   return a.activity;
 }
 
+function addSpan(spans: Span[], span: Span): void {
+  if (span.end <= span.start) return;
+  const last = spans.at(-1);
+  if (last?.end === span.start && last.mode === span.mode && last.caseId === span.caseId) last.end = span.end;
+  else spans.push(span);
+}
+
 function spansOf(events: readonly RunEvent[]): Span[] {
   const spans: Span[] = [];
-  for (let i = 1; i < events.length; i++) {
+  let activity = events[0];
+  for (let i = 1; activity && i < events.length; i++) {
     const a = events[i - 1]!;
     const b = events[i]!;
+    if (a.kind !== "sleep") activity = a;
     const start = Date.parse(a.at);
     const end = Date.parse(b.at);
-    if (end <= start) continue;
-    const mode = modeBetween(a, b);
-    const caseId = mode === "work" && a.kind !== "title" ? a.caseId : undefined;
-    const last = spans.at(-1);
-    if (last?.end === start && last.mode === mode && last.caseId === caseId) last.end = end;
-    else spans.push({ start, end, mode, caseId });
+    const mode = modeBetween(activity, b);
+    const caseId = mode === "work" && activity.kind !== "title" ? activity.caseId : undefined;
+    const sleepMs = b.kind === "sleep" && Number.isFinite(b.sleepMs) ? Math.max(0, b.sleepMs!) : 0;
+    const asleep = Math.max(start, end - sleepMs);
+    addSpan(spans, { start, end: asleep, mode, caseId });
+    addSpan(spans, { start: asleep, end, mode: "sleep" });
   }
   return spans;
 }
@@ -82,7 +92,7 @@ export function buildTimeline(events: readonly RunEvent[]): ReportTimeline {
   const start = times.reduce((a, b) => Math.min(a, b), Infinity);
   const end = times.reduce((a, b) => Math.max(a, b), -Infinity);
   const position = (time: number) => (time - start) / Math.max(1, end - start) * 100;
-  const totals = { work: 0, waiting: 0, gap: 0 };
+  const totals = { work: 0, waiting: 0, gap: 0, sleep: 0 };
   const cases = new Map<string, Bar[]>();
   const idle: Bar[] = [];
   for (const span of spans) {

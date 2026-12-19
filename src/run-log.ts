@@ -19,7 +19,8 @@ export interface RunEvent extends CaseEventDetails {
   activity: "work" | "waiting";
   message: string;
   call?: { id: string; usage: TirionUsage };
-  kind?: "start" | "restart" | "stop" | "reporting" | "complete" | "title";
+  kind?: "start" | "restart" | "stop" | "reporting" | "complete" | "title" | "sleep";
+  sleepMs?: number;
   title?: string;
 }
 
@@ -57,8 +58,8 @@ export class RunLog {
     for (const event of events) if (event.caseId && event.call) this.count(event.caseId, event.call);
   }
 
-  event(event: Omit<RunEvent, "at">): void {
-    const entry = { ...event, at: new Date(this.clock()).toISOString(), message: safe(event.message) };
+  event(event: Omit<RunEvent, "at">, at = this.clock()): void {
+    const entry = { ...event, at: new Date(at).toISOString(), message: safe(event.message) };
     appendLine(this.path, JSON.stringify(entry));
     if (!entry.journalOnly) appendLine(this.human, line(entry));
     this.observer?.(entry);

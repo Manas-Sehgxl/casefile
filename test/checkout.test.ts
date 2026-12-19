@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cleanCheckouts, materializeCheckout, rewriteImports } from "../src/checkout.ts";
-import { detectReproModule, reproTestName } from "../src/go-source.ts";
+import { detectReproModule, modulePath, reproTestName } from "../src/go-source.ts";
 
 const modern = "github.com/expr-lang/expr";
 const old = "github.com/antonmedv/expr";
@@ -30,6 +30,15 @@ test("rewrites only import specs and respects module boundaries", () => {
   assert.equal(reproTestName(changed), "TestRepro");
   assert.equal(detectReproModule(changed, modern), old);
   assert.equal(rewriteImports('import "github.com/expr-lang/ex\\x70r"', modern, old), `import "${old}"`);
+});
+
+test("reads Go module paths and rejects malformed directives", () => {
+  assert.equal(modulePath(`// module ignored\r\n\tmodule\t${modern} // current\r\n`), modern);
+  assert.equal(modulePath(`module "github.com/expr-lang/ex\\x70r"// escaped`), modern);
+  assert.equal(modulePath(`module \`${old}\``), old);
+  assert.equal(modulePath(`module ${" ".repeat(20_000)}\nmodule ${modern}`), modern);
+  assert.equal(modulePath(`module "${old}"suffix\nmodule ${modern}`), undefined);
+  assert.equal(modulePath("module example.invalid/../outside"), undefined);
 });
 
 test("exports parallel isolated archives and removes only stale checkout directories", async (t) => {
