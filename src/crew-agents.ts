@@ -57,8 +57,8 @@ function oneOf<T extends string>(value: string, allowed: readonly T[]): T {
   return matched;
 }
 
-function recovered(path: string): TirionResult | undefined {
-  try { return readTirionResult(readFileSync(path, "utf8"), "", 0, null, 0); }
+function recovered(path: string, mode: TirionOptions["mode"]): TirionResult | undefined {
+  try { return readTirionResult(readFileSync(path, "utf8"), "", undefined, null, 0, mode); }
   catch (error) { if (!missing(error) && (!(error instanceof TirionError) || error.kind === "refused")) throw error; }
 }
 
@@ -77,14 +77,16 @@ export async function retryAgent<T>(options: AgentOptions, invoke: () => Promise
       options.signal?.throwIfAborted();
       const wait = pauseFor(error, ordinal);
       if (wait === undefined) throw error;
-      options.note(wait < 60_000 ? `Retrying model after ${wait} ms.` : `Waiting ${Math.ceil(wait / 60_000)} min for model availability.`, "waiting");
+      const cause = error instanceof TirionError && error.kind === "plan_limit_reached" ? "Model plan limit reached." : "Model connection lost.";
+      const delay = wait < 60_000 ? `${wait} ms` : `${Math.ceil(wait / 60_000)} min`;
+      options.note(`${cause} Retrying in ${delay}.`, "waiting");
       await options.wait(Math.min(wait, 2_147_483_647));
     }
   }
 }
 
 async function journaledResult(
-  options: AgentOptions, id: string, run: (dir: string, resultFile: string) => Promise<TirionResult>,
+  options: AgentOptions, id: string, mode: TirionOptions["mode"], run: (dir: string, resultFile: string) => Promise<TirionResult>,
 ): Promise<TirionResult> {
   const done = join(options.dir, `${id}.json`);
   const started = join(options.dir, `${id}-running.json`);
@@ -94,7 +96,7 @@ async function journaledResult(
   try {
     const previous = readJson<string>(started);
     if (!result && previous) {
-      result = recovered(join(previous, "result.json"));
+      result = recovered(join(previous, "result.json"), mode);
       if (!result) options.note("Previous model call has no saved result; running it again.", "work");
     }
     if (!result) {
@@ -114,7 +116,7 @@ async function journaledResult(
 
 async function ask(options: AgentOptions, id: string, instructions: string, data: unknown, schema: Record<string, unknown>): Promise<string> {
   const model = createTirionModel({ schema, timeoutMs: options.askMs, run: (prompt, input) => journaledResult(
-    options, id, (_dir, resultFile) => runTirion(prompt, { ...input, resultFile, signal: options.signal }),
+    options, id, "ask", (_dir, resultFile) => runTirion(prompt, { ...input, resultFile, signal: options.signal }),
   ) });
   const result = await retryAgent(options, () => runAgent({ name: id === "read" ? "Reader" : "Skeptic", instructions, model: model.id, tools: [] },
     untrusted(data), { providers: [model] }));
@@ -138,7 +140,7 @@ export async function runWorker(
   options: AgentOptions, id: string, task: string, prepare: (dir: string) => Promise<string>,
 ): Promise<{ result: TirionResult; checkout: string }> {
   const checkoutFile = join(options.dir, `${id}-checkout.json`);
-  const result = await retryAgent(options, () => journaledResult(options, id, async (dir, resultFile) => {
+  const result = await retryAgent(options, () => journaledResult(options, id, "build", async (dir, resultFile) => {
     const checkout = await prepare(dir);
     writeJson(checkoutFile, checkout);
     const goCache = join(dir, "build");
@@ -155,7 +157,7 @@ export async function runWorker(
       options.signal?.throwIfAborted();
       if (!finished) throw new TirionError("failure", "The worker did not return a result.");
       if (finished.timedOut) throw new TirionError("timed_out", "The worker timed out.");
-      return readTirionResult(finished.stdout, finished.stderr, finished.exitCode, null, finished.durationMs);
+      return readTirionResult(finished.stdout, finished.stderr, finished.exitCode, null, finished.durationMs, "build");
     } finally { supervisor.dispose(); }
   }));
   const checkout = readJson<string>(checkoutFile);

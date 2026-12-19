@@ -16,7 +16,7 @@ function origin(ctx: CaseContext): PrBodyOptions["origin"] {
 function body(ctx: CaseContext, gate: GateResult): string {
   const { report, target, candidate, attempts } = ctx.state;
   return buildPrBody({ report: { reference: `${target.githubRepo}#${report.number}`, summary: report.title },
-    failure: "TestReportedRegression reports the issue on the original head.", origin: origin(ctx),
+    failure: `${candidate?.regression?.name ?? "TestReportedRegression"} reports the issue on the original head.`, origin: origin(ctx),
     changes: candidate?.changes.join(", ") ?? "", gate,
     tests: ["Reproduction (3 runs)", "go vet", "Full suite against baseline"].map((name) => ({ name, status: "passed" })),
     attempts: attempts.map((_attempt, i) => `Attempt ${i + 1} was rejected.`),
@@ -51,7 +51,7 @@ export function gateSteps(ctx: CaseContext) {
       return true;
     });
     const pr = await ctx.once(`draft-${attempt}`, () => publisher.ensureDraftPr({ repo: state.target.githubRepo,
-      branch: ctx.branch, title: `Fix #${state.report.number}: ${state.report.title}`, body: body(ctx, pending),
+      branch: ctx.branch, title: `${options.id}: ${state.report.title.replace(/[#＃]/g, "")}`, body: body(ctx, pending),
     }));
     if (pr.state !== "open" || !pr.draft) throw new Error("Expected an open draft pull request for this case.");
     ctx.save({ pr });

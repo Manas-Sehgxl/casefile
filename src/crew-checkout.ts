@@ -10,7 +10,6 @@ import { checkBranch, repoName } from "./publisher-command.ts";
 
 const exec = promisify(execFile);
 export const reproFile = "casefile_repro/repro_test.go";
-const regressionFile = "casefile_repro/regression_test.go";
 
 export async function crewGit(dir: string, args: string[], signal?: AbortSignal): Promise<string> {
   checkPath(dir);
@@ -83,15 +82,18 @@ export function fixChanges(before: Snapshot, after: Snapshot): string[] {
   return changes;
 }
 
+export class ReproContractError extends Error {}
+
 export function readRepro(dir: string, before: Snapshot): string {
   const after = snapshot(dir);
   const changes = differences(before, after);
-  if (changes.length !== 1 || changes[0] !== reproFile || !after[reproFile]?.file || Object.hasOwn(before, reproFile)) {
-    throw new Error("Reproducer did not create exactly the required test file.");
+  if (changes.some((name) => name !== reproFile || Object.hasOwn(before, name))) {
+    throw new ReproContractError("Reproducer changed a protected file.");
   }
+  if (!changes.length || !after[reproFile]?.file) throw new ReproContractError("Reproducer did not create a valid test file.");
   const source = readFileSync(join(dir, reproFile), "utf8");
   if (source.length > 32_000 || !/^package\s+casefile_repro\b/m.test(source) || !/^func\s+TestCasefileRepro\s*\(/m.test(source) || !source.includes("CASEFILE_BUG:")) {
-    throw new Error("Reproduction does not meet the test contract.");
+    throw new ReproContractError("Reproduction does not meet the test contract.");
   }
   return source;
 }
@@ -101,7 +103,7 @@ export function installRepro(dir: string, source: string): void {
   durableWrite(join(dir, reproFile), source);
 }
 
-export function copyFix(source: string, target: string, changes: string[], after: Snapshot, repro: string): void {
+export function copyFix(source: string, target: string, changes: string[], after: Snapshot): void {
   for (const name of changes) {
     const dst = safePath(target, name);
     if (!Object.hasOwn(after, name)) rmSync(dst);
@@ -111,8 +113,6 @@ export function copyFix(source: string, target: string, changes: string[], after
       chmodSync(dst, after[name]!.mode);
     }
   }
-  mkdirSync(join(target, "casefile_repro"), { mode: 0o700 });
-  durableWrite(join(target, regressionFile), repro.replace(/\bTestCasefileRepro\b/, "TestReportedRegression"));
 }
 
 export async function commitFix(dir: string, repo: string, signal?: AbortSignal): Promise<string> {

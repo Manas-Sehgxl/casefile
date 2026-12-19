@@ -34,8 +34,8 @@ async function run(config: string, signal: AbortSignal, stop?: string) {
 }
 
 const scenarios = [
-  ["decline", false, "cannot_tell"], ["no-repro", false, "not_reproduced"],
-  ["disputed", false, "reproduction_disputed"], ["tamper", false, "fix_failed"], ["gate-retry", true, "fixed"],
+  ["decline", false, "cannot_tell"], ["no-repro", false, "not_reproduced"], ["no-file", false, "error"],
+  ["disputed", false, "reproduction_disputed"], ["tamper", false, "error"], ["gate-retry", true, "fixed"],
   ["gate-unavailable", true, "gate_unavailable"], ["limit", false, "fix_unchecked"], ["dry", false, "fix_unchecked"],
 ] as const;
 
@@ -52,7 +52,14 @@ for (const [mode, publish, outcome] of scenarios) {
     if (mode === "decline") assert.deepEqual(calls, ["read"]);
     if (mode === "no-repro") assert.equal(calls.filter((call) => call === "reproduce").length, 3);
     if (mode === "disputed") assert.equal(calls.filter((call) => call === "challenge").length, 2);
-    if (mode === "tamper") assert.equal(calls.filter((call) => call === "fix").length, 3);
+    if (mode === "no-file" || mode === "tamper") {
+      const step = mode === "no-file" ? "reproduce" : "fix";
+      const reason = mode === "no-file" ? "Reproducer did not create a valid test file." : "Fix changed protected files.";
+      assert.equal(calls.filter((call) => call === step).length, 3);
+      assert.equal(state.reason, reason);
+      assert.ok((await nightLog(f.root)).includes(`Attempt 3: ${reason}`));
+      if (mode === "no-file") assert.ok(!calls.some((call) => call.startsWith("repro:")));
+    }
     if (outcome === "fix_unchecked") {
       assert.equal(state.verified, true);
       assert.equal(state.gatePassed, undefined);
@@ -63,6 +70,13 @@ for (const [mode, publish, outcome] of scenarios) {
       assert.equal(calls.filter((call) => call === "push").length, 2);
       assert.equal(calls.filter((call) => call === "draft").length, 1);
       assert.equal(calls.filter((call) => call === "ready").length, 1);
+      const pr = JSON.parse(await readFile(join(f.root, "pr.json"), "utf8"));
+      assert.match(pr.head.ref, /^casefile\/[a-f0-9]{12}\/sample-1000$/);
+      assert.equal(pr.head.ref, state.branch);
+      assert.equal(pr.title, "sample-1000: Wrong answer");
+      const log = await nightLog(f.root);
+      assert.match(log, /release v1\.0\.0 good/);
+      assert.ok(log.includes(`bisect step 1, 2 commits left, ${f.culprit.slice(0, 7)} bug`));
     }
     if (mode === "limit") assert.equal(await readFile(join(f.root, "waits"), "utf8"), "840000\n");
   });
@@ -76,7 +90,7 @@ async function nightLog(root: string): Promise<string> {
 }
 
 const stops = [
-  ["read:Started", "reproduce:Attempt 1"], ["challenge:same_bug", "history:Step 3"],
+  ["read:Started", "reproduce:Attempt 1"], ["challenge:same_bug", "history:bisect step 1"],
   ["fix:Attempt 1", "verify:Attempt 1"], ["gate:Attempt 1", "finish:Started"],
 ] as const;
 
@@ -97,6 +111,7 @@ test("night resumes across SIGKILL", { concurrency: 4, timeout: 58_000 }, async 
       const diagnostics = await run(f.config, sub.signal);
       const state = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
       assert.equal(state.outcome, "fixed", diagnostics);
+      assert.match(state.branch ?? "", /^casefile\/[a-f0-9]{12}\/sample-1000$/);
       assert.deepEqual((await readFile(join(f.root, "calls"), "utf8")).trim().split("\n"), (await reference).trim().split("\n"));
       const log = await nightLog(f.root);
       for (const stage of stages) assert.ok(log.includes(`Picked up sample-1000 again at ${stage}.`), log);

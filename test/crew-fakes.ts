@@ -44,9 +44,9 @@ if (flag('--mode') === 'build') {
   assert.ok(!args.includes('--allow-network'));
   assert.ok(args.includes('web*') && args.includes('mcp*'));
   assert.equal(process.env.GOPROXY, 'off');
-  if (name === 'reproduce') {
+  if (name === 'reproduce' && mode !== 'no-file') {
     mkdirSync('casefile_repro');
-    writeFileSync('casefile_repro/repro_test.go', 'package casefile_repro\nfunc TestCasefileRepro(t *testing.T) { /* CASEFILE_BUG: symptom */ }\n');
+    writeFileSync('casefile_repro/repro_test.go', 'package casefile_repro\nimport "example.invalid/fixture"\nfunc TestCasefileRepro(t *testing.T) { /* CASEFILE_BUG: symptom */ }\n');
   }
   if (name === 'fix') {
     writeFileSync('library.go', 'package fixture\nconst Bug = false // attempt ' + attempts + '\n');
@@ -54,6 +54,11 @@ if (flag('--mode') === 'build') {
   }
 }
 const envelope = { session_id: 'fake', exit_classification: 'success', final_text: result, usage: { session: { input_tokens: 3, output_tokens: 2 } } };
+if (flag('--mode') === 'build' && ['happy', 'no-file', 'tamper'].includes(mode)) {
+  Object.assign(envelope, { session_id: 'sess_x', exit_code: 1, exit_classification: 'incomplete',
+    outcome: { status: 'incomplete', reason: 'recovery_exhausted' }, stop_reason: 'end_turn' });
+  process.exitCode = 1;
+}
 writeFileSync(flag('--result-file'), JSON.stringify(envelope), { flush: true });
 output(envelope);
 `;
@@ -65,10 +70,17 @@ const dir = flag('-v').slice(0, -':/work'.length);
 const bad = readFileSync(join(dir, 'library.go'), 'utf8').includes('Bug = true');
 if (args.includes('download')) return count('download');
 if (args.includes('vet')) return count('vet');
-if (args.includes('./casefile_repro')) {
-  const regression = flag('-run').includes('ReportedRegression');
-  const Test = regression ? 'TestReportedRegression' : 'TestCasefileRepro';
-  const Package = 'example.invalid/fixture/casefile_repro';
+if (args.includes('-run')) {
+  const Test = flag('-run').slice(1, -1);
+  const regression = Test !== 'TestCasefileRepro';
+  const Package = 'example.invalid/fixture' + (regression ? '' : '/casefile_repro');
+  if (regression) {
+    assert.equal(Test, 'TestWrongAnswer_1000');
+    assert.equal(args.at(-1), '.');
+    const source = readFileSync(join(dir, 'casefile_1000_test.go'), 'utf8');
+    assert.match(source, /^package fixture_test\n/);
+    assert.ok(source.includes('func ' + Test + '('));
+  }
   count((regression ? 'verify' : 'repro') + ':' + (bad ? 'bad' : 'good'));
   output({ Action: 'run', Package, Test });
   if (bad && mode !== 'no-repro') output({ Action: 'output', Package, Test, Output: 'CASEFILE_BUG: fake symptom' });
@@ -97,7 +109,12 @@ if (args[0] === 'pr') {
 const [method, endpoint] = args.slice(4, 6);
 const repo = 'crew/fixture';
 if (endpoint === 'repos/' + repo) return output({ full_name: repo, default_branch: 'main' });
-if (method === 'GET' && endpoint.endsWith('/pulls')) return output([pr ? [pr] : []]);
+if (method === 'GET' && endpoint.endsWith('/pulls')) {
+  const old = { number: 1, draft: false, state: 'closed', base: { repo: { full_name: repo } },
+    head: { ref: 'casefile/sample-1000', repo: { full_name: repo }, sha: 'a'.repeat(40) } };
+  const head = args.find((arg) => arg.startsWith('head='));
+  return output([[old, pr].filter((row) => row && head === 'head=crew:' + row.head.ref)]);
+}
 if (method === 'GET' && endpoint.endsWith('/pulls/2')) return output(pr);
 if (method === 'POST') {
   count('draft');
@@ -141,6 +158,7 @@ export async function fixture(t: TestContext, mode: string, publish: boolean) {
   const culprit = commit("regression");
   await writeFile(join(repoDir, "other"), "unchanged\n");
   const headSha = commit("head");
+  run("branch", "casefile/sample-1000", headSha);
   await writeFile(join(reportsDir, "1000.json"), JSON.stringify({ number: 1000, title: "Wrong answer", body: "Expected one but got zero", createdAt: "2026-01-01T00:00:00Z" }));
   if (mode.startsWith("infra-") || mode.startsWith("refused-")) {
     await writeFile(join(reportsDir, "1001.json"), JSON.stringify({ number: 1001, title: "Later report", body: "No detail", createdAt: "2026-01-02T00:00:00Z" }));

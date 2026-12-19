@@ -4,7 +4,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { runTirion, TirionError } from "../src/tirion.ts";
+import { readTirionResult, runTirion, TirionError } from "../src/tirion.ts";
 import type { TirionOptions } from "../src/tirion.ts";
 import { fakeTirion } from "./fake-tirion.ts";
 
@@ -72,6 +72,24 @@ for (const [prompt, kind, exitCode, retryable, message] of failures) {
     });
   });
 }
+
+test("only build mode accepts the recorded finished turn, including recovery from disk", () => {
+  const envelope = { exit_code: 1, exit_classification: "incomplete", outcome: { status: "incomplete", reason: "recovery_exhausted" },
+    stop_reason: "end_turn", final_text: "...", session_id: "sess_x" };
+  const stdout = JSON.stringify(envelope);
+  const expected = { finalText: "...", sessionId: "sess_x", durationMs: 0 };
+  assert.deepEqual(readTirionResult(stdout, "", 1, null, 0, "build"), expected);
+  assert.deepEqual(readTirionResult(stdout, "", undefined, null, 0, "build"), expected);
+  assert.throws(() => readTirionResult(stdout, "", 1, null, 0, "ask"), { kind: "failure" });
+  assert.throws(() => readTirionResult(stdout, "", 2, null, 0, "build"), { kind: "failure" });
+  assert.throws(() => readTirionResult(stdout, "", 1, "SIGKILL", 0, "build"), { kind: "failure" });
+  assert.throws(() => readTirionResult(stdout, "REQUEST_FLAGGED", 1, null, 0, "build"), { kind: "refused" });
+  assert.throws(() => readTirionResult(stdout, "plan limit reached", 1, null, 0, "build"), { kind: "plan_limit_reached" });
+  for (const change of [
+    { exit_classification: "failure" }, { outcome: { status: "incomplete", reason: "other" } },
+    { stop_reason: "cancelled" }, { final_text: null }, { error: "worker failed" },
+  ]) assert.throws(() => readTirionResult(JSON.stringify({ ...envelope, ...change }), "", 1, null, 0, "build"), { kind: "failure" });
+});
 
 function stopped(pid: number): boolean {
   try {

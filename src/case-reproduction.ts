@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { CaseContext } from "./case-state.ts";
 import type { Reproduction } from "./case-state.ts";
 import { challengeRepro, readReport, runWorker } from "./crew-agents.ts";
-import { freshCheckout, readRepro, snapshot } from "./crew-checkout.ts";
+import { freshCheckout, readRepro, ReproContractError, snapshot } from "./crew-checkout.ts";
 import type { Snapshot } from "./crew-checkout.ts";
 import { clearHistoryCheckouts, reproAt } from "./crew-go.ts";
 import { readJson, writeJson } from "./durable.ts";
@@ -17,7 +17,9 @@ export async function readStep(ctx: CaseContext): Promise<void> {
   ctx.save(reading.decision === "cannot_tell" ? { reading, outcome: "cannot_tell", reason: reading.reason } : { reading });
 }
 
-async function tryRepro(ctx: CaseContext, attempt: number): Promise<{ repro?: Reproduction; feedback: string }> {
+interface ReproAttempt { repro?: Reproduction; checked?: boolean; feedback: string; reason?: string }
+
+async function tryRepro(ctx: CaseContext, attempt: number): Promise<ReproAttempt> {
   const { options, state } = ctx;
   const worker = await runWorker(options.agents, `reproduce-${attempt}`, reproducePrompt({ report: state.report,
     reading: state.reading, feedback: state.feedback }), async (dir) => {
@@ -27,15 +29,21 @@ async function tryRepro(ctx: CaseContext, attempt: number): Promise<{ repro?: Re
   });
   let source: string;
   try { source = readRepro(worker.checkout, readJson<Snapshot>(join(worker.checkout, "..", "before.json"))!); }
-  catch { return { feedback: "The worker did not create only a valid reproduction file." }; }
+  catch (error) {
+    if (!(error instanceof ReproContractError)) throw error;
+    return { feedback: error.message, reason: error.message };
+  }
   const root = join(options.dir, "checkouts");
   const outputs: string[] = [];
   for (let i = 1; i <= 3; i++) {
     const result = await ctx.once(`reproduce-${attempt}-go-${i}`, () => reproAt(state.target, state.target.headSha, source, root, options.go));
     outputs.push(result.output);
-    if (result.verdict.kind !== "bug") return { feedback: `Reproduction check ${i} was ${result.verdict.kind}.\n${result.output}` };
+    if (result.verdict.kind !== "bug") {
+      const reason = `Reproduction check ${i} was ${result.verdict.kind}.`;
+      return { checked: true, reason, feedback: `${reason}\n${result.output}` };
+    }
   }
-  return { repro: { source, output: outputs.join("\n") }, feedback: "" };
+  return { checked: true, repro: { source, output: outputs.join("\n") }, feedback: "" };
 }
 
 export async function reproduceStep(ctx: CaseContext, attempt: number): Promise<void> {
@@ -44,11 +52,13 @@ export async function reproduceStep(ctx: CaseContext, attempt: number): Promise<
   ctx.transition("reproduce");
   await clearHistoryCheckouts(join(options.dir, "checkouts"));
   const result = await ctx.once(`reproduction-${attempt}`, () => tryRepro(ctx, attempt));
-  const failure = !result.repro && attempt === 3;
-  ctx.save({ ...result, repro: result.repro, reproAttempt: attempt,
-    ...(failure && { outcome: state.disputed ? "reproduction_disputed" : "not_reproduced" }),
+  const reproChecked = state.reproChecked || result.checked || Boolean(state.repro) || state.disputed;
+  const reason = result.repro ? undefined : result.reason ?? "No valid reproduction file.";
+  const outcome = state.disputed ? "reproduction_disputed" : reproChecked ? "not_reproduced" : "error";
+  ctx.save({ repro: result.repro, feedback: result.feedback, reason, reproChecked, reproAttempt: attempt,
+    ...(!result.repro && attempt === 3 && { outcome }),
   });
-  options.event("reproduce", result.repro ? `Attempt ${attempt}: bug in all three runs.` : `Attempt ${attempt}: rejected.`);
+  options.event("reproduce", `Attempt ${attempt}: ${reason ?? "bug in all three runs."}`);
 }
 
 export async function challengeStep(ctx: CaseContext, attempt: number): Promise<void> {
@@ -71,14 +81,19 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
   await clearHistoryCheckouts(root);
   const target = state.target;
   const source = state.repro.source;
+  let bisectStep = 0;
   const history = await findCulprit({ repoDir: target.repoDir, headSha: target.headSha, repro: source,
     concurrency: options.go.concurrency, signal: options.signal, journalPath: join(options.dir, "history.jsonl"),
     async run(sha) {
       if (sha === target.headSha) return { kind: "bug" };
       return (await reproAt(target, sha, source, root, options.go)).verdict;
     },
-    onEvent({ step, remaining, sha, verdict, cached }) {
-      options.event("history", `Step ${step}, ${remaining} remaining, ${sha.slice(0, 7)} ${verdict.kind}${cached ? " (cached)" : ""}.`);
+    onEvent({ phase, remaining, sha, tag, verdict, cached }) {
+      const short = sha.slice(0, 7);
+      let label = `head ${short}`;
+      if (phase === "release") label = `release ${tag}`;
+      if (phase === "bisect") label = `bisect step ${++bisectStep}, ${remaining} commits left, ${short}`;
+      options.event("history", `${label} ${verdict.kind}${cached ? " (cached)" : ""}`);
     },
   });
   ctx.save({ history, feedback: "" });

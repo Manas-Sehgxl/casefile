@@ -78,13 +78,31 @@ export function rewriteImports(source: string, from: string, to: string): string
   return parts.join("") + source.slice(cursor);
 }
 
-export function reproTestName(source: string): string {
-  const all = tokens(source);
+export function goImports(source: string): string[] {
+  return importSpecs(source).map(({ text }) => literal(text)!);
+}
+
+export function goPackageName(source: string): string | undefined {
+  const [keyword, name] = tokens(source);
+  if (keyword?.text === "package" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name?.text ?? "")) return name!.text;
+}
+
+function reproTestToken(all: Token[]): Token {
   const names = all.flatMap(({ text }, i) => {
     const name = all[i + 1]?.text;
     return text === "func" && name && /^Test(?:[^\p{Ll}][\p{L}\p{Nd}_]*)?$/u.test(name) && all[i + 2]?.text === "("
-      ? [name] : [];
+      ? [all[i + 1]!] : [];
   });
   if (names.length !== 1 || !names[0]) throw new Error("Expected exactly one named Go reproduction test.");
   return names[0];
+}
+
+export function reproTestName(source: string): string { return reproTestToken(tokens(source)).text; }
+
+export function renameRepro(source: string, packageName: string, testName: string): string {
+  const all = tokens(source);
+  const pkg = all[1];
+  const test = reproTestToken(all);
+  if (all[0]?.text !== "package" || !pkg || pkg.end >= test.start) throw new Error("Expected a Go package declaration.");
+  return source.slice(0, pkg.start) + packageName + source.slice(pkg.end, test.start) + testName + source.slice(test.end);
 }

@@ -24,7 +24,7 @@ const caseId = /^[a-z][a-z0-9-]{0,31}-[1-9]\d{0,15}$/;
 const minute = 60_000;
 interface Job { id: string; target: Target; report: Report }
 interface NightState {
-  version: 1; id: string; started: number; config: string; finished?: boolean;
+  version: 1; id: string; started: number; idTime?: number; config: string; finished?: boolean;
   active?: Job; retrying?: boolean; retries?: Job[];
 }
 export interface NightOptions {
@@ -89,8 +89,9 @@ function openNight(path: string, config: NightConfig, now: number): { state: Nig
     return { state: saved, resumed: true };
   }
   if (saved && saved.version !== 1) throw new Error("Unsupported night state version.");
-  const id = new Date(Math.max(now, (saved?.started ?? -1) + 1)).toISOString().replace(/[-:.]/g, "");
-  const state: NightState = { version: 1, id, started: now, config: hash };
+  const idTime = Math.max(now, (saved?.idTime ?? saved?.started ?? -1) + 1);
+  const id = new Date(idTime).toISOString().replace(/[-:.]/g, "");
+  const state: NightState = { version: 1, id, started: now, idTime, config: hash };
   writeJson(path, state);
   return { state, resumed: false };
 }
@@ -99,6 +100,7 @@ function describeFailure(error: unknown): string {
   if (!(error instanceof TirionError)) return "A required operation failed.";
   if (error.kind === "refused") return "The model provider refused the request.";
   if (error.kind === "timed_out") return "The model call timed out.";
+  if (error.kind === "plan_limit_reached") return "The model plan limit was reached.";
   return "The model call did not complete successfully.";
 }
 
@@ -130,7 +132,8 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   };
   let saved: CaseState;
   try {
-    saved = await runCase({ ...job, dir, config, go, agents, baseline, signal, fetch: options.fetch, event: logStep,
+    const nightId = createHash("sha256").update(night.id).digest("hex").slice(0, 12);
+    saved = await runCase({ ...job, nightId, dir, config, go, agents, baseline, signal, fetch: options.fetch, event: logStep,
       publisher: config.publish ? options.publisher?.(job.target) ?? createPublisher({ allowedRepos: [job.target.githubRepo] }) : undefined,
     });
   } catch (error) {

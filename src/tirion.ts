@@ -126,15 +126,27 @@ function exitKind(envelope: Record<string, unknown>, code: number | null, signal
   return "failure";
 }
 
-export function readTirionResult(stdout: string, stderr: string, code: number | null, signal: NodeJS.Signals | null, durationMs: number): TirionResult {
+function finishedWorker(envelope: Record<string, unknown>, code: number | null): boolean {
+  const outcome = asRecord(envelope.outcome);
+  return code === 1 && envelope.exit_code === 1 && envelope.exit_classification === "incomplete"
+    && outcome?.status === "incomplete" && outcome.reason === "recovery_exhausted" && envelope.stop_reason === "end_turn";
+}
+
+export function readTirionResult(
+  stdout: string, stderr: string, exitCode: number | null | undefined, signal: NodeJS.Signals | null, durationMs: number,
+  mode: TirionOptions["mode"] = "ask",
+): TirionResult {
   const envelope = parseEnvelope(stdout);
-  if (code !== 0 || envelope.exit_classification !== "success") {
+  const code = exitCode === undefined ? (typeof envelope.exit_code === "number" ? envelope.exit_code : 0) : exitCode;
+  if (signal !== null || code !== 0 || envelope.exit_classification !== "success") {
     const detail = typeof envelope.error === "string" ? envelope.error : "";
     const diagnostics = stderr.trim();
     const kind = exitKind(envelope, code, signal, `${detail}\n${diagnostics}`);
     if (kind === "refused") throw new TirionError(kind, "The model provider refused the request.", code);
-    const message = detail || diagnostics || `unexpected result-json output (exit ${code ?? signal})`;
-    throw new TirionError(kind, `Tirion: ${message}`, code);
+    if (mode !== "build" || signal !== null || kind !== "failure" || detail || !finishedWorker(envelope, code)) {
+      const message = detail || diagnostics || `unexpected result-json output (exit ${code ?? signal})`;
+      throw new TirionError(kind, `Tirion: ${message}`, code);
+    }
   }
   if (typeof envelope.final_text !== "string" || typeof envelope.session_id !== "string") {
     throw new TirionError("failure", "Tirion result-json is missing final_text or session_id.", code);
@@ -187,7 +199,7 @@ export async function runTirion(prompt: string, options: TirionOptions): Promise
       signal?.removeEventListener("abort", onAbort);
       try {
         if (failure) throw failure;
-        resolve(readTirionResult(stdout, stderr, code, exitSignal, Math.round(performance.now() - started)));
+        resolve(readTirionResult(stdout, stderr, code, exitSignal, Math.round(performance.now() - started), options.mode));
       } catch (error) {
         reject(error);
       }

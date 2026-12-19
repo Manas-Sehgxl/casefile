@@ -8,6 +8,7 @@ import { runGo } from "./go-runner.ts";
 import type { GoRunResult } from "./go-runner.ts";
 import { git } from "./history-git.ts";
 import type { Target } from "./night-config.ts";
+import { checkTestDir } from "./regression.ts";
 import { classifyVerdict } from "./verdict.ts";
 import type { Verdict } from "./verdict.ts";
 
@@ -28,8 +29,10 @@ export async function go(args: string[], dir: string, options: CrewGo, download 
   return result;
 }
 
-export async function reproRun(dir: string, options: CrewGo, name = testName): Promise<{ verdict: Verdict; output: string }> {
-  const result = await go(["test", "-json", "-count=1", "-run", `^${name}$`, "./casefile_repro"], dir, options);
+export async function reproRun(dir: string, options: CrewGo, name = testName, packageDir = "casefile_repro"): Promise<{ verdict: Verdict; output: string }> {
+  checkTestDir(packageDir);
+  if (!/^Test[A-Za-z0-9_]*$/.test(name)) throw new Error("Invalid Go test name.");
+  const result = await go(["test", "-json", "-count=1", "-run", `^${name}$`, packageDir === "." ? "." : `./${packageDir}`], dir, options);
   return { verdict: classifyVerdict(result, name), output: result.output.slice(-12_000) };
 }
 

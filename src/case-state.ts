@@ -7,12 +7,14 @@ import type { HistoryResult } from "./history.ts";
 import type { Report } from "./prompts/crew.ts";
 import type { Target, NightConfig } from "./night-config.ts";
 import type { Publisher, PullRequest } from "./publisher.ts";
+import { checkBranch } from "./publisher-command.ts";
+import type { Regression } from "./regression.ts";
 import type { Verdict } from "./verdict.ts";
 
 export type Step = "read" | "reproduce" | "challenge" | "history" | "fix" | "verify" | "gate" | "finish";
 export type Outcome = "fixed" | "fix_unchecked" | "fix_failed" | "gate_unavailable" | "cannot_tell" | "not_reproduced" | "reproduction_disputed" | "error";
 export interface Reproduction { source: string; output: string }
-export interface Candidate { dir: string; sha: string; changes: string[] }
+export interface Candidate { dir: string; sha: string; changes: string[]; regression?: Regression }
 export interface CaseState {
   report: Report;
   target: Target;
@@ -20,6 +22,9 @@ export interface CaseState {
   outcome?: Outcome;
   reason?: string;
   errorKind?: "infrastructure" | "refused";
+  branch?: string;
+  reproChecked?: boolean;
+  fixChecked?: boolean;
   retried?: boolean;
   reading?: Reading;
   repro?: Reproduction;
@@ -38,6 +43,7 @@ export interface CaseState {
 
 export interface CaseOptions {
   id: string;
+  nightId: string;
   target: Target;
   report: Report;
   dir: string;
@@ -59,10 +65,13 @@ export class CaseContext {
   constructor(options: CaseOptions) {
     this.options = options;
     mkdirSync(options.dir, { recursive: true, mode: 0o700 });
-    this.branch = `casefile/${options.id}`;
-    this.state = readCase(options.dir) ?? {
+    const saved = readCase(options.dir);
+    this.branch = saved?.branch ?? (saved ? `casefile/${options.id}` : `casefile/${options.nightId}/${options.id}`);
+    checkBranch(this.branch);
+    this.state = saved ?? {
       target: options.target, report: options.report, step: "read", reproAttempt: 0, fixAttempt: 0, disputed: false, attempts: [], feedback: "",
     };
+    this.state.branch = this.branch;
     if (this.state.target.headSha !== options.target.headSha) throw new Error("Case target head changed while the case is active.");
   }
 

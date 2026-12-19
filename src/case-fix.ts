@@ -7,6 +7,7 @@ import type { Snapshot } from "./crew-checkout.ts";
 import { fullSuite, go, regressionName, reproRun, testFailures } from "./crew-go.ts";
 import { readJson, writeJson } from "./durable.ts";
 import { fixPrompt } from "./prompts/crew.ts";
+import { writeRegression } from "./regression.ts";
 
 async function origin(ctx: CaseContext): Promise<string> {
   const { state, options } = ctx;
@@ -37,13 +38,15 @@ async function candidate(ctx: CaseContext, attempt: number): Promise<{ candidate
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { mode: 0o700 });
   const dir = await freshCheckout(state.target.repoDir, state.target.headSha, root, ctx.branch, options.signal);
-  copyFix(checkout, dir, changes, after, repro.source);
+  copyFix(checkout, dir, changes, after);
+  const regression = writeRegression(dir, before, repro.source, state.report);
   const sha = await commitFix(dir, state.target.githubRepo, options.signal);
-  return { candidate: { dir, sha, changes } };
+  return { candidate: { dir, sha, changes, regression } };
 }
 
 export function rejectFix(ctx: CaseContext, attempt: number, findings: string): void {
-  ctx.save({ candidate: undefined, verified: false, feedback: findings, attempts: [...ctx.state.attempts, findings],
+  ctx.save({ candidate: undefined, verified: false, feedback: findings, reason: findings.split("\n", 1)[0],
+    attempts: [...ctx.state.attempts, findings],
     ...(attempt >= 3 && { outcome: "fix_failed" as const }),
   });
 }
@@ -53,14 +56,14 @@ export async function fixStep(ctx: CaseContext, attempt: number): Promise<void> 
   if (state.outcome || state.verified || state.fixAttempt >= attempt) return;
   ctx.transition("fix");
   const result = await ctx.once(`candidate-result-${attempt}`, () => candidate(ctx, attempt));
-  if (result.candidate) ctx.save({ candidate: result.candidate, fixAttempt: attempt, verified: false });
-  else {
-    const feedback = result.feedback ?? "No fix candidate.";
-    ctx.save({ candidate: undefined, verified: false, fixAttempt: attempt, feedback, attempts: [...state.attempts, feedback],
-      ...(attempt === 3 && { outcome: "fix_failed" as const }),
+  const reason = result.candidate ? undefined : result.feedback ?? "No fix candidate.";
+  if (result.candidate) ctx.save({ candidate: result.candidate, fixAttempt: attempt, fixChecked: true, verified: false, reason });
+  else if (reason) {
+    ctx.save({ candidate: undefined, verified: false, fixAttempt: attempt, feedback: reason, reason, attempts: [...state.attempts, reason],
+      ...(attempt === 3 && { outcome: state.fixChecked ? "fix_failed" : "error" }),
     });
   }
-  options.event("fix", `Attempt ${attempt}: ${result.candidate ? "candidate built" : "rejected"}.`);
+  options.event("fix", `Attempt ${attempt}: ${reason ?? "candidate built."}`);
 }
 
 async function withCandidate<T>(ctx: CaseContext, name: string, run: (dir: string) => Promise<T>): Promise<T> {
@@ -75,12 +78,13 @@ async function withCandidate<T>(ctx: CaseContext, name: string, run: (dir: strin
 }
 
 async function verify(ctx: CaseContext, attempt: number): Promise<string> {
+  const regression = ctx.state.candidate!.regression ?? { dir: "casefile_repro", name: regressionName };
   for (let i = 1; i <= 3; i++) {
-    const result = await withCandidate(ctx, `verify-repro-${attempt}-${i}`, (dir) => reproRun(dir, ctx.options.go, regressionName));
+    const result = await withCandidate(ctx, `verify-repro-${attempt}-${i}`, (dir) => reproRun(dir, ctx.options.go, regression.name, regression.dir));
     if (result.verdict.kind !== "good") return `Fixed reproduction check ${i} was ${result.verdict.kind}.\n${result.output}`;
   }
   const dirs = new Set(ctx.state.candidate!.changes.filter((name) => name.endsWith(".go")).map(posix.dirname));
-  dirs.add("casefile_repro");
+  dirs.add(regression.dir);
   const vet = await withCandidate(ctx, `vet-${attempt}`, (dir) => go(["vet", ...[...dirs].map((name) => `./${name}`)], dir, ctx.options.go));
   if (vet.exitCode !== 0 || vet.timedOut) return `go vet failed.\n${vet.output.slice(-12_000)}`;
   const baseline = await ctx.options.baseline();
@@ -99,5 +103,5 @@ export async function verifyStep(ctx: CaseContext, attempt: number): Promise<voi
   const feedback = await verify(ctx, attempt);
   if (feedback) rejectFix(ctx, attempt, feedback);
   else ctx.save({ verified: true });
-  options.event("verify", `Attempt ${attempt}: ${feedback ? "failed" : "passed"}.`);
+  options.event("verify", `Attempt ${attempt}: ${feedback ? ctx.state.reason : "passed."}`);
 }
