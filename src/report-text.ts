@@ -1,6 +1,7 @@
 import type { ReportCase } from "./report-cases.ts";
 import type { ReportAction, ReportData } from "./report-data.ts";
 import { renderScoreMarkdown } from "./score-view.ts";
+import { duration } from "./report-time.ts";
 
 const md = (value: string): string => value.replace(/[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g, (char) => `&#${char.charCodeAt(0)};`);
 const paragraph = (value: string): string => md(value).replace(/\s+/g, (space) => space.includes("\n") ? "\n> " : space);
@@ -65,7 +66,8 @@ export function renderReportMessage(data: ReportData): string {
   const cases = messageSection("Cold cases", data.cold.map(({ id, status }) => `${id}: ${status}`), 500);
   const totals = data.date ? `Totals: ${total} ${total === 1 ? "report" : "reports"}${fixed ? ` · ${fixed} fixed` : ""}${cold ? ` · ${cold} still at large` : ""}.`
     : "Totals are unknown. See the report for details.";
-  return [data.headline, ...needs, ...cases, totals, ""].join("\n");
+  const sleep = data.timeline.sleep ? [`The computer slept for ${duration(data.timeline.sleep)}.`] : [];
+  return [data.headline, ...needs, ...cases, totals, ...sleep, ""].join("\n");
 }
 
 function webhook(value: string): { type: "slack" | "discord"; url: URL } {

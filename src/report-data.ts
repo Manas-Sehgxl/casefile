@@ -198,7 +198,8 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   const timeline = buildTimeline(events);
   const usage = tokens(events);
   const closing = [timeline.work ? `The crew worked for ${duration(timeline.work)}.` : "",
-    timeline.waiting ? `It waited for ${duration(timeline.waiting)}.` : "", usage ?? ""].filter(Boolean);
+    timeline.waiting ? `It waited for ${duration(timeline.waiting)}.` : "",
+    timeline.sleep ? `The computer slept for ${duration(timeline.sleep)}.` : "", usage ?? ""].filter(Boolean);
   const evidence = makeEvidence(solved, events);
   const notes = recordNote(journal, cases, timeline, evidence);
   return { headline, date, intro: opening(cases, actions), counts, solved, cold, actions, titledCases, evidence, timeline, closing, notes };

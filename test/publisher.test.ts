@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { createPublisher } from "../src/publisher.ts";
+import { neutraliseGitHub } from "../src/publish-values.ts";
 import { waitForGate } from "../src/sonar.ts";
 import { executable, fakeBin, fakeGh } from "./fake-gh.ts";
 
@@ -14,6 +15,13 @@ const ref = `refs/heads/${branch}`;
 const head = "a".repeat(40);
 const other = "b".repeat(40);
 const draft = { repo, branch, title: "Fix parser", body: "Hello @org/team; fixes #12 and closes org/repo#34." };
+
+test("neutralises closing references without changing ordinary uses of closing words", () => {
+  assert.equal(neutraliseGitHub("Fixes the bug. Closes: #12; Resolves **_/repo#34; fixed https://example.com."),
+    "Fixes the bug. C\u200Bloses: ＃12; R\u200Besolves **_/repo＃34; f\u200Bixed https://example.com.");
+  const plain = `closes ${"_".repeat(20_000)}/repo without a number`;
+  assert.equal(neutraliseGitHub(plain), plain);
+});
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();

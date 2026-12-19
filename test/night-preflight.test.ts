@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdir, writeFile } from "node:fs/promises";
+import { readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runNight } from "../src/night.ts";
@@ -13,7 +13,7 @@ const exists: typeof fetch = async (input) => {
   return Response.json({ component: { key: "fixture" } });
 };
 
-test("preflight stops before creating a night and warns only on inconclusive app evidence", async (t) => {
+test("preflight rejects missing projects and upstream destinations, but only warns about app checks", async (t) => {
   const { root, git } = await fixture(t, "", false);
   const config = loadFixtureConfig(root);
   const modeFile = join(root, "mode");
@@ -21,11 +21,10 @@ test("preflight stops before creating a night and warns only on inconclusive app
     ["missing-github", /GitHub repository crew\/fixture is not reachable/],
     ["upstream", /must be a fork or mirror/],
     ["missing-sonar", /SonarQube project fixture is missing/],
-    ["missing-app", /no SonarQube GitHub app check suite/],
   ] as const) {
     await writeFile(modeFile, mode);
     const fetch = mode === "missing-sonar" ? async () => new Response(null, { status: 404 }) : exists;
-    await assert.rejects(runNight({ ...config, publish: mode === "missing-app" }, { fetch }), message);
+    await assert.rejects(runNight(config, { fetch }), message);
     await assert.rejects(readdir(config.runsDir), { code: "ENOENT" });
   }
   await writeFile(modeFile, "unknown-app");
@@ -34,6 +33,13 @@ test("preflight stops before creating a night and warns only on inconclusive app
   assert.match(String(warn.mock.calls[0]?.arguments[0]), /warning: could not verify the SonarQube GitHub app/);
   await preflightNight(config, exists);
   assert.equal(warn.mock.callCount(), 1);
+  await writeFile(modeFile, "missing-app");
+  await unlink(join(root, "reports", "1000.json"));
+  await runNight({ ...config, publish: true }, { fetch: exists });
+  const message = "kong: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.";
+  assert.deepEqual(warn.mock.calls[1]?.arguments, [message]);
+  const [night] = await readdir(config.runsDir);
+  assert.ok((await readFile(join(config.runsDir, night!, "night.log"), "utf8")).includes(message));
   git("remote", "add", "upstream", "git@github.com:crew/fixture.git");
   await assert.rejects(preflightNight(config, exists), /not the upstream project/);
   git("remote", "set-url", "upstream", "https://github.com/library/original.git");

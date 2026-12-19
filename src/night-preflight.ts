@@ -50,7 +50,8 @@ function fetchRemote(remotes: string, name: "origin" | "upstream"): string | und
   if (urls.length === 1) return githubRemote(urls[0]!.slice(prefix.length, -" (fetch)".length));
 }
 
-export async function preflightNight(config: NightConfig, fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<void> {
+export async function preflightNight(config: NightConfig, fetcher: typeof fetch = fetch, signal?: AbortSignal,
+  onWarning?: (message: string) => void): Promise<void> {
   const verified: { target: Target; row: Record<string, unknown>; repo: string }[] = [];
   const upstreams = new Set<string>();
   for (const target of config.targets) {
@@ -77,7 +78,11 @@ export async function preflightNight(config: NightConfig, fetcher: typeof fetch 
     }
     if (!config.publish) continue;
     const visible = await sonarAppVisible(target, repo, row.default_branch, signal);
-    if (visible === false) throw new Error(`${target.name}: no SonarQube GitHub app check suite on the default branch of ${repo}.`);
-    if (visible === undefined) console.warn(`${target.name}: warning: could not verify the SonarQube GitHub app on ${repo}.`);
+    if (visible === true) continue;
+    const warning = visible === false
+      ? "kong: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository."
+      : `${target.name}: warning: could not verify the SonarQube GitHub app on ${repo}.`;
+    console.warn(warning);
+    onWarning?.(warning);
   }
 }

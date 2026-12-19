@@ -18,10 +18,13 @@ export function oneLine(text: string, limit = 300): string {
 }
 
 export function neutraliseGitHub(text: string): string {
-  return text
-    .replace(/&(?=#|commat\b|num\b)/gi, "＆")
-    .replace(/@/g, "＠")
-    .replace(/#(?=\d)/g, "＃")
-    .replace(/\b(close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b(?=[\s:*_`[\]]+(?:＃|[\w.-]+\/[\w.-]+＃|https?:\/\/))/gi,
-      (keyword) => `${keyword[0]}\u200B${keyword.slice(1)}`);
+  const escaped = text.replace(/&(?=#|commat\b|num\b)/gi, "＆").replace(/@/g, "＠").replace(/#(?=\d)/g, "＃");
+  const reference = /＃|[\w.-]+\/[\w.-]+＃|https?:\/\//iy;
+  return escaped.replace(/\b(close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b([\s:*_`[\]]+)/gi,
+    (match: string, keyword: string, separators: string, offset: number) => {
+      reference.lastIndex = offset + match.length;
+      // A trailing underscore can also be the first character of a repository owner.
+      if (escaped[reference.lastIndex] === "/" && separators.length > 1 && separators.endsWith("_")) reference.lastIndex--;
+      return reference.test(escaped) ? `${keyword[0]}\u200B${keyword.slice(1)}${separators}` : match;
+    });
 }

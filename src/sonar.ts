@@ -1,4 +1,4 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { waitUntil } from "./night-clock.ts";
 import { checkPrNumber, checkSha, oneLine } from "./publish-values.ts";
 import { sonarApi, SonarRequestError } from "./sonar-api.ts";
 import type { GateCondition, SonarIssue } from "./sonar-api.ts";
@@ -100,7 +100,7 @@ async function poll(options: GateOptions, signal: AbortSignal, note: (reason: st
       }
     }
     options.onActivity?.("waiting");
-    await delay(Math.min(wait, 2_147_483_647), undefined, { signal });
+    await waitUntil(Date.now() + Math.min(wait, 2_147_483_647), signal);
     options.onActivity?.("work");
   }
 }
@@ -114,8 +114,8 @@ export async function waitForGate(options: GateOptions): Promise<GateResult> {
     if (!Number.isInteger(ms) || ms < 1 || ms > 2_147_483_647) throw new Error("Invalid quality gate timer.");
   }
   const timeout = new AbortController();
-  const deadline = performance.now() + options.timeoutMs;
-  const timer = setTimeout(() => timeout.abort(), options.timeoutMs);
+  const deadline = Date.now() + options.timeoutMs;
+  void waitUntil(deadline, timeout.signal).then(() => timeout.abort(), () => {});
   const signal = options.signal ? AbortSignal.any([timeout.signal, options.signal]) : timeout.signal;
   let reason = "No quality gate response.";
   const unavailable = (): GateResult => ({
@@ -138,10 +138,9 @@ export async function waitForGate(options: GateOptions): Promise<GateResult> {
       signal.addEventListener("abort", onAbort, { once: true });
     });
     const result = await Promise.race([stopped, poll({ ...options, onActivity }, signal, (message) => { reason = message; })]);
-    return signal.aborted || performance.now() >= deadline ? unavailable() : result;
+    return signal.aborted || Date.now() >= deadline ? unavailable() : result;
   } finally {
     clearInterval(heartbeat);
-    clearTimeout(timer);
     if (onAbort) signal.removeEventListener("abort", onAbort);
     timeout.abort();
   }
