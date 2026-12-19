@@ -3,6 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, mkdtemp, open, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { program } from "./programs.ts";
 import { modulePath, rewriteImports } from "./go-source.ts";
 import { checkPath, checkSha, git } from "./history-git.ts";
 
@@ -46,10 +47,10 @@ function completion(command: string, child: ChildProcess): Promise<void> {
 
 async function exportCommit(repoDir: string, sha: string, dir: string, signal?: AbortSignal): Promise<void> {
   // Separate archive directories never register Git worktrees or hold their locks after a crash.
-  const archive = spawn("git", ["--no-replace-objects", "archive", "--format=tar", sha], {
+  const archive = spawn(program("git"), ["--no-replace-objects", "archive", "--format=tar", sha], {
     cwd: repoDir, stdio: ["ignore", "pipe", "ignore"], signal,
   });
-  const tar = spawn("tar", ["-xf", "-", "--no-same-owner", "--no-same-permissions"], {
+  const tar = spawn(program("tar"), ["-xf", "-", "--no-same-owner", "--no-same-permissions"], {
     cwd: dir, stdio: [archive.stdout, "ignore", "ignore"], signal,
   });
   archive.stdout.destroy();

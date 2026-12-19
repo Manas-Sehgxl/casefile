@@ -1,0 +1,163 @@
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { TestContext } from "node:test";
+import { executable } from "./fake-gh.ts";
+import { resolveProgram } from "../src/programs.ts";
+
+const shared = String.raw`
+const assert = require('node:assert/strict');
+const { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync } = require('node:fs');
+const { join } = require('node:path');
+const args = process.argv.slice(2);
+const count = (name) => appendFileSync(join(__dirname, 'calls'), name + '\n', { flush: true });
+const mode = readFileSync(join(__dirname, 'mode'), 'utf8');
+const flag = (key) => args[args.indexOf(key) + 1];
+const output = (value) => console.log(JSON.stringify(value));
+`;
+
+const tirion = shared + String.raw`
+const prompt = readFileSync(0, 'utf8');
+const name = prompt.startsWith('Reproducer:') ? 'reproduce' : prompt.startsWith('Fixer:') ? 'fix' : prompt.includes('Independently compare') ? 'challenge' : 'read';
+count(name);
+const counts = readFileSync(join(__dirname, 'calls'), 'utf8').trim().split('\n');
+const attempts = counts.filter((entry) => entry === name).length;
+if (mode === 'limit' && name === 'read' && attempts === 1) {
+  output({ exit_classification: 'failure', error: 'quota exhausted; resets in 14m' });
+  process.exit(1);
+}
+let result = 'done';
+if (name === 'read') result = JSON.stringify({ decision: mode === 'decline' ? 'cannot_tell' : 'actionable', reason: 'detail', expected: 'one', actual: 'zero', snippet: '' });
+if (name === 'challenge') result = JSON.stringify({ verdict: mode === 'disputed' ? 'different_bug' : 'same_bug', reason: 'checked the claimed behavior' });
+if (flag('--mode') === 'build') {
+  assert.ok(!args.includes('--allow-network'));
+  assert.ok(args.includes('web*') && args.includes('mcp*'));
+  assert.equal(process.env.GOPROXY, 'off');
+  if (name === 'reproduce') {
+    mkdirSync('casefile_repro');
+    writeFileSync('casefile_repro/repro_test.go', 'package casefile_repro\nfunc TestCasefileRepro(t *testing.T) { /* CASEFILE_BUG: symptom */ }\n');
+  }
+  if (name === 'fix') {
+    writeFileSync('library.go', 'package fixture\nconst Bug = false // attempt ' + attempts + '\n');
+    if (mode === 'tamper') writeFileSync('library_test.go', 'package fixture\n// disabled\n');
+  }
+}
+const envelope = { session_id: 'fake', exit_classification: 'success', final_text: result, usage: { session: { input_tokens: 3, output_tokens: 2 } } };
+writeFileSync(flag('--result-file'), JSON.stringify(envelope), { flush: true });
+output(envelope);
+`;
+
+const podman = shared + String.raw`
+assert.equal(flag('--network'), args.includes('download') ? 'bridge' : 'none');
+if (!args.includes('download')) assert.ok(args.includes('GOPROXY=off'));
+const dir = flag('-v').slice(0, -':/work'.length);
+const bad = readFileSync(join(dir, 'library.go'), 'utf8').includes('Bug = true');
+if (args.includes('download')) return count('download');
+if (args.includes('vet')) return count('vet');
+if (args.includes('./casefile_repro')) {
+  const regression = flag('-run').includes('ReportedRegression');
+  const Test = regression ? 'TestReportedRegression' : 'TestCasefileRepro';
+  const Package = 'example.invalid/fixture/casefile_repro';
+  count((regression ? 'verify' : 'repro') + ':' + (bad ? 'bad' : 'good'));
+  output({ Action: 'run', Package, Test });
+  if (bad && mode !== 'no-repro') output({ Action: 'output', Package, Test, Output: 'CASEFILE_BUG: fake symptom' });
+  output({ Action: bad ? 'fail' : 'pass', Package, Test });
+  process.exitCode = bad ? 1 : 0;
+} else {
+  count('suite:' + (bad ? 'bad' : 'good'));
+  output({ Action: 'pass', Package: 'example.invalid/fixture' });
+}
+`;
+
+const gh = shared + String.raw`
+const prPath = join(__dirname, 'pr.json');
+const remote = () => JSON.parse(readFileSync(join(__dirname, 'remote.json'), 'utf8'));
+const read = () => { try { return JSON.parse(readFileSync(prPath, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
+const save = (pr) => { writeFileSync(prPath + '.tmp', JSON.stringify(pr), { flush: true }); renameSync(prPath + '.tmp', prPath); };
+const pr = read();
+if (pr) pr.head.sha = remote().sha;
+if (args[0] === 'auth') { console.log('fake-token'); return; }
+if (args[0] === 'pr') {
+  count('ready');
+  assert.equal(pr.draft, true);
+  pr.draft = false;
+  return save(pr);
+}
+const [method, endpoint] = args.slice(4, 6);
+const repo = 'crew/fixture';
+if (endpoint === 'repos/' + repo) return output({ full_name: repo, default_branch: 'main' });
+if (method === 'GET' && endpoint.endsWith('/pulls')) return output([pr ? [pr] : []]);
+if (method === 'GET' && endpoint.endsWith('/pulls/2')) return output(pr);
+if (method === 'POST') {
+  count('draft');
+  assert.ok(!pr);
+  const { head, title, body } = JSON.parse(readFileSync(0, 'utf8'));
+  const row = { number: 2, draft: true, state: 'open', title, body, base: { repo: { full_name: repo } },
+    head: { ref: head, repo: { full_name: repo }, sha: remote().sha } };
+  save(row);
+  return output(row);
+}
+if (method === 'PATCH') {
+  count('patch');
+  Object.assign(pr, JSON.parse(readFileSync(0, 'utf8')));
+  save(pr);
+  return output(pr);
+}
+assert.fail(args.join(' '));
+`;
+
+const git = shared + String.raw`
+const { spawnSync } = require('node:child_process');
+const p = join(__dirname, 'remote.json');
+if (args.includes('ls-remote')) {
+  try { const row = JSON.parse(readFileSync(p, 'utf8')); console.log(row.sha + '\t' + row.ref); }
+  catch (e) { if (e.code !== 'ENOENT') throw e; }
+  return;
+}
+if (args.includes('push')) {
+  const [sha, ref] = args.at(-1).split(':');
+  count('push');
+  writeFileSync(p + '.tmp', JSON.stringify({ sha, ref }), { flush: true });
+  renameSync(p + '.tmp', p);
+  return;
+}
+const real = readFileSync(join(__dirname, 'real-git'), 'utf8');
+process.exit(spawnSync(real, args, { stdio: 'inherit' }).status ?? 1);
+`;
+
+export async function fixture(t: TestContext, mode: string, publish: boolean) {
+  const root = await mkdtemp(join(tmpdir(), "casefile-night-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const repoDir = join(root, "repo");
+  const reportsDir = join(root, "reports");
+  const realGit = resolveProgram("git");
+  await mkdir(repoDir);
+  await mkdir(reportsDir);
+  const run = (...args: string[]) => execFileSync(realGit, args, { cwd: repoDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  run("init", "-qb", "main", "--template=");
+  await writeFile(join(repoDir, "go.mod"), "module example.invalid/fixture\n\ngo 1.22\n");
+  await writeFile(join(repoDir, "library.go"), "package fixture\nconst Bug = false\n");
+  await writeFile(join(repoDir, "library_test.go"), "package fixture\n");
+  const commit = (text: string) => {
+    run("add", ".");
+    run("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--no-gpg-sign", "-qm", text);
+    return run("rev-parse", "HEAD");
+  };
+  commit("good");
+  run("tag", "v1.0.0");
+  await writeFile(join(repoDir, "library.go"), "package fixture\nconst Bug = true\n");
+  const culprit = commit("regression");
+  await writeFile(join(repoDir, "other"), "unchanged\n");
+  const headSha = commit("head");
+  await writeFile(join(reportsDir, "1000.json"), JSON.stringify({ number: 1000, title: "Wrong answer", body: "Expected one but got zero", createdAt: "2026-01-01T00:00:00Z" }));
+  await writeFile(join(root, "mode"), mode);
+  await writeFile(join(root, "real-git"), realGit);
+  await Promise.all([executable(root, "tirion", tirion), executable(root, "podman", podman), executable(root, "gh", gh), executable(root, "git", git)]);
+  const config = join(root, "casefile.config.json");
+  await writeFile(config, JSON.stringify({ targets: [{ name: "sample", repoDir, headSha, githubRepo: "crew/fixture", sonarProjectKey: "fixture", reportsDir }],
+    publish, executables: Object.fromEntries(["tirion", "podman", "gh", "git"].map((name) => [name, join(root, name)])),
+    timeouts: { modelMs: 8_000, goMs: 8_000, gateMs: 250, pollMs: 20 },
+  }));
+  return { root, config, culprit, state: join(root, ".casefile", "cases", "sample-1000", "case.json") };
+}

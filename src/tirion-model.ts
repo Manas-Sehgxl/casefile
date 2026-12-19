@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Message, ModelProvider, ModelRequest, ModelUsage } from "@future-agi/omega-core";
 import { runTirion } from "./tirion.ts";
-import type { TirionUsage } from "./tirion.ts";
+import type { TirionOptions, TirionResult, TirionUsage } from "./tirion.ts";
+
+export interface TirionModelOptions {
+  schema?: TirionOptions["outputSchema"];
+  timeoutMs?: number;
+  run?: (prompt: string, options: TirionOptions) => Promise<TirionResult>;
+}
 
 function textOf(message: Message): string {
   if (message.role === "tool" || message.toolCalls?.length) {
@@ -33,7 +39,7 @@ function toOmegaUsage({ inputTokens, outputTokens, reasoningTokens }: TirionUsag
   };
 }
 
-export function createTirionModel(): ModelProvider {
+export function createTirionModel(options: TirionModelOptions = {}): ModelProvider {
   return {
     id: "tirion",
     supports: ["text"],
@@ -44,7 +50,9 @@ export function createTirionModel(): ModelProvider {
       const prompt = toPrompt(request);
       const cwd = await mkdtemp(join(tmpdir(), "casefile-tirion-"));
       try {
-        const { finalText, usage } = await runTirion(prompt, { cwd, mode: "ask", timeoutMs: 120_000, signal: request.signal });
+        const { finalText, usage } = await (options.run ?? runTirion)(prompt, {
+          cwd, mode: "ask", timeoutMs: options.timeoutMs ?? 120_000, signal: request.signal, outputSchema: options.schema,
+        });
         return { content: finalText, ...(usage && { usage: toOmegaUsage(usage) }) };
       } finally {
         await rm(cwd, { recursive: true, force: true });

@@ -11,6 +11,9 @@
   "scripts": {
     "hello": "node src/hello.ts",
     "history": "node src/cli-history.ts",
+    "night": "node src/night.ts",
+    "prepare-night": "node src/night.ts prepare",
+    "status": "node src/night.ts status",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },

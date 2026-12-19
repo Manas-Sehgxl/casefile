@@ -1,5 +1,6 @@
 import { checkSha, git, releases } from "./history-git.ts";
 import type { Release } from "./history-git.ts";
+import { narrowDag } from "./history-dag.ts";
 import { openJournal } from "./history-journal.ts";
 import type { Verdict } from "./verdict.ts";
 
@@ -132,17 +133,17 @@ export async function findCulprit(options: HistoryOptions): Promise<HistoryResul
     const firstParent = (await git(repoDir, ["rev-list", "--first-parent", scan.bad.sha], signal)).trim().split("\n");
     firstParent.forEach(checkSha);
     const start = firstParent.indexOf(scan.good.sha);
-    if (start < 1) {
-      return { kind: "suspects", suspects: [], lastGood: scan.good.sha, firstBad: scan.bad.sha, steps,
-        reason: "The release endpoints do not bracket a first-parent range." };
-    }
-    const { lastGood, suspects } = await narrow(firstParent.slice(0, start + 1).reverse(), async (sha, remaining) => {
+    const check = async (sha: string, remaining: number): Promise<Verdict> => {
       const observation = await observe(sha);
       report("bisect", sha, observation, remaining);
       return observation.verdict;
-    });
-    const sha = suspects[0]!;
-    if (suspects.length !== 1) return { kind: "suspects", suspects, lastGood, firstBad: suspects.at(-1)!, steps };
+    };
+    const range = start >= 1
+      ? await narrow(firstParent.slice(0, start + 1).reverse(), check)
+      : await narrowDag({ repoDir, good: scan.good.sha, bad: scan.bad.sha, signal, check });
+    const { lastGood, suspects } = range;
+    const sha = suspects[0];
+    if (suspects.length !== 1 || !sha) return { kind: "suspects", suspects, lastGood, firstBad: suspects.at(-1) ?? scan.bad.sha, steps };
     const [authorDate = "", subject = ""] = (await git(repoDir, ["show", "-s", "--format=%aI%n%s", sha], signal)).trimEnd().split("\n");
     return { kind: "culprit", sha, subject, authorDate, lastGood, steps };
   } finally {

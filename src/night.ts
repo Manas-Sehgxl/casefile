@@ -1,0 +1,208 @@
+import { mkdirSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { createHash } from "node:crypto";
+import { readCase } from "./case-state.ts";
+import type { CaseState } from "./case-state.ts";
+import { runCase } from "./case-workflow.ts";
+import { storeBaseline } from "./crew-go.ts";
+import type { Baseline, CrewGo } from "./crew-go.ts";
+import { missing, readJson, writeJson } from "./durable.ts";
+import { loadNightConfig, reportsFor } from "./night-config.ts";
+import type { NightConfig, Target } from "./night-config.ts";
+import { lockNight } from "./night-lock.ts";
+import { configurePrograms } from "./programs.ts";
+import type { Report } from "./prompts/crew.ts";
+import { createPublisher } from "./publisher.ts";
+import { RunLog } from "./run-log.ts";
+
+const caseId = /^[a-z][a-z0-9-]{0,31}-[1-9]\d{0,15}$/;
+const minute = 60_000;
+interface Job { id: string; target: Target; report: Report }
+interface NightState { version: 1; id: string; started: number; config: string; active?: Job; finished?: boolean }
+export interface NightOptions {
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+  now?: () => number;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
+}
+
+function goOptions(config: NightConfig, signal?: AbortSignal): CrewGo {
+  const cacheDir = join(config.stateDir, "go-cache");
+  mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
+  return { cacheDir, timeoutMs: config.timeouts.goMs, concurrency: config.concurrency, signal };
+}
+
+function prepPath(config: NightConfig, target: Target): string {
+  return join(config.stateDir, "prepared", `${target.name}-${target.headSha}.json`);
+}
+
+export async function prepareNight(config: NightConfig, signal?: AbortSignal): Promise<void> {
+  const release = lockNight(config.stateDir);
+  try {
+    configurePrograms(config.executables, ["git", "podman"]);
+    const go = goOptions(config, signal);
+    for (const target of config.targets) {
+      await storeBaseline(target, prepPath(config, target), go, true);
+      console.log(`${target.name}: dependencies downloaded and offline baseline stored.`);
+    }
+  } finally { release(); }
+}
+
+function jobDir(config: NightConfig, id: string): string {
+  if (!caseId.test(id)) throw new Error("Invalid case id.");
+  return join(config.stateDir, "cases", id);
+}
+
+export function status(config: NightConfig): { id: string; step: CaseState["step"]; outcome?: CaseState["outcome"] }[] {
+  try {
+    return readdirSync(join(config.stateDir, "cases"), { withFileTypes: true }).filter((entry) => entry.isDirectory() && caseId.test(entry.name))
+      .sort((a, b) => a.name.localeCompare(b.name)).flatMap(({ name }) => {
+        const state = readCase(jobDir(config, name));
+        return state ? [{ id: name, step: state.step, outcome: state.outcome }] : [];
+      });
+  } catch (error) { if (!missing(error)) throw error; return []; }
+}
+
+function nextJob(config: NightConfig, log: RunLog): Job | undefined {
+  const jobs = config.targets.flatMap((target) => reportsFor(target, () => log.event({ step: "night", activity: "work",
+    message: `${target.name}: skipped an invalid report file.`,
+  })).map((report) => ({ id: `${target.name}-${report.number}`, target, report })));
+  jobs.sort((a, b) => Date.parse(a.report.createdAt) - Date.parse(b.report.createdAt) || a.report.number - b.report.number || a.id.localeCompare(b.id));
+  return jobs.find(({ id }) => !readCase(jobDir(config, id))?.outcome);
+}
+
+function openNight(path: string, config: NightConfig, now: number): { state: NightState; resumed: boolean } {
+  const saved = readJson<NightState>(path);
+  const hash = createHash("sha256").update(JSON.stringify(config)).digest("hex");
+  if (saved?.version === 1 && !saved.finished) {
+    if (saved.config !== hash) throw new Error("Config differs from the unfinished night.");
+    if (!/^\d{8}T\d{9}Z$/.test(saved.id)) throw new Error("Invalid saved night id.");
+    return { state: saved, resumed: true };
+  }
+  if (saved && saved.version !== 1) throw new Error("Unsupported night state version.");
+  const id = new Date(Math.max(now, (saved?.started ?? -1) + 1)).toISOString().replace(/[-:.]/g, "");
+  const state: NightState = { version: 1, id, started: now, config: hash };
+  writeJson(path, state);
+  return { state, resumed: false };
+}
+
+async function processJob(config: NightConfig, night: NightState, job: Job, log: RunLog, options: NightOptions): Promise<void> {
+  const dir = jobDir(config, job.id);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const { signal } = options;
+  const go = goOptions(config, signal);
+  const logStep = (step: CaseState["step"], message: string) => log.event({ caseId: job.id, step, message, activity: "work" });
+  const step = () => readCase(dir)?.step ?? "read";
+  const agents = { dir, signal, timeoutMs: config.timeouts.modelMs, wait: (ms: number) => sleep(options, ms),
+    usage: (id: string, usage: Parameters<RunLog["tokens"]>[3]) => log.tokens(job.id, step(), id, usage),
+    note: (message: string, activity: "work" | "waiting") => log.event({ caseId: job.id, step: step(), message, activity }),
+  };
+  const baseline = async () => {
+    const path = join(config.stateDir, "baselines", night.id, `${job.target.name}.json`);
+    const existing = readJson<Baseline>(path);
+    if (existing) return existing;
+    const prepared = readJson<Baseline>(prepPath(config, job.target));
+    if (!prepared) return storeBaseline(job.target, path, go, false);
+    mkdirSync(join(config.stateDir, "baselines", night.id), { recursive: true, mode: 0o700 });
+    writeJson(path, prepared);
+    return prepared;
+  };
+  let saved: CaseState;
+  try {
+    saved = await runCase({ ...job, dir, config, go, agents, baseline, signal, fetch: options.fetch, event: logStep,
+      publisher: config.publish ? createPublisher({ allowedRepos: [job.target.githubRepo] }) : undefined,
+    });
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (process.env.CASEFILE_TEST_DEBUG) console.error(error);
+    const recovered = readCase(dir);
+    saved = { ...(recovered ?? { report: job.report, target: job.target, step: "read", reproAttempt: 0, fixAttempt: 0,
+      attempts: [], feedback: "", disputed: false }), outcome: "error",
+      reason: `Case stopped in ${recovered?.step ?? "read"}.`,
+    };
+    writeJson(join(dir, "case.json"), saved);
+    logStep(saved.step, `Case error (${error instanceof Error ? error.name.replace(/[^A-Za-z_]/g, "") : "unknown"}).`);
+  }
+  logStep(saved.step, `Outcome: ${saved.outcome}. Tokens: ${log.total(job.id)}.${saved.history?.kind === "culprit" ? ` Culprit: ${saved.history.sha}.` : ""}`);
+  console.log(`${job.id}: ${saved.outcome}. Tokens: ${log.total(job.id)}.`);
+}
+
+function sleep(options: NightOptions, ms: number): Promise<unknown> {
+  return options.sleep ? options.sleep(ms, options.signal) : delay(ms, undefined, { signal: options.signal });
+}
+
+async function backlog(config: NightConfig, state: NightState, path: string, log: RunLog, options: NightOptions): Promise<void> {
+  const now = options.now ?? Date.now;
+  let heartbeat = now();
+  while (!options.signal?.aborted) {
+    const job = state.active ?? nextJob(config, log);
+    if (job) {
+      state.active = job;
+      writeJson(path, state);
+      await processJob(config, state, job, log, options);
+      state.active = undefined;
+      writeJson(path, state);
+      heartbeat = now();
+      continue;
+    }
+    const left = state.started + config.minHours * 3_600_000 - now();
+    if (left <= 0) break;
+    if (heartbeat <= now()) {
+      log.event({ step: "night", activity: "waiting", message: "Backlog empty. Waiting for new reports." });
+      heartbeat = now() + 15 * minute;
+    }
+    await sleep(options, Math.min(left, 3 * minute, Math.max(1, heartbeat - now())));
+  }
+}
+
+export async function runNight(config: NightConfig, options: NightOptions = {}): Promise<void> {
+  const release = lockNight(config.stateDir);
+  const omegaHome = process.env.OMEGA_HOME;
+  try {
+    process.env.OMEGA_HOME = join(config.stateDir, "omega");
+    configurePrograms(config.executables, ["git", "tar", "podman", "tirion", ...(config.publish ? ["gh" as const] : [])]);
+    const now = options.now ?? Date.now;
+    const path = join(config.stateDir, "night.json");
+    const { state, resumed } = openNight(path, config, now());
+    const log = new RunLog(join(config.runsDir, state.id), now);
+    if (resumed && log.last) log.event({ step: "night", activity: "work", message: `Process stopped at ${log.last.at} (last recorded event).` });
+    if (resumed && state.active) {
+      const step = readCase(jobDir(config, state.active.id))?.step ?? "read";
+      log.event({ caseId: state.active.id, step, activity: "work", message: `Picked up ${state.active.id} again at ${step}.` });
+    }
+    log.event({ step: "night", activity: "work", message: config.publish ? "Publishing enabled." : "Dry run: publishing and gate disabled." });
+    try { await backlog(config, state, path, log, options); }
+    catch (error) { if (!options.signal?.aborted) throw error; }
+    if (options.signal?.aborted) { log.event({ step: "night", activity: "work", message: "Stopped; checkpoint kept." }); return; }
+    log.event({ step: "night", activity: "work", message: `Night complete. Tokens: ${log.total()}.` });
+    console.log(`Night tokens: ${log.total()}.`);
+    writeJson(path, { ...state, finished: true });
+  } finally {
+    if (omegaHome === undefined) delete process.env.OMEGA_HOME;
+    else process.env.OMEGA_HOME = omegaHome;
+    release();
+  }
+}
+
+async function main(): Promise<void> {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { config: { type: "string", default: "casefile.config.json" } } });
+  const config = loadNightConfig(values.config);
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+  try {
+    if (positionals[0] === "status") for (const row of status(config)) console.log(`${row.id}  ${row.step}${row.outcome ? `  ${row.outcome}` : ""}`);
+    else if (positionals[0] === "prepare") await prepareNight(config, controller.signal);
+    else if (!positionals.length) await runNight(config, { signal: controller.signal });
+    else throw new Error("Unknown night command.");
+  } finally { process.off("SIGTERM", stop); process.off("SIGINT", stop); }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { await main(); }
+  catch (error) { console.error(error instanceof Error ? error.message : "Night failed."); process.exitCode = 1; }
+}

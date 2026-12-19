@@ -131,8 +131,8 @@ test("bisects merges on the first-parent chain and ignores unreachable tags", as
   assert.equal(counts.has(unmerged), false);
 });
 
-test("does not guess when a good release is only on a merged side branch", async (t) => {
-  const { options, shas, git, commit, verdicts } = await setup(t, [[bug], [bug]]);
+test("searches the commit graph when the good release is on a merged side branch", async (t) => {
+  const { options, shas, git, commit, verdicts } = await setup(t, [[good], [bug]]);
   git("switch", "-q", "-c", "feature", shas[0]!);
   const side = commit(good, "v1.0.0");
   git("switch", "-q", "main");
@@ -140,10 +140,9 @@ test("does not guess when a good release is only on a merged side branch", async
   const headSha = git("rev-parse", "HEAD");
   verdicts.set(headSha, bug);
   const result = await findCulprit({ ...options, headSha });
-  assert.equal(result.kind, "suspects");
+  assert.equal(result.kind, "culprit");
   assert.equal(result.lastGood, side);
-  assert.equal(result.firstBad, headSha);
-  assert.match(result.reason ?? "", /first-parent range/);
+  assert.equal(result.sha, shas[1]);
 });
 
 test("resumes after SIGKILL without rerunning a durable verdict and repairs a torn line", { timeout: 7_000 }, async (t) => {

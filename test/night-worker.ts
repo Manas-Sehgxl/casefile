@@ -1,0 +1,30 @@
+import { appendFileSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { loadNightConfig } from "../src/night-config.ts";
+import { runNight } from "../src/night.ts";
+import { RunLog } from "../src/run-log.ts";
+
+const path = process.argv[2]!;
+const root = dirname(path);
+const stop = process.argv[3];
+if (stop) {
+  const event = RunLog.prototype.event;
+  RunLog.prototype.event = function (entry) {
+    event.call(this, entry);
+    if (`${entry.step}:${entry.message}`.startsWith(stop)) process.kill(process.pid, "SIGKILL");
+  };
+}
+const mode = readFileSync(join(root, "mode"), "utf8");
+const fetcher: typeof fetch = async (input) => {
+  const url = new URL(String(input));
+  const remote = JSON.parse(readFileSync(join(root, "remote.json"), "utf8")) as { sha: string };
+  const pushes = readFileSync(join(root, "calls"), "utf8").split("\n").filter((call) => call === "push").length;
+  const status = mode === "gate-retry" && pushes === 1 ? "ERROR" : "OK";
+  if (url.pathname.endsWith("/list")) return Response.json({ pullRequests: mode === "gate-unavailable" ? [] : [{ key: "2", commit: { sha: remote.sha } }] });
+  if (url.pathname.endsWith("/project_status")) return Response.json({ projectStatus: { status } });
+  return Response.json({ total: 0, issues: [] });
+};
+let clock = Date.parse("2030-01-02T00:00:00Z");
+await runNight(loadNightConfig(path), { fetch: fetcher, now: () => clock,
+  async sleep(ms) { appendFileSync(join(root, "waits"), `${ms}\n`); clock += ms; },
+});

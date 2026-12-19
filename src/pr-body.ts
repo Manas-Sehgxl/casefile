@@ -4,7 +4,7 @@ import type { GateResult } from "./sonar.ts";
 export interface PrBodyOptions {
   report: { reference: string; summary: string };
   failure: string;
-  origin: { kind: "commit"; sha: string; summary?: string } | { kind: "always-broken" };
+  origin: { kind: "commit"; sha: string; summary?: string } | { kind: "always-broken" } | { kind: "unknown" };
   changes: string;
   tests: readonly { name: string; status: "passed" | "failed" | "not-run"; detail?: string }[];
   gate: GateResult;
@@ -24,6 +24,7 @@ function list(items: readonly string[], empty: string): string {
 
 function describeOrigin(origin: PrBodyOptions["origin"]): string {
   if (origin.kind === "always-broken") return "Always broken";
+  if (origin.kind === "unknown") return "Not established";
   checkSha(origin.sha);
   return origin.sha + (origin.summary ? ` — ${inline(origin.summary)}` : "");
 }

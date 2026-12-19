@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { performance } from "node:perf_hooks";
+import { program } from "./programs.ts";
 
 export interface TirionOptions {
   cwd: string;
@@ -7,6 +8,8 @@ export interface TirionOptions {
   timeoutMs: number;
   outputSchema?: Readonly<Record<string, unknown>>;
   signal?: AbortSignal;
+  resultFile?: string;
+  goCache?: string;
 }
 
 export interface TirionUsage {
@@ -32,12 +35,14 @@ export type TirionErrorKind =
 export class TirionError extends Error {
   readonly kind: TirionErrorKind;
   readonly exitCode: number | null;
+  readonly resetAfterMs?: number;
 
   constructor(kind: TirionErrorKind, message: string, exitCode: number | null = null) {
     super(message);
     this.name = "TirionError";
     this.kind = kind;
     this.exitCode = exitCode;
+    if (kind === "plan_limit_reached") this.resetAfterMs = planReset(message);
   }
 
   get retryable(): boolean {
@@ -45,18 +50,33 @@ export class TirionError extends Error {
   }
 }
 
-function childEnv(): NodeJS.ProcessEnv {
-  const allowed = new Set(["PATH", "HOME", "TMPDIR", "LANG", "TERM", "TIRION_HOME"]);
-  return Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    allowed.has(key) || key.startsWith("XDG_"),
-  ));
+function planReset(message: string): number | undefined {
+  const absolute = /\bresets? at\s+(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\b/i.exec(message);
+  if (absolute) return Math.max(0, Date.parse(absolute[1]!) - Date.now()) || undefined;
+  const relative = /\bresets? in\s+(\d+)\s*(s|m|h)\b/i.exec(message);
+  if (!relative) return;
+  return Number(relative[1]) * ({ s: 1000, m: 60_000, h: 3_600_000 }[relative[2]!.toLowerCase()] ?? 0);
 }
 
-function cliArgs(options: TirionOptions): string[] {
+export function tirionEnv(goCache?: string): Record<string, string> {
+  const allowed = new Set(["PATH", "HOME", "TMPDIR", "LANG", "TERM", "TIRION_HOME"]);
+  const env = Object.fromEntries(Object.entries(process.env).filter((pair): pair is [string, string] =>
+    pair[1] !== undefined && (allowed.has(pair[0]) || pair[0].startsWith("XDG_")),
+  ));
+  if (goCache) Object.assign(env, { GOCACHE: goCache, GOPROXY: "off", GOSUMDB: "off", GOTOOLCHAIN: "local", GOTELEMETRY: "off" });
+  return env;
+}
+
+export function tirionArgs(options: TirionOptions): string[] {
   const args = ["--mode", options.mode, "--prompt", "-", "--format", "result-json", "--quiet", "--in-process"];
   if (options.mode === "ask") {
-    args.push("--deny-tool", "*", "--no-memory-auto-save", "--ephemeral");
+    args.push("--deny-tool", "*");
+  } else {
+    for (const tool of ["read_slice", "list_dir", "glob", "grep", "apply_patch", "write_file", "shell"]) args.push("--allow-tool", tool);
+    args.push("--deny-tool", "web*", "--deny-tool", "mcp*", "--prompt-permission-mode", "fail-on-ask");
   }
+  args.push("--no-memory-auto-save", "--ephemeral");
+  if (options.resultFile) args.push("--result-file", options.resultFile);
   if (options.outputSchema !== undefined) {
     args.push("--output-schema", JSON.stringify(options.outputSchema));
   }
@@ -104,7 +124,7 @@ function exitKind(envelope: Record<string, unknown>, code: number | null, signal
   return "failure";
 }
 
-function readResult(stdout: string, stderr: string, code: number | null, signal: NodeJS.Signals | null, durationMs: number): TirionResult {
+export function readTirionResult(stdout: string, stderr: string, code: number | null, signal: NodeJS.Signals | null, durationMs: number): TirionResult {
   const envelope = parseEnvelope(stdout);
   if (code !== 0 || envelope.exit_classification !== "success") {
     const detail = typeof envelope.error === "string" ? envelope.error : "";
@@ -135,10 +155,11 @@ export async function runTirion(prompt: string, options: TirionOptions): Promise
   if (!Number.isInteger(options.timeoutMs) || options.timeoutMs < 1 || options.timeoutMs > 2_147_483_647) {
     throw new TirionError("failure", "timeoutMs must be a positive integer within Node's timer range.");
   }
-  const args = cliArgs(options);
+  const args = tirionArgs(options);
+  const executable = program("tirion");
   const started = performance.now();
   return new Promise((resolve, reject) => {
-    const child = spawn("tirion", args, { cwd: options.cwd, env: childEnv(), detached: true, shell: false });
+    const child = spawn(executable, args, { cwd: options.cwd, env: tirionEnv(options.goCache), detached: true, shell: false });
     const { signal } = options;
     let stdout = "";
     let stderr = "";
@@ -163,7 +184,7 @@ export async function runTirion(prompt: string, options: TirionOptions): Promise
       signal?.removeEventListener("abort", onAbort);
       try {
         if (failure) throw failure;
-        resolve(readResult(stdout, stderr, code, exitSignal, Math.round(performance.now() - started)));
+        resolve(readTirionResult(stdout, stderr, code, exitSignal, Math.round(performance.now() - started)));
       } catch (error) {
         reject(error);
       }

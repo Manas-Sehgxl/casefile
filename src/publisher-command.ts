@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { program as executable } from "./programs.ts";
 
 interface CommandOptions {
   cwd?: string;
@@ -8,7 +9,7 @@ interface CommandOptions {
 
 export function command(program: "git" | "gh", args: string[], options: CommandOptions = {}): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile(program, args, {
+    const child = execFile(executable(program), args, {
       cwd: options.cwd, signal: options.signal, shell: false, encoding: "utf8",
       maxBuffer: 10 * 1024 * 1024, timeout: 60_000,
       env: { ...process.env, GH_PROMPT_DISABLED: "1", GIT_TERMINAL_PROMPT: "0" },
