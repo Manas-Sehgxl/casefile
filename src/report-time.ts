@@ -1,28 +1,30 @@
 import type { RunEvent } from "./run-log.ts";
 
 const hour = 3_600_000;
-const fmtTime = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const minute = 60_000;
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const zone = clock.resolvedOptions().timeZone;
 
 export function duration(ms: number): string {
   if (ms > 0 && ms < 1000) return "less than 1 s";
   const seconds = Math.floor(ms / 1000);
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor(seconds / 60) % 60;
-  return [hours && `${hours} h`, minutes && `${minutes} min`, `${seconds % 60} s`].filter(Boolean).join(" ");
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  return parts.flatMap((n, i) => n ? [`${n} ${["h", "min", "s"][i]}`] : []).join(" ") || "0 s";
 }
 
 type Mode = "work" | "waiting" | "gap";
 interface Span { start: number; end: number; mode: Mode; caseId?: string }
-interface HourSpan { label: string; mode: Mode; width: number; left: number }
-export interface ReportHour { label: string; segments: HourSpan[] }
+interface Position { left: number; label: string }
+interface Bar extends Position { width: number }
 export interface ReportTimeline {
-  status: string;
-  hours: ReportHour[];
-  marks: string[];
-  work?: number;
-  waiting?: number;
+  zone: string;
+  ticks: Position[];
+  cases: Map<string, Bar[]>;
+  idle: Bar[];
+  marks: (Position & { kind: "stop" | "restart" })[];
+  work: number;
+  waiting: number;
   gap: number;
-  note: string;
 }
 
 function modeBetween(a: RunEvent, b: RunEvent): Mode {
@@ -39,7 +41,7 @@ function spansOf(events: readonly RunEvent[]): Span[] {
     const end = Date.parse(b.at);
     if (end <= start) continue;
     const mode = modeBetween(a, b);
-    const caseId = mode === "gap" ? undefined : a.caseId;
+    const caseId = mode === "work" && a.kind !== "title" ? a.caseId : undefined;
     const last = spans.at(-1);
     if (last?.end === start && last.mode === mode && last.caseId === caseId) last.end = end;
     else spans.push({ start, end, mode, caseId });
@@ -47,50 +49,51 @@ function spansOf(events: readonly RunEvent[]): Span[] {
   return spans;
 }
 
-const labelOf: Record<Mode, string> = { work: "Work", waiting: "Waiting", gap: "Untracked" };
-
-function addSpan(hours: Map<number, ReportHour>, span: Span, base: number, end: number, limit: number): void {
-  const entry = hours.get(base) ?? { label: `${fmtTime.format(base)}–${fmtTime.format(limit)} UTC`, segments: [] };
-  const label = `${fmtTime.format(span.start)}–${fmtTime.format(end)} · ${labelOf[span.mode]}${span.caseId ? ` · ${span.caseId}` : ""} · ${duration(end - span.start)}`;
-  entry.segments.push({ label, mode: span.mode, width: (end - span.start) / (limit - base) * 100, left: (span.start - base) / (limit - base) * 100 });
-  hours.set(base, entry);
-}
-
-function splitHours(spans: Span[]): ReportHour[] {
-  const hours = new Map<number, ReportHour>();
-  for (const span of spans) {
-    let start = span.start;
-    while (start < span.end) {
-      const base = Math.floor(start / hour) * hour;
-      const last = Math.floor(span.end / hour) * hour;
-      const limit = start === base && last - base > 24 * hour ? last : base + hour;
-      const end = Math.min(limit, span.end);
-      addSpan(hours, { ...span, start }, base, end, limit);
-      if (limit - base > hour) hours.get(base)!.label = `${new Date(base).toISOString()} – ${new Date(limit).toISOString()}`;
-      start = end;
-    }
+function axis(start: number, end: number, position: (time: number) => number): Position[] {
+  const ticks: Position[] = [];
+  const step = Math.max(1, Math.ceil((end - start) / (12 * hour))) * hour;
+  let next = Math.ceil(start / minute) * minute;
+  while (next <= end) {
+    // Use the offset at each mark, including nights when clocks change.
+    if (new Date(next).getMinutes() === 0) {
+      ticks.push({ left: position(next), label: clock.format(next) });
+      next += step - 59 * minute;
+    } else next += minute;
   }
-  return [...hours.values()];
+  return ticks.length ? ticks : [{ left: 0, label: clock.format(start) }];
 }
 
-function markers(events: readonly RunEvent[]): string[] {
+function markers(events: readonly RunEvent[], position: (time: number) => number): ReportTimeline["marks"] {
   return events.flatMap((event, i) => {
-    const at = fmtTime.format(Date.parse(event.at));
-    if (event.kind === "stop") return [`${at} UTC: The process stopped.`];
+    const time = Date.parse(event.at);
+    const mark = (at: number, kind: "stop" | "restart", label: string) => ({ left: position(at), kind, label: `${clock.format(at)} · ${label}` });
+    if (event.kind === "stop") return [mark(time, "stop", "Stopped")];
     if (event.kind !== "restart") return [];
     const previous = events[i - 1];
-    const restart = `${at} UTC: The process started again.`;
-    if (!previous || previous.kind === "stop") return [restart];
-    return [`${fmtTime.format(Date.parse(previous.at))} UTC: Last event before an unrecorded stop.`, restart];
+    const restart = mark(time, "restart", "Started again");
+    return previous && previous.kind !== "stop"
+      ? [mark(Date.parse(previous.at), "stop", "Last activity before the stop"), restart] : [restart];
   });
 }
 
 export function buildTimeline(events: readonly RunEvent[]): ReportTimeline {
   const spans = spansOf(events);
+  const times = events.map(({ at }) => Date.parse(at));
+  const start = times.reduce((a, b) => Math.min(a, b), Infinity);
+  const end = times.reduce((a, b) => Math.max(a, b), -Infinity);
+  const position = (time: number) => (time - start) / Math.max(1, end - start) * 100;
   const totals = { work: 0, waiting: 0, gap: 0 };
-  for (const { start, end, mode } of spans) totals[mode] += end - start;
-  return { status: events.at(-1)?.kind === "complete" ? "The night finished." : "No completion was recorded.",
-    hours: splitHours(spans), marks: markers(events), gap: totals.gap,
-    work: spans.length ? totals.work : undefined, waiting: spans.length ? totals.waiting : undefined,
-    note: "Times come from logged intervals. Gaps before restarts do not count as work or waiting." };
+  const cases = new Map<string, Bar[]>();
+  const idle: Bar[] = [];
+  for (const span of spans) {
+    totals[span.mode] += span.end - span.start;
+    const bar = { left: position(span.start), width: position(span.end) - position(span.start),
+      label: `${clock.format(span.start)}–${clock.format(span.end)} (${duration(span.end - span.start)})` };
+    if (span.mode === "waiting") idle.push(bar);
+    if (!span.caseId) continue;
+    const bars = cases.get(span.caseId) ?? [];
+    bars.push(bar);
+    cases.set(span.caseId, bars);
+  }
+  return { zone, ticks: times.length ? axis(start, end, position) : [], cases, idle, marks: markers(events, position), ...totals };
 }

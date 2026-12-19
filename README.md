@@ -67,6 +67,8 @@ npm run report -- <night> --config casefile.config.json
 
 Use the timestamped directory name for `<night>`. Keep the event journal and `stateDir/cases`; the rebuild reads them without Git, the model, or network access. Older journals may lack the original bisect range or stop markers. The report identifies missing evidence instead of estimating it from log messages.
 
+The HTML uses the clock and time zone of the computer that builds it. Commit links use the target’s configured GitHub repository. To preview a six-case night and a twenty-five-case night offline, run `node scripts/render-fixtures.ts` and open the printed file URLs. The Latin-subset fonts and their SIL Open Font License texts are in `assets/fonts/`.
+
 To post the short message, set `CASEFILE_REPORT_WEBHOOK_URL` to a Slack or Discord webhook and add `--send`. Mentions are disabled. The night never posts automatically.
 
 ## Develop

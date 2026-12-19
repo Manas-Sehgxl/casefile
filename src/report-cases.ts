@@ -33,11 +33,11 @@ export function reporterTitle(value: unknown): string | undefined {
 }
 
 const outcomes: Record<Outcome, string> = {
-  fixed: "The fix passed the quality gate.",
-  fix_unchecked: "The fix did not go through the quality gate.",
-  fix_failed: "The crew did not produce a verified fix.",
-  gate_unavailable: "The crew could not confirm the quality gate result.",
-  cannot_tell: "The crew could not confirm the reported behavior.",
+  fixed: "The fix passed SonarQube’s checks.",
+  fix_unchecked: "The fix passed local checks, but SonarQube hasn’t checked it.",
+  fix_failed: "The crew didn’t find a fix that passed all checks.",
+  gate_unavailable: "The crew couldn’t confirm whether the fix passed SonarQube’s checks.",
+  cannot_tell: "The report did not give the crew enough to reproduce the bug.",
   not_reproduced: "The crew could not reproduce the bug.",
   reproduction_disputed: "The crew did not agree that the test matched the report.",
   error: "An error stopped work on this case.",
@@ -53,7 +53,8 @@ export interface ReportCase {
   dispute: boolean;
   titleEligible: boolean;
   pr?: { url: string; open: boolean };
-  culprit?: { sha: string; subject?: string; date?: string; steps?: number; lastGood?: string };
+  library: string;
+  culprit?: { sha: string; url?: string; subject?: string; date?: string; steps?: number };
   historyStatus: string;
   actual?: string;
   source?: string;
@@ -102,19 +103,31 @@ function pullRequest(pr: CaseState["pr"]): ReportCase["pr"] {
   } catch { return; }
 }
 
-function culprit(history: CaseState["history"]): ReportCase["culprit"] {
+function commitUrl(repo: unknown, sha: string): string | undefined {
+  if (typeof repo !== "string") return;
+  try { return `https://github.com/${repoName(repo)}/commit/${sha}`; } catch { return; }
+}
+
+function commitDate(value: string | undefined): string | undefined {
+  const day = value?.match(/^\d{4}-\d{2}-\d{2}(?=T|$)/)?.[0];
+  if (!day) return;
+  const date = new Date(day);
+  if (!Number.isFinite(date.getTime()) || !date.toISOString().startsWith(day)) return;
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(date);
+}
+
+function culprit(history: CaseState["history"], repo: unknown): ReportCase["culprit"] {
   if (history?.kind !== "culprit" || !isSha(history.sha)) return;
-  return { sha: history.sha, subject: oneLine(history.subject), date: oneLine(history.authorDate),
-    steps: Number.isSafeInteger(history.steps) && history.steps >= 0 ? history.steps : undefined,
-    lastGood: isSha(history.lastGood) ? history.lastGood : undefined };
+  return { sha: history.sha, url: commitUrl(repo, history.sha), subject: oneLine(history.subject), date: commitDate(history.authorDate),
+    steps: Number.isSafeInteger(history.steps) && history.steps >= 0 ? history.steps : undefined };
 }
 
 function historyStatus(history: CaseState["history"], found: ReportCase["culprit"]): string {
   if (found) return `The crew found ${found.sha.slice(0, 7)}.`;
   if (history?.kind === "always_broken") return "The bug appeared in the oldest release the crew could test.";
   if (history?.kind === "suspects") return "The crew could not identify a single culprit.";
-  if (history?.kind === "not_reproduced") return "The history check did not reproduce the bug at the head commit.";
-  return "No culprit was recorded.";
+  if (history?.kind === "not_reproduced") return "The bug did not appear in the latest version tested.";
+  return "";
 }
 
 export function loadReportCase(stateDir: string, id: string, title?: string): ReportCase {
@@ -126,9 +139,9 @@ export function loadReportCase(stateDir: string, id: string, title?: string): Re
   const reason = state?.reason || (outcome && outcome !== "fixed" ? state?.feedback : undefined);
   const source = state?.repro?.source;
   const hash = source && createHash("sha256").update(source).digest("hex");
-  const found = culprit(state?.history);
-  return { id, title: title ?? plainTitle ?? "Report title missing", plainTitle, outcome,
-    status: outcome ? outcomes[outcome] : state ? "No final outcome was recorded." : "Case state is missing.",
+  const found = culprit(state?.history, state?.target?.githubRepo);
+  return { id, library: id.slice(0, id.lastIndexOf("-")), title: title ?? plainTitle ?? "", plainTitle, outcome,
+    status: outcome && Object.hasOwn(outcomes, outcome) ? outcomes[outcome] : "Outcome unknown.",
     reason: reason?.trim() ? safeText(reason).trim() : undefined, dispute: outcome === "reproduction_disputed",
     titleEligible: state?.errorKind !== "refused",
     pr: pullRequest(state?.pr), culprit: found, historyStatus: historyStatus(state?.history, found),

@@ -13,6 +13,7 @@ import { renderReportHtml } from "../src/report-html.ts";
 import { renderReportMarkdown, renderReportMessage, sendReportMessage } from "../src/report-text.ts";
 import { writeNightReport } from "../src/report.ts";
 import type { RunEvent } from "../src/run-log.ts";
+import { makeReportFixture } from "./fixtures/report-night.ts";
 
 const fixtureDir = fileURLToPath(new URL("./fixtures/report/", import.meta.url));
 const night = "20261219T120945228Z";
@@ -54,12 +55,13 @@ test("the real sample uses journal evidence, never log messages", () => {
   assert.equal(data.headline, "One bug fixed, one still at large");
   assert.equal(data.evidence?.case.culprit?.sha, "552eb1baa42c6d65a9de22f65b2922fdc145541f");
   assert.equal(data.evidence?.rows.length, 9);
-  assert.match(data.evidence!.caption, /original range is missing/);
+  assert.match(data.notes.join(" "), /full list of commits searched/);
   assert.match(data.evidence!.case.failure!.line, /^repro_test.go:64: CASEFILE_BUG:/);
-  assert.equal(data.cold[0]?.status, "Case state is missing.");
+  assert.equal(data.cold[0]?.status, "Outcome unknown.");
+  assert.equal(data.evidence?.case.culprit?.url, "https://github.com/manas-sehgxl/expr-night-shift/commit/552eb1baa42c6d65a9de22f65b2922fdc145541f");
   assert.equal(data.actions[0]?.url, "https://github.com/manas-sehgxl/expr-night-shift/pull/3");
   assert.match(data.closing.join(" "), /456,433 input, 6,103 output, 1,119 reasoning/);
-  assert.match(renderReportMessage(data), /It did not merge anything\./);
+  assert.match(renderReportMessage(data), /^One bug fixed, one still at large\nNeeds you\n[^\n]+\nCold cases\n[^\n]+\nTotals: 2 reports · 1 fixed · 1 still at large\.\n$/);
 });
 
 test("full night keeps first tie, honest hour slices, actions, and a 300-commit range", (t) => {
@@ -84,12 +86,15 @@ test("full night keeps first tie, honest hour slices, actions, and a 300-commit 
   assert.equal(data.evidence?.grouping, "Each cell groups up to 11 commits.");
   assert.equal(data.evidence?.columns, 28);
   assert.deepEqual(data.evidence?.rows.map(({ cell }) => cell), [13, 13, 14, undefined]);
-  assert.equal(data.timeline.hours.length, 2);
+  assert.equal(data.timeline.cases.size, 4);
+  assert.ok(data.timeline.ticks.length >= 1);
+  assert.ok(data.timeline.ticks.every(({ left }) => left >= 0 && left <= 100));
   assert.equal(data.timeline.waiting, 20 * 60_000);
   assert.equal(data.timeline.work, 35 * 60_000);
   assert.equal(data.timeline.gap, 15 * 60_000);
-  assert.match(data.timeline.marks.join(" "), /12:30:00 UTC: The process stopped.*12:45:00 UTC: The process started again/);
-  assert.match(data.closing.join(" "), /15 input, 3 output, missing reasoning/);
+  assert.deepEqual(data.timeline.marks.map(({ kind }) => kind), ["stop", "restart"]);
+  assert.ok(data.timeline.marks[0]!.left < data.timeline.marks[1]!.left);
+  assert.match(data.closing.join(" "), /15 input, 3 output/);
   assert.deepEqual(data.actions.map(({ id }) => id), [a.id, c.id, d.id]);
   const html = readFileSync(join(f.paths.nightDir, "report.html"), "utf8");
   assert.match(html, /role="img" aria-label="A beetle holds a sign for commit/);
@@ -113,21 +118,29 @@ test("one, zero, all fixed, no fixes, and forty cases", (t) => {
     assert.equal(data.counts.cold, total - fixed);
     const html = renderReportHtml(data);
     assert.equal(html.includes('id="cold"'), total > fixed);
-    assert.ok(html.indexOf('id="timeline"') < html.indexOf('id="needs"'));
+    assert.equal(html.includes('id="timeline"'), total > 0);
+    assert.equal(html.includes('id="needs"'), total > 0);
+    if (total) assert.ok(html.indexOf('id="needs"') < html.indexOf('id="timeline"'));
     assert.doesNotMatch(html, /class="mug"/);
     assert.equal((html.match(/<article id=/g) ?? []).length, total - fixed);
     assert.equal((html.match(/<details id=/g) ?? []).length, fixed);
     const message = renderReportMessage(data);
     assert.ok(message.length < 1500);
-    if (total === 0) assert.equal(data.headline, "Zero bugs fixed, zero still at large");
-    if (total === 1) assert.equal(data.headline, "Zero bugs fixed, one still at large");
+    if (total === 0) {
+      assert.equal(data.headline, "No bug reports tonight");
+      assert.ok(Buffer.byteLength(html) < 250_000);
+      assert.equal((html.match(/data:font\/woff2;base64,/g) ?? []).length, 3);
+      assert.doesNotMatch(html, /class="tear"|class="markers"|class="bar waiting"/);
+    }
+    if (total === 1) assert.equal(data.headline, "No bugs fixed, one still at large");
+    if (total === 2) assert.equal(data.headline, "Two bugs fixed, none at large");
   }
 });
 
 test("hostile titles, failure reasons and links stay inert", (t) => {
   const f = setup(t);
   const hostile = '<script>alert("bad")</script> [click](javascript:bad) \u202E@everyone';
-  const a = f.add(1, "fixed", { report: { title: hostile }, history: { ...culprit, subject: hostile },
+  const a = f.add(1, "fixed", { report: { title: hostile }, history: { ...culprit, subject: hostile }, target: { githubRepo: "crew/.." },
     repro: { source, output: output.replace("disabled function ran", "<img onerror=bad>") },
     pr: { repo: "crew/..", number: 7, state: "open" } });
   const b = f.add(2, "error", { reason: hostile, report: { title: "Fallback" }, pr: { repo: "crew/library", number: -7, state: "open" } });
@@ -137,6 +150,7 @@ test("hostile titles, failure reasons and links stay inert", (t) => {
   assert.equal(data.cold[0]?.title, "Fallback");
   assert.equal(data.solved[0]?.title, hostile.replace("\u202E", ""));
   assert.equal(data.actions.length, 0);
+  assert.equal(data.evidence?.case.culprit?.url, undefined);
   const html = renderReportHtml(data);
   const markdown = renderReportMarkdown(data);
   assert.doesNotMatch(html, /<script|<img|\u202E|href="javascript:|x{100}/);
@@ -154,15 +168,56 @@ test("CLI rebuilds offline and reports missing values without guessing", (t) => 
   const args = [entry, night, "--config", config];
   const result = execFileSync(process.execPath, args, { encoding: "utf8" });
   assert.match(result, /Wrote/);
-  assert.match(readFileSync(join(f.paths.nightDir, "report.html"), "utf8"), /The event journal is missing/);
-  assert.match(readFileSync(join(f.paths.nightDir, "report-message.txt"), "utf8"), /Work time: missing/);
+  assert.match(readFileSync(join(f.paths.nightDir, "report.html"), "utf8"), /<footer[^>]*><p>There are no saved records for this night/);
+  assert.match(readFileSync(join(f.paths.nightDir, "report-message.txt"), "utf8"), /Totals are unknown/);
   assert.throws(() => execFileSync(process.execPath, [entry, "../state"], { stdio: "pipe" }), /Usage: npm run report/);
   const a = f.add(13, "fixed", { history: { kind: "culprit", sha: sha(1) } });
   f.events([row(0, { caseId: a.id })]);
   const data = readReportData(f.paths);
-  assert.match(renderReportHtml(data), /History journal evidence is missing/);
-  assert.match(renderReportHtml(data), /Failure line missing/);
-  assert.match(renderReportMarkdown(data), /Commit date missing|Author date&#58; missing/);
+  assert.match(renderReportHtml(data), /<footer[\s\S]*The records don’t show how the night ended, which commits were tested, and all the details of the failing test/);
+  assert.doesNotMatch(renderReportHtml(data), />Failing test</);
+  assert.doesNotMatch(renderReportMarkdown(data), /Author date/);
+});
+
+test("the six- and twenty-five-case fixtures render the whole night and tuck long failures away", (t) => {
+  const { root } = setup(t);
+  for (const count of [6, 25] as const) {
+    const data = writeNightReport(makeReportFixture(root, count));
+    const html = renderReportHtml(data);
+    assert.equal(data.counts.total, count);
+    assert.equal(data.intro[1], count === 6 ? "Both fixes are ready for your review." : "Nine fixes are ready for your review.");
+    assert.equal(data.timeline.cases.size, count);
+    assert.equal(data.timeline.idle.length, 1);
+    assert.equal(data.timeline.gap, 5 * 60_000);
+    assert.equal(data.notes.length, 1);
+    for (const outcome of ["fixed", "fix_failed", "reproduction_disputed", "cannot_tell", "error"]) {
+      assert.ok([...data.solved, ...data.cold].some((row) => row.outcome === outcome));
+    }
+    assert.match(html, /How the crew found bcb2d51 among 32 commits/);
+    assert.match(html, /Before narrowing the search, the crew checked v1\.18\.0 and v1\.17\.6\./);
+    assert.equal(data.evidence?.rows.length, 4);
+    assert.match(html, /14 left/);
+    assert.match(html, /Black passed, red failed\. Blue commits were still suspects\./);
+    assert.match(html, /<dt>Committed<\/dt><dd>18 September 2025/);
+    assert.match(html, /class="failure"><code><bdi>[^<]+…<\/bdi><\/code><\/p><details><summary>See the test<\/summary>/);
+    assert.equal((html.match(/should have returned the integer 2/g) ?? []).length, 1);
+    assert.doesNotMatch(html, /The journal lists|Zero disputes|typed stop|No completion was recorded|Saved test source/);
+    const message = renderReportMessage(data);
+    assert.ok(message.length < 1500);
+    assert.ok(message.indexOf("Needs you") < message.indexOf("Cold cases"));
+    assert.match(message, new RegExp(`\\nTotals: ${count} reports[^\\n]+\\n$`));
+  }
+});
+
+test("timeline uses the host's local clock, including half-hour offsets and an inferred stop", () => {
+  const url = new URL("../src/report-time.ts", import.meta.url);
+  const events = [row(0, { kind: "start", caseId: "expr-1" }), row(45, { kind: "restart" }), row(70, { kind: "complete" })];
+  const program = `import { buildTimeline } from ${JSON.stringify(url.href)}; console.log(JSON.stringify(buildTimeline(${JSON.stringify(events)})));`;
+  const result = execFileSync(process.execPath, ["--input-type=module", "-e", program], { encoding: "utf8", env: { ...process.env, TZ: "Asia/Kolkata" } });
+  const timeline = JSON.parse(result) as ReturnType<typeof import("../src/report-time.ts").buildTimeline>;
+  assert.match(timeline.zone, /^Asia\/(?:Kolkata|Calcutta)$/);
+  assert.equal(timeline.ticks[0]?.label, "18:00");
+  assert.deepEqual(timeline.marks.map(({ label }) => label), ["17:30 · Last activity before the stop", "18:15 · Started again"]);
 });
 
 test("optional webhooks disable mentions and reject unexpected endpoints", async () => {

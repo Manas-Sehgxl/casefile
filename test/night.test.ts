@@ -69,7 +69,7 @@ for (const [mode, publish, outcome] of scenarios) {
       const report = await readFile(join(f.root, "runs", night!, "report.html"), "utf8");
       assert.match(report, /The case of the wrong answer/);
       assert.match(report, /among 3 commits/);
-      assert.match(report, /Blue marks the recorded candidate window/);
+      assert.match(report, /Blue commits were still suspects/);
       assert.match(report, /https:\/\/github.com\/crew\/fixture\/pull\/2/);
       assert.equal(await readFile(join(f.root, "reporter-calls"), "utf8"), "one\n");
       assert.equal(state.history?.kind, "culprit");

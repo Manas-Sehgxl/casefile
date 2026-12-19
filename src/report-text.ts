@@ -13,44 +13,57 @@ function code(value: string): string {
 }
 
 function caseText(row: ReportCase): string {
-  return [`### ${md(row.id)} · ${md(row.title)}`, md(row.status),
-    ...(row.reason ? [`> ${paragraph(row.reason)}`] : row.outcome && row.outcome !== "fixed" ? ["No further reason was recorded."] : []),
-    md(row.historyStatus), ...(row.pr ? [`[Pull request](${row.pr.url})`] : []),
-    ...(row.outcome === "fixed" ? [md(row.plainTitle ?? "Original title missing"), row.failure ? code(row.failure.line) : "Failure line missing."] : []),
-  ].join("\n\n");
+  return [`### ${md(row.id)}${row.title ? ` · ${md(row.title)}` : ""}`, md(row.status),
+    row.reason ? `> ${paragraph(row.reason)}` : "", md(row.historyStatus), row.pr ? `[Pull request](${row.pr.url})` : "",
+    row.outcome === "fixed" && row.failure ? code(row.failure.line) : "",
+  ].filter(Boolean).join("\n\n");
 }
 
 export function renderReportMarkdown(data: ReportData): string {
   const t = data.timeline;
   const e = data.evidence;
-  const evidence = e && [`## ${md(e.heading)}`, md(e.caption), ...(e.grouping ? [md(e.grouping)] : []),
-    e.rows.length ? bullet(e.rows.map(({ sha, label, cell }) => `${sha}: ${label}${cell === undefined ? " · Outside this range" : ""}`)) : "History journal evidence is missing.",
-    `### ${md(e.case.id)}`, bullet([`Commit: ${e.case.culprit!.sha}`, `Subject: ${e.case.culprit!.subject ?? "missing"}`,
-      `Author date: ${e.case.culprit!.date ?? "missing"}`, `Effect: ${e.case.actual ?? "missing"}`, e.case.status]),
-    "### Failing test", md(e.case.failure?.test ?? "Test name missing"), e.case.failure ? code(e.case.failure.line) : "Failure line missing.",
-    e.case.source ? code(e.case.source) : "Test source is missing.",
-  ].join("\n\n");
-  return [`# ${md(data.headline)}`, md(data.date), ...data.intro.map(md), ...data.notes.map(md), ...(evidence ? [evidence] : []),
-    "## Needs you", data.actions.map(action).join("\n") || "No action was recorded.",
-    "## The night, hour by hour", md(t.status), md(t.note), t.hours.map(({ label, segments }) => `### ${md(label)}\n\n${bullet(segments.map(({ label }) => label))}`).join("\n\n") || "No timed intervals were recorded.",
-    ...t.marks.map(md), ...(data.cold.length ? ["## Cold cases", ...data.cold.map(caseText)] : []),
-    "## Solved", ...data.solved.map(caseText), ...(data.solved.length ? [] : ["No fixes were recorded."]), ...data.closing.map(md), "",
-  ].join("\n\n");
+  const evidence = e && [`## ${md(e.heading)}`, md(e.releases ?? ""),
+    bullet(e.rows.map(({ sha, label, cell, remaining }) => `${remaining === undefined ? "" : `${remaining} left · `}${sha.slice(0, 7)}: ${label}${cell === undefined ? " · Outside this range" : ""}`)),
+    md(e.grouping ?? ""), `### ${md(e.case.id)}`, commitFacts(e.case),
+    e.case.failure ? `### Failing test\n\n${md(e.case.failure.test)}\n\n${code(e.case.failure.line)}` : "",
+    e.case.source ? `### See the test\n\n${code(e.case.source)}` : "",
+  ].filter(Boolean).join("\n\n");
+  return [`# ${md(data.headline)}`, md(data.date), ...data.intro.map(md), evidence,
+    ...(data.actions.length ? ["## Needs you", data.actions.map(action).join("\n")] : []),
+    ...(t.ticks.length ? ["## The night, hour by hour", md(`Local time · ${t.zone}`), "See report.html for the chart.", ...t.marks.map(({ label }) => md(label))] : []),
+    ...(data.cold.length ? ["## Cold cases", ...data.cold.map(caseText)] : []),
+    ...(data.solved.length ? ["## Solved", ...data.solved.map(caseText)] : []), ...data.closing.map(md), ...data.notes.map(md),
+  ].filter(Boolean).join("\n\n") + "\n";
+}
+
+function commitFacts(row: ReportCase): string {
+  const culprit = row.culprit!;
+  const sha = culprit.sha.slice(0, 7);
+  const commit = culprit.url ? `[${sha}](${culprit.url})` : sha;
+  return `- Commit: ${commit}\n${bullet([culprit.subject, culprit.date, row.actual, row.status].filter((line): line is string => !!line))}`;
+}
+
+function messageSection(heading: string, entries: string[], limit: number): string[] {
+  if (!entries.length) return [];
+  const lines = [heading];
+  let size = heading.length;
+  for (const entry of entries) {
+    if (size + entry.length + 1 > limit) break;
+    lines.push(entry);
+    size += entry.length + 1;
+  }
+  const remaining = entries.length - lines.length + 1;
+  if (remaining) lines.push(`And ${remaining} more in the report.`);
+  return lines;
 }
 
 export function renderReportMessage(data: ReportData): string {
-  const lines = [data.headline, data.date, ...data.intro, ...data.notes];
-  const evidence = data.evidence;
-  if (evidence) lines.push(`${evidence.case.id}: ${evidence.case.culprit!.sha.slice(0, 7)}.`);
-  if (data.timeline.marks.length) lines.push("The timeline records a stop or restart.");
-  lines.push(data.timeline.status, ...data.closing);
-  const tail = "See report.html or report.md for the evidence and case details.";
-  for (const { id, url, label } of data.actions) {
-    const line = `${id}: ${label}${url ? ` ${url}` : "."}`;
-    if ([...lines, line, tail, ""].join("\n").length >= 1500) break;
-    lines.push(line);
-  }
-  return [...lines, tail, ""].join("\n");
+  const { total, fixed, cold } = data.counts;
+  const needs = messageSection("Needs you", data.actions.map(({ id, url, label }) => `${id}: ${label}${url ? ` — ${url}` : ""}`), 780);
+  const cases = messageSection("Cold cases", data.cold.map(({ id, status }) => `${id}: ${status}`), 500);
+  const totals = data.date ? `Totals: ${total} ${total === 1 ? "report" : "reports"}${fixed ? ` · ${fixed} fixed` : ""}${cold ? ` · ${cold} still at large` : ""}.`
+    : "Totals are unknown. See the report for details.";
+  return [data.headline, ...needs, ...cases, totals, ""].join("\n");
 }
 
 function webhook(value: string): { type: "slack" | "discord"; url: URL } {
