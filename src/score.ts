@@ -14,7 +14,7 @@ import { asRecord } from "./publish-values.ts";
 import { caseIdPattern, journalRows } from "./report-cases.ts";
 import { writeNightReport } from "./report.ts";
 import type { ReportPaths } from "./report-data.ts";
-import { checkError, isAncestor, parentOf, runMaintainerTests, runScoreRepro, scoreReproModule } from "./score-checks.ts";
+import { checkError, isAncestor, parentOf, prepareScoreCommit, runMaintainerTests, runScoreRepro, scoreReproModule } from "./score-checks.ts";
 import type { Check, Commit, ScoreRunner } from "./score-checks.ts";
 import { readAnswers } from "./score-answers.ts";
 import type { Answer } from "./score-answers.ts";
@@ -95,12 +95,15 @@ async function checkCulprit(state: CaseState, fix: Commit | undefined, key: stri
   return evidence;
 }
 
-function resultOf(a: Check, b: Check, crew: Check): Pick<ScoreCase, "result" | "reason"> {
+function resultOf(a: Check, b: Check, crew: Check): Pick<ScoreCase, "result" | "reason" | "note"> {
+  if (a.kind === "fail") {
+    const missing = [["B", b], ["Crew fix", crew]] as const;
+    const note = missing.flatMap(([label, check]) => check.kind === "cannot compare" ? [`${label}: ${check.reason ?? "Not available."}`] : []).join("; ");
+    return { result: crew.kind === "pass" ? "fixes the report, differs from the maintainers" : "wrong", note: note || undefined };
+  }
   if (a.kind === "cannot compare") return { result: "cannot compare", reason: `A: ${a.reason}` };
   if (b.kind === "cannot compare") return { result: "cannot compare", reason: `B: ${b.reason}` };
   if (a.kind === "pass" && b.kind === "pass") return { result: "matches" };
-  if (a.kind === "fail" && crew.kind === "cannot compare") return { result: "cannot compare", reason: `Crew fix: ${crew.reason}` };
-  if (a.kind === "fail" && crew.kind === "pass") return { result: "fixes the report, differs from the maintainers" };
   return { result: "wrong" };
 }
 
@@ -120,7 +123,9 @@ async function scoreCase(id: string, state: CaseState, answer: SavedAnswer, runn
   if (!fix) return { ...row, b, result: "no fix", note: answer.note, reason: state.outcome === "error" ? "A crew error stopped work." : undefined };
   const a = await savedCheck(key, runner, "a", () => runMaintainerTests(answer.commit, answer.files, fix, runner));
   const crewReproOnFix = await savedCheck(key, runner, "crew", () => repro(state, runner)(fix));
-  return { ...row, ...resultOf(a, b, crewReproOnFix), note: answer.note, a, b, crewReproOnFix };
+  const compared = resultOf(a, b, crewReproOnFix);
+  const note = [answer.note, compared.note].filter(Boolean).join("; ") || undefined;
+  return { ...row, ...compared, note, a, b, crewReproOnFix };
 }
 
 async function scoreCases(ids: string[], stateDir: string, answers: Map<string, Answer | Error>, runner: ScoreRunner): Promise<ScoreCase[]> {
@@ -156,6 +161,24 @@ export async function scoreNight(options: ScoreOptions): Promise<Score> {
   } finally { release(); }
 }
 
+export async function prepareScore(stateDir: string, answersFile: string): Promise<number> {
+  checkPath(stateDir);
+  const release = lockNight(stateDir);
+  try {
+    const cacheDir = join(stateDir, "go-cache");
+    mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
+    const commits = new Map<string, Commit>();
+    for (const [id, answer] of readAnswers(answerFile(answersFile, cacheDir))) {
+      if (answer instanceof Error) throw new Error(`${id}: ${answer.message}`);
+      if (answer.answerable) commits.set(JSON.stringify(answer.commit), answer.commit);
+    }
+    const root = join(stateDir, ".score-prepare");
+    await cleanCheckouts(root);
+    for (const commit of commits.values()) await prepareScoreCommit(commit, { root, cacheDir, timeoutMs: 300_000 });
+    return commits.size;
+  } finally { release(); }
+}
+
 function directories(config?: string) {
   try { return loadNightDirectories(config ?? "casefile.config.json"); }
   catch (error) {
@@ -165,9 +188,15 @@ function directories(config?: string) {
 }
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { night: { type: "string" }, answers: { type: "string" }, config: { type: "string" } } });
-  const { night } = values;
-  if (!night || !/^\d{8}T\d{9}Z$/.test(night)) throw new Error("Usage: npm run score -- --night ID [--answers FILE] [--config FILE]");
+  const { values, positionals } = parseArgs({ allowPositionals: true,
+    options: { night: { type: "string" }, answers: { type: "string" }, config: { type: "string" } } });
+  const { night, answers } = values;
+  if (positionals.length === 1 && positionals[0] === "prepare" && !night && answers) {
+    const count = await prepareScore(directories(values.config).stateDir, answers);
+    console.log(`Prepared Go dependencies for ${count} maintainer commits.`);
+    return;
+  }
+  if (positionals.length || !night || !/^\d{8}T\d{9}Z$/.test(night)) throw new Error("Usage: npm run score -- --night ID [--answers FILE] [--config FILE]");
   const { runsDir, stateDir } = directories(values.config);
   const score = await scoreNight({ night, nightDir: join(runsDir, night), stateDir, answersFile: values.answers });
   console.log(`Scored ${score.total} cases in ${night}. Wrote score.json and updated the report.`);

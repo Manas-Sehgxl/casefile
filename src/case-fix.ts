@@ -45,23 +45,23 @@ async function candidate(ctx: CaseContext, attempt: number): Promise<{ candidate
 }
 
 export function rejectFix(ctx: CaseContext, attempt: number, findings: string): void {
-  ctx.save({ candidate: undefined, verified: false, feedback: findings, reason: findings.split("\n", 1)[0],
+  ctx.complete({ candidate: undefined, verified: false, feedback: findings, reason: findings.split("\n", 1)[0],
     attempts: [...ctx.state.attempts, findings],
     ...(attempt >= 3 && { outcome: "fix_failed" as const }),
-  });
+  }, attempt);
 }
 
 export async function fixStep(ctx: CaseContext, attempt: number): Promise<void> {
   const { state, options } = ctx;
   if (state.outcome || state.verified || state.fixAttempt >= attempt) return;
-  ctx.transition("fix");
+  await ctx.transition("fix");
   const result = await ctx.once(`candidate-result-${attempt}`, () => candidate(ctx, attempt));
   const reason = result.candidate ? undefined : result.feedback ?? "No fix candidate.";
-  if (result.candidate) ctx.save({ candidate: result.candidate, fixAttempt: attempt, fixChecked: true, verified: false, reason });
+  if (result.candidate) ctx.complete({ candidate: result.candidate, fixAttempt: attempt, fixChecked: true, verified: false, reason }, attempt);
   else if (reason) {
-    ctx.save({ candidate: undefined, verified: false, fixAttempt: attempt, feedback: reason, reason, attempts: [...state.attempts, reason],
+    ctx.complete({ candidate: undefined, verified: false, fixAttempt: attempt, feedback: reason, reason, attempts: [...state.attempts, reason],
       ...(attempt === 3 && { outcome: state.fixChecked ? "fix_failed" : "error" }),
-    });
+    }, attempt);
   }
   options.event("fix", `Attempt ${attempt}: ${reason ?? "candidate built."}`);
 }
@@ -99,9 +99,9 @@ async function verify(ctx: CaseContext, attempt: number): Promise<string> {
 export async function verifyStep(ctx: CaseContext, attempt: number): Promise<void> {
   const { state, options } = ctx;
   if (state.outcome || state.verified || state.fixAttempt !== attempt || !state.candidate) return;
-  ctx.transition("verify");
+  await ctx.transition("verify");
   const feedback = await verify(ctx, attempt);
   if (feedback) rejectFix(ctx, attempt, feedback);
-  else ctx.save({ verified: true });
+  else ctx.complete({ verified: true }, attempt);
   options.event("verify", `Attempt ${attempt}: ${feedback ? ctx.state.reason : "passed."}`);
 }

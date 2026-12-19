@@ -40,8 +40,9 @@ export function gateSteps(ctx: CaseContext) {
   async function evaluate(attempt: number): Promise<void> {
     const { state, options } = ctx;
     if (state.outcome || state.gatePassed || !state.verified || state.fixAttempt !== attempt || !state.candidate) return;
-    ctx.transition("gate");
+    await ctx.transition("gate");
     if (!options.config.publish) {
+      if (!state.completions?.includes(`gate-${attempt}`)) ctx.complete({}, attempt);
       options.event("gate", "Dry run: no push, pull request, or gate.");
       return;
     }
@@ -63,15 +64,15 @@ export function gateSteps(ctx: CaseContext) {
       return { status: checked.status, findings: formatFindings(checked) };
     });
     options.event("gate", `Attempt ${attempt}: ${result.status}.`);
-    if (result.status === "passed") ctx.save({ gatePassed: true });
+    if (result.status === "passed") ctx.complete({ gatePassed: true }, attempt);
     else if (result.status === "failed") rejectFix(ctx, attempt, result.findings);
-    else ctx.finish("gate_unavailable", result.findings);
+    else ctx.complete({ outcome: "gate_unavailable", reason: result.findings }, attempt);
   }
 
   async function finish(): Promise<void> {
     const { options, state } = ctx;
     if (state.outcome) return;
-    ctx.transition("finish");
+    await ctx.transition("finish");
     if (!options.config.publish && state.verified) {
       ctx.finish("fix_unchecked", "Dry run: verified locally; gate skipped.");
       return;

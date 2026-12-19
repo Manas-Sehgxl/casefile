@@ -1,7 +1,7 @@
 import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
 
-export type Program = "tirion" | "git" | "podman" | "gh" | "tar";
+export type Program = "tirion" | "git" | "podman" | "gh" | "tar" | "go";
 
 export function resolveProgram(name: Program, override?: string): string {
   if (override !== undefined && (!isAbsolute(override) || /[\x00-\x1f\x7f]/.test(override))) {

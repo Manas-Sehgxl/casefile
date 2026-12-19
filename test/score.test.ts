@@ -17,12 +17,20 @@ const assert = require('node:assert/strict');
 const { appendFileSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const args = process.argv.slice(2);
+const dir = args[args.indexOf('-v') + 1].slice(0, -':/work'.length);
+const state = readFileSync(join(dir, 'state'), 'utf8');
+if (args.includes('download')) {
+  assert.deepEqual(args.slice(-3), ['mod', 'download', 'all']);
+  assert.equal(args[args.indexOf('--network') + 1], 'bridge');
+  assert.ok(args.includes('GOPROXY=https://proxy.golang.org'));
+  assert.ok(args.some(arg => arg.endsWith('/state/go-cache:/cache')));
+  appendFileSync(join(__dirname, 'calls'), JSON.stringify([state, 'download']) + '\\n');
+  return;
+}
 assert.equal(args[args.indexOf('--network') + 1], 'none');
 assert.ok(args.includes('--pull=never'));
 assert.ok(args.includes('GOPROXY=off'));
-assert.ok(args.some(arg => arg.endsWith(':/cache:ro')));
-const dir = args[args.indexOf('-v') + 1].slice(0, -':/work'.length);
-const state = readFileSync(join(dir, 'state'), 'utf8');
+assert.ok(args.some(arg => arg.endsWith('/state/go-cache:/cache:ro')));
 const Package = args.at(-1);
 const selector = args[args.indexOf('-run') + 1];
 const names = Package === './casefile_repro' ? ['TestCasefileRepro'] : ['TestChanged', 'TestAdded'];
@@ -35,7 +43,7 @@ if (Package === './casefile_repro') {
 } else {
   assert.match(readFileSync(join(dir, 'lib', 'lib_test.go'), 'utf8'), /maintainer overlay/);
 }
-if (Package === './lib' && state === 'build') {
+if ((Package === './lib' && state === 'build') || (Package === './casefile_repro' && state.endsWith('-missing'))) {
   console.log(JSON.stringify({ Action: 'build-output', Output: 'lib/lib_test.go:8: undefined: NewAPI <script>' }));
   console.log(JSON.stringify({ Action: 'build-fail', ImportPath: 'example.org/lib' }));
   process.exit(1);
@@ -86,8 +94,9 @@ function setup(t: TestContext) {
     git("-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", state);
     return git("rev-parse", "HEAD");
   };
-  const done = (withAnswers = true) => execFileSync(process.execPath,
-    [cli, "--night", night, "--config", config, ...(withAnswers ? ["--answers", answersFile] : [])], { env, encoding: "utf8", stdio: "pipe" });
+  const invoke = (...args: string[]) => execFileSync(process.execPath, [cli, ...args, "--config", config], { env, encoding: "utf8", stdio: "pipe" });
+  const done = (withAnswers = true) => invoke("--night", night, ...(withAnswers ? ["--answers", answersFile] : []));
+  const prepare = () => invoke("prepare", "--answers", answersFile);
   function events(ids: string[], complete = true) {
     const rows = ids.map((caseId) => ({ caseId, activity: "work", at: "2026-12-19T12:00:00Z" }));
     writeFileSync(join(nightDir, "events.jsonl"), [...rows, { kind: complete ? "complete" : "stop", activity: "work", at: "2026-12-19T13:00:00Z" }]
@@ -100,7 +109,7 @@ function setup(t: TestContext) {
     writeFileSync(join(dir, "case.json"), JSON.stringify({ report: { title: `Case ${n}` }, ...state }));
     return id;
   }
-  return { repo, nightDir, config, answersFile, git, commit, events, add, done, calls: () => readFileSync(join(root, "calls"), "utf8") };
+  return { repo, nightDir, config, answersFile, git, commit, events, add, done, prepare, calls: () => readFileSync(join(root, "calls"), "utf8") };
 }
 
 test("compares independently, counts every case, and resumes before publishing the report", (t) => {
@@ -159,6 +168,45 @@ test("compares independently, counts every case, and resumes before publishing t
   const historyOnly = JSON.parse(readFileSync(join(f.nightDir, "score.json"), "utf8")) as Score;
   assert.equal(historyOnly.cases[0]?.culprit?.reproduction?.kind, "pass");
   assert.equal(historyOnly.cases[0]?.a, undefined);
+});
+
+test("prepares each distinct maintainer commit with network, but scores offline", (t) => {
+  const f = setup(t);
+  const headSha = f.commit("bug", before);
+  const fixed = f.commit("maintainer", after);
+  const ids = [1, 2].map((n) => f.add(n, { target: { repoDir: f.repo, headSha }, repro: { source: repro }, outcome: "cannot_tell" }));
+  writeFileSync(f.answersFile, JSON.stringify([
+    ...ids.map((id) => ({ case: id, answerable: true, repoDir: f.repo, fixSha: fixed, testFiles: ["lib/lib_test.go"] })),
+    { case: "expr-3", answerable: false },
+  ]));
+  assert.match(f.prepare(), /Prepared Go dependencies for 1 maintainer commits/);
+  assert.deepEqual(f.calls().trim().split("\n").map((line) => JSON.parse(line)), [["maintainer", "download"]]);
+  f.events(ids);
+  f.done();
+  assert.equal(f.calls().trim().split("\n").length, 3);
+});
+
+test("a failing A remains a decision when B or the crew reproduction is missing", (t) => {
+  const f = setup(t);
+  const headSha = f.commit("bug", before);
+  const fixed = f.commit("maintainer-missing", after);
+  const ids = ["different", "crew-missing"].map((state, i) => {
+    f.git("switch", "-q", "--detach", headSha);
+    const sha = f.commit(state, before);
+    return f.add(i + 1, { target: { repoDir: f.repo, headSha }, repro: { source: repro }, outcome: "fix_unchecked",
+      candidate: { dir: f.repo, sha } });
+  });
+  f.events(ids);
+  writeFileSync(f.answersFile, JSON.stringify(ids.map((id) => ({ case: id, answerable: true, repoDir: f.repo, fixSha: fixed,
+    testFiles: ["lib/lib_test.go"], note: "Answer context" }))));
+  f.done();
+  const { cases } = JSON.parse(readFileSync(join(f.nightDir, "score.json"), "utf8")) as Score;
+  assert.deepEqual(cases.map(({ a, b, crewReproOnFix, result }) => [a?.kind, b?.kind, crewReproOnFix?.kind, result]), [
+    ["fail", "cannot compare", "pass", "fixes the report, differs from the maintainers"],
+    ["fail", "cannot compare", "cannot compare", "wrong"],
+  ]);
+  assert.match(cases[0]!.note!, /Answer context; B: Go build failed/);
+  assert.match(cases[1]!.note!, /Crew fix: Go build failed/);
 });
 
 test("requires a completed journal before reading answers", (t) => {

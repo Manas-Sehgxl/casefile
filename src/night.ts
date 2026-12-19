@@ -19,7 +19,7 @@ import { createPublisher } from "./publisher.ts";
 import type { Publisher } from "./publisher.ts";
 import { finishNightReport } from "./report.ts";
 import { RunLog } from "./run-log.ts";
-import type { CaseEventDetails } from "./run-log.ts";
+import type { CaseEventDetails, RunEvent } from "./run-log.ts";
 import { TirionError } from "./tirion.ts";
 
 const caseId = /^[a-z][a-z0-9-]{0,31}-[1-9]\d{0,15}$/;
@@ -31,6 +31,9 @@ interface NightState {
 }
 export interface NightOptions {
   fetch?: typeof fetch;
+  onEvent?: (event: RunEvent) => void;
+  pace?: () => Promise<void>;
+  goRunner?: CrewGo["runner"];
   publisher?: (target: Target) => Publisher;
   signal?: AbortSignal;
   now?: () => number;
@@ -110,7 +113,7 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   const dir = jobDir(config, job.id);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const { signal } = options;
-  const go = goOptions(config, signal);
+  const go = { ...goOptions(config, signal), runner: options.goRunner };
   const logStep = (step: CaseState["step"], message: string, details?: CaseEventDetails) =>
     log.event({ ...details, caseId: job.id, step, message, activity: details?.activity ?? "work" });
   const step = () => readCase(dir)?.step ?? "read";
@@ -136,7 +139,7 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   let saved: CaseState;
   try {
     const nightId = createHash("sha256").update(night.id).digest("hex").slice(0, 12);
-    saved = await runCase({ ...job, nightId, dir, config, go, agents, baseline, signal, fetch: options.fetch, event: logStep,
+    saved = await runCase({ ...job, nightId, dir, config, go, agents, baseline, signal, fetch: options.fetch, event: logStep, pace: options.pace,
       publisher: config.publish ? options.publisher?.(job.target) ?? createPublisher({ allowedRepos: [job.target.githubRepo] }) : undefined,
     });
   } catch (error) {
@@ -207,7 +210,7 @@ export async function runNight(config: NightConfig, options: NightOptions = {}):
     const path = join(config.stateDir, "night.json");
     const { state, resumed } = openNight(path, config, now());
     const nightDir = join(config.runsDir, state.id);
-    const log = new RunLog(nightDir, now);
+    const log = new RunLog(nightDir, now, options.onEvent);
     if (resumed && log.last && log.last.kind !== "complete") log.event({ kind: "restart", step: "night", activity: "work",
       message: `Process stopped at or after ${log.last.at} (last recorded event).` });
     if (resumed && state.active) {

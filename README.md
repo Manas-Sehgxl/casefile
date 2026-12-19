@@ -4,6 +4,25 @@ Casefile investigates ordinary Go library bugs in frozen local copies. It tries 
 
 Built with Tirion. Claude Code helped to plan, direct and review the work.
 
+## Pull the plug yourself
+
+On Linux with Node.js 22.18+, Git, `tar`, and `flock`, run `npm ci` once and then:
+
+```sh
+npm run demo
+```
+
+No account, model, key, or container is needed. The real night workflow works through three reports against a tiny Go library with 40 commits and six tags. It uses recorded agent answers and gate responses, and a local bare Git remote with a local pull-request registry. If Go is installed, it runs the library's checks locally with downloads disabled; otherwise, it uses recorded results. The startup banner tells you which edges are in use.
+
+The pauses give you about 90 seconds to stop it. Press Ctrl+C, close the terminal, or kill the Node process and run `npm run demo` again. Completed work stays in `demo/.state`; work interrupted before its result was saved can run again. For a hands-free test:
+
+```sh
+npm run demo -- --reset --kill-at history
+npm run demo -- --fast
+```
+
+The first command kills itself after saving bisect step 3. The second should say it is carrying on from step 4 without repeating steps 1–3. `--fast` skips pauses, and `--reset` clears only the demo. The final check lists durable step counts, the two local pull requests, and the report path. A failed check exits with status 1.
+
 ## The crew
 
 | Agent | Job | Time limit per call |
@@ -76,6 +95,7 @@ To post the short message, set `CASEFILE_REPORT_WEBHOOK_URL` to a Slack or Disco
 After the official night is complete, supply a separate JSON answer file kept outside the repository and Go cache. The crew does not read the answer file.
 
 ```sh
+npm run score -- prepare --answers /path/to/answers.json --config casefile.config.json
 npm run score -- --night <id> --answers /path/to/answers.json
 ```
 
@@ -90,7 +110,7 @@ Use `--config FILE` if the night used a different config path. The answers are a
 
 The scorer counts the distinct cases in the completed night’s event journal. It compares the named test files against the maintainer commit’s first parent and runs the new or changed `Test` functions on a clean copy of the crew’s saved fix, using the maintainer versions of the listed files. It runs the saved crew reproduction separately on the maintainer fix and on the crew fix. The scorer only gives credit for declining when the crew ended with `cannot_tell`. Reports can set `"hint": true` to mark that they themselves suggested a fix.
 
-The checks run in Podman with networking disabled and a read-only prepared Go cache. Missing dependencies or incompatible tests can prevent a comparison. If the crew named a culprit, the scorer also checks ancestry and runs the reproduction on that commit’s first parent. `--answers` can be omitted to run just those history checks.
+`score prepare` downloads the modules required by the maintainer fix commits into the night's shared Go cache. Use the same config for preparation and scoring. The score checks run in Podman with networking disabled and that cache mounted read-only. Missing dependencies or incompatible tests can prevent a comparison. If the crew fix already failed the maintainer tests, missing checks are noted rather than changing the decision to `cannot compare`. If the crew named a culprit, the scorer also checks ancestry and runs the reproduction on that commit’s first parent. `--answers` can be omitted to run just those history checks.
 
 The score is written to `score.json`, `report.html`, and `report.md` in the night directory. Rebuilding the report does not require the answers file. If scoring is interrupted, rerun the same command to pick up saved checks.
 

@@ -3,3 +3,4 @@ node_modules/
 .casefile
 *.log
 !/runs/**/*.log
+/demo/.state/

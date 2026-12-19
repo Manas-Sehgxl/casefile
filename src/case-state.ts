@@ -40,6 +40,7 @@ export interface CaseState {
   pr?: PullRequest;
   attempts: string[];
   feedback: string;
+  completions?: string[];
 }
 
 export interface CaseOptions {
@@ -56,6 +57,7 @@ export interface CaseOptions {
   fetch?: typeof fetch;
   signal?: AbortSignal;
   event: (step: Step, message: string, details?: CaseEventDetails) => void;
+  pace?: () => Promise<void>;
 }
 
 export class CaseContext {
@@ -81,12 +83,18 @@ export class CaseContext {
     writeJson(join(this.options.dir, "case.json"), this.state);
   }
 
-  finish(outcome: Outcome, reason?: string): void { this.save({ outcome, reason }); }
+  complete(change: Partial<CaseState>, attempt?: number): void {
+    const name = attempt === undefined ? this.state.step : `${this.state.step}-${attempt}`;
+    this.save({ ...change, completions: [...(this.state.completions ?? []), name] });
+  }
 
-  transition(step: Step): void {
+  finish(outcome: Outcome, reason?: string): void { this.complete({ outcome, reason }); }
+
+  async transition(step: Step): Promise<void> {
     if (this.state.outcome) return;
     this.save({ step });
     this.options.event(step, "Started.");
+    await this.options.pace?.();
   }
 
   async once<T>(name: string, work: () => Promise<T>): Promise<T> {

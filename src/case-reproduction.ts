@@ -11,10 +11,10 @@ import { reproducePrompt } from "./prompts/crew.ts";
 
 export async function readStep(ctx: CaseContext): Promise<void> {
   if (ctx.state.reading || ctx.state.outcome) return;
-  ctx.transition("read");
+  await ctx.transition("read");
   const { title, body } = ctx.state.report;
   const reading = await readReport(ctx.options.agents, { title, body });
-  ctx.save(reading.decision === "cannot_tell" ? { reading, outcome: "cannot_tell", reason: reading.reason } : { reading });
+  ctx.complete(reading.decision === "cannot_tell" ? { reading, outcome: "cannot_tell", reason: reading.reason } : { reading });
 }
 
 interface ReproAttempt { repro?: Reproduction; checked?: boolean; feedback: string; reason?: string }
@@ -49,26 +49,26 @@ async function tryRepro(ctx: CaseContext, attempt: number): Promise<ReproAttempt
 export async function reproduceStep(ctx: CaseContext, attempt: number): Promise<void> {
   const { state, options } = ctx;
   if (state.outcome || state.accepted || state.reproAttempt >= attempt) return;
-  ctx.transition("reproduce");
+  await ctx.transition("reproduce");
   await clearHistoryCheckouts(join(options.dir, "checkouts"));
   const result = await ctx.once(`reproduction-${attempt}`, () => tryRepro(ctx, attempt));
   const reproChecked = state.reproChecked || result.checked || Boolean(state.repro) || state.disputed;
   const reason = result.repro ? undefined : result.reason ?? "No valid reproduction file.";
   const outcome = state.disputed ? "reproduction_disputed" : reproChecked ? "not_reproduced" : "error";
-  ctx.save({ repro: result.repro, feedback: result.feedback, reason, reproChecked, reproAttempt: attempt,
+  ctx.complete({ repro: result.repro, feedback: result.feedback, reason, reproChecked, reproAttempt: attempt,
     ...(!result.repro && attempt === 3 && { outcome }),
-  });
+  }, attempt);
   options.event("reproduce", `Attempt ${attempt}: ${reason ?? "bug in all three runs."}`);
 }
 
 export async function challengeStep(ctx: CaseContext, attempt: number): Promise<void> {
   const { options, state } = ctx;
   if (state.outcome || state.accepted || !state.repro || state.reproAttempt !== attempt) return;
-  ctx.transition("challenge");
+  await ctx.transition("challenge");
   const { verdict, reason } = await challengeRepro(options.agents, attempt, { report: state.report, ...state.repro });
-  if (verdict === "same_bug") ctx.save({ accepted: true });
-  else if (verdict === "unsure" || state.disputed || attempt === 3) ctx.finish("reproduction_disputed", reason);
-  else ctx.save({ repro: undefined, disputed: true, feedback: reason });
+  if (verdict === "same_bug") ctx.complete({ accepted: true }, attempt);
+  else if (verdict === "unsure" || state.disputed || attempt === 3) ctx.complete({ outcome: "reproduction_disputed", reason }, attempt);
+  else ctx.complete({ repro: undefined, disputed: true, feedback: reason }, attempt);
   options.event("challenge", verdict);
 }
 
@@ -76,7 +76,7 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
   const { state, options } = ctx;
   if (state.outcome || state.history) return;
   if (!state.accepted || !state.repro) throw new Error("No accepted reproduction.");
-  ctx.transition("history");
+  await ctx.transition("history");
   const root = join(options.dir, "checkouts");
   await clearHistoryCheckouts(root);
   const target = state.target;
@@ -86,6 +86,7 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
     concurrency: options.go.concurrency, signal: options.signal, journalPath: join(options.dir, "history.jsonl"),
     async run(sha) {
       if (sha === target.headSha) return { kind: "bug" };
+      await options.pace?.();
       return (await reproAt(target, sha, source, root, options.go)).verdict;
     },
     onRange(range) { options.event("history", "Recorded the bisect range.", { range }); },
@@ -98,5 +99,5 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
       options.event("history", `${label} ${verdict.kind}${cached ? " (cached)" : ""}`, { bisect });
     },
   });
-  ctx.save({ history, feedback: "" });
+  ctx.complete({ history, feedback: "" });
 }

@@ -123,6 +123,14 @@ async function tests(dir: string, pkg: string, names: string[], runner: ScoreRun
   return testResult(await runGo(args, { ...runner, dir, readOnlyCache: true }), names);
 }
 
+export async function prepareScoreCommit(commit: Commit, runner: ScoreRunner): Promise<void> {
+  await checkout(commit, runner, async (dir) => {
+    if (!modulePath(regularText(dir, "go.mod"))) throw new Error("Checkout has no usable Go module.");
+    const run = await runGo(["mod", "download", "all"], { ...runner, dir, download: true });
+    if (run.exitCode !== 0 || run.timedOut) throw new Error("Go dependency download failed.");
+  });
+}
+
 export async function runScoreRepro(commit: Commit, source: string, from: string, runner: ScoreRunner): Promise<Check> {
   return checkout(commit, runner, async (dir) => {
     const to = modulePath(regularText(dir, "go.mod"));

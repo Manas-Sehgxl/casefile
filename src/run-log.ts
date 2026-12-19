@@ -38,10 +38,12 @@ export class RunLog {
   private readonly path: string;
   private readonly human: string;
   private readonly clock: () => number;
+  private readonly observer?: (event: RunEvent) => void;
   private readonly counts = new Map<string, TirionUsage>();
   private readonly calls = new Set<string>();
 
-  constructor(dir: string, clock: () => number = Date.now) {
+  constructor(dir: string, clock: () => number = Date.now, observer?: (event: RunEvent) => void) {
+    this.observer = observer;
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.path = join(dir, "events.jsonl");
     this.human = join(dir, "night.log");
@@ -58,6 +60,7 @@ export class RunLog {
     const entry = { ...event, at: new Date(this.clock()).toISOString(), message: safe(event.message) };
     appendLine(this.path, JSON.stringify(entry));
     appendLine(this.human, line(entry));
+    this.observer?.(entry);
   }
 
   tokens(caseId: string, step: Step, id: string, usage: TirionUsage): void {
