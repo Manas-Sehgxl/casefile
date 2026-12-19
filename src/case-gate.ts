@@ -31,6 +31,7 @@ async function gate(ctx: CaseContext): Promise<GateResult> {
   return waitForGate({ projectKey: state.target.sonarProjectKey, pullRequest: pr.number, headSha,
     timeoutMs: options.config.timeouts.gateMs, pollMs: options.config.timeouts.pollMs, signal: options.signal, fetch: options.fetch,
     githubCheck: (sha, signal) => publisher.githubCheck(pr, sha, signal),
+    onActivity: (activity) => options.event("gate", activity === "waiting" ? "Waiting for the next gate check." : "Checking the gate again.", { activity }),
   });
 }
 

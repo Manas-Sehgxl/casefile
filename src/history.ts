@@ -13,6 +13,7 @@ export interface HistoryEvent {
   tag?: string;
   verdict: Verdict;
   cached: boolean;
+  window?: readonly [string, string];
 }
 
 export interface HistoryOptions {
@@ -23,6 +24,7 @@ export interface HistoryOptions {
   journalPath: string;
   signal?: AbortSignal;
   onEvent?: (event: HistoryEvent) => void;
+  onRange?: (commits: readonly string[]) => void;
   concurrency?: number;
 }
 
@@ -79,7 +81,7 @@ function midpoint(lo: number, hi: number, skipped: Set<number>): number | undefi
 
 async function narrow(
   commits: string[],
-  check: (sha: string, remaining: number) => Promise<Verdict>,
+  check: (sha: string, remaining: number, window?: HistoryEvent["window"]) => Promise<Verdict>,
 ): Promise<{ lastGood: string; suspects: string[] }> {
   let lo = 0;
   let hi = commits.length - 1;
@@ -87,7 +89,7 @@ async function narrow(
   for (;;) {
     const mid = midpoint(lo, hi, skipped);
     if (mid === undefined) return { lastGood: commits[lo]!, suspects: commits.slice(lo + 1, hi + 1) };
-    const verdict = await check(commits[mid]!, hi - lo);
+    const verdict = await check(commits[mid]!, hi - lo, [commits[lo + 1]!, commits[hi]!]);
     if (verdict.kind === "good") lo = mid;
     else if (verdict.kind === "bug") hi = mid;
     else skipped.add(mid);
@@ -117,10 +119,10 @@ export async function findCulprit(options: HistoryOptions): Promise<HistoryResul
     active.set(sha, pending);
     try { return { verdict: await pending, cached: false }; } finally { active.delete(sha); }
   }
-  function report(phase: HistoryEvent["phase"], sha: string, observation: Observation, remaining: number, tag?: string): void {
+  function report(phase: HistoryEvent["phase"], sha: string, observation: Observation, remaining: number, tag?: string, window?: HistoryEvent["window"]): void {
     signal?.throwIfAborted();
     steps++;
-    onEvent?.({ type: "bisect_step", phase, step: steps, remaining, sha, ...observation, ...(tag && { tag }) });
+    onEvent?.({ type: "bisect_step", phase, step: steps, remaining, sha, ...observation, ...(tag && { tag }), ...(window && { window }) });
     signal?.throwIfAborted();
   }
   try {
@@ -133,14 +135,15 @@ export async function findCulprit(options: HistoryOptions): Promise<HistoryResul
     const firstParent = (await git(repoDir, ["rev-list", "--first-parent", scan.bad.sha], signal)).trim().split("\n");
     firstParent.forEach(checkSha);
     const start = firstParent.indexOf(scan.good.sha);
-    const check = async (sha: string, remaining: number): Promise<Verdict> => {
+    const check = async (sha: string, remaining: number, window?: HistoryEvent["window"]): Promise<Verdict> => {
       const observation = await observe(sha);
-      report("bisect", sha, observation, remaining);
+      report("bisect", sha, observation, remaining, undefined, window);
       return observation.verdict;
     };
-    const range = start >= 1
-      ? await narrow(firstParent.slice(0, start + 1).reverse(), check)
-      : await narrowDag({ repoDir, good: scan.good.sha, bad: scan.bad.sha, signal, check });
+    const linear = start >= 1 ? firstParent.slice(0, start + 1).reverse() : undefined;
+    if (linear) options.onRange?.(linear);
+    const range = linear ? await narrow(linear, check)
+      : await narrowDag({ repoDir, good: scan.good.sha, bad: scan.bad.sha, signal, check, onRange: options.onRange });
     const { lastGood, suspects } = range;
     const sha = suspects[0];
     if (suspects.length !== 1 || !sha) return { kind: "suspects", suspects, lastGood, firstBad: suspects.at(-1) ?? scan.bad.sha, steps };

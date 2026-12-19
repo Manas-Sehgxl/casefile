@@ -56,6 +56,19 @@ If the process stops, use the same command and config. Keep `stateDir` and `runs
 
 Casefile does not merge pull requests. It writes only to the GitHub destination you configure when publishing. Do not configure the upstream repository as that destination. Local runs do not fetch upstream history. Go checks cannot download modules during the night; prepare them ahead of time.
 
+## Morning report
+
+A finished night writes `report.html`, `report.md`, and `report-message.txt` beside its event journal. Open the HTML locally. It does not load scripts or fonts from the web. The Reporter supplies optional case titles; the saved case and journal supply the facts.
+
+```sh
+npm run report -- <night>
+npm run report -- <night> --config casefile.config.json
+```
+
+Use the timestamped directory name for `<night>`. Keep the event journal and `stateDir/cases`; the rebuild reads them without Git, the model, or network access. Older journals may lack the original bisect range or stop markers. The report identifies missing evidence instead of estimating it from log messages.
+
+To post the short message, set `CASEFILE_REPORT_WEBHOOK_URL` to a Slack or Discord webhook and add `--send`. Mentions are disabled. The night never posts automatically.
+
 ## Develop
 
 ```sh

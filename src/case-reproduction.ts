@@ -88,12 +88,14 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
       if (sha === target.headSha) return { kind: "bug" };
       return (await reproAt(target, sha, source, root, options.go)).verdict;
     },
-    onEvent({ phase, remaining, sha, tag, verdict, cached }) {
+    onRange(range) { options.event("history", "Recorded the bisect range.", { range }); },
+    onEvent(bisect) {
+      const { phase, remaining, sha, tag, verdict, cached } = bisect;
       const short = sha.slice(0, 7);
       let label = `head ${short}`;
       if (phase === "release") label = `release ${tag}`;
       if (phase === "bisect") label = `bisect step ${++bisectStep}, ${remaining} commits left, ${short}`;
-      options.event("history", `${label} ${verdict.kind}${cached ? " (cached)" : ""}`);
+      options.event("history", `${label} ${verdict.kind}${cached ? " (cached)" : ""}`, { bisect });
     },
   });
   ctx.save({ history, feedback: "" });

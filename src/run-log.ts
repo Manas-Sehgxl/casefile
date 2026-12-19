@@ -3,14 +3,23 @@ import { join } from "node:path";
 import { appendLine, durableWrite, repairJournal } from "./durable.ts";
 import type { Step } from "./case-state.ts";
 import type { TirionUsage } from "./tirion.ts";
+import type { HistoryEvent } from "./history.ts";
 
-export interface RunEvent {
+export interface CaseEventDetails {
+  activity?: "work" | "waiting";
+  bisect?: HistoryEvent;
+  range?: readonly string[];
+}
+
+export interface RunEvent extends CaseEventDetails {
   at: string;
   caseId?: string;
   step: Step | "night";
   activity: "work" | "waiting";
   message: string;
   call?: { id: string; usage: TirionUsage };
+  kind?: "start" | "restart" | "stop" | "reporting" | "complete" | "title";
+  title?: string;
 }
 
 function line(event: RunEvent): string {
@@ -25,6 +34,7 @@ function safe(message: string): string {
 
 export class RunLog {
   readonly last?: RunEvent;
+  readonly reporting: boolean;
   private readonly path: string;
   private readonly human: string;
   private readonly clock: () => number;
@@ -38,6 +48,7 @@ export class RunLog {
     this.clock = clock;
     const events = repairJournal(this.path) as RunEvent[];
     this.last = events.at(-1);
+    this.reporting = events.some(({ kind }) => kind === "reporting");
     const lines = events.map(line);
     durableWrite(this.human, lines.length ? `${lines.join("\n")}\n` : "");
     for (const event of events) if (event.caseId && event.call) this.count(event.caseId, event.call);
