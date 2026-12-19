@@ -10,6 +10,7 @@
   },
   "scripts": {
     "hello": "node src/hello.ts",
+    "history": "node src/cli-history.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
