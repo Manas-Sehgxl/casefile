@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+import { loadNightConfig, loadNightDirectories } from "../src/night-config.ts";
+import { caseDirectory } from "../src/night-paths.ts";
+
+async function setup(t: TestContext) {
+  const temp = await mkdtemp(join(tmpdir(), "casefile-config-test-"));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const base = await realpath(temp);
+  const root = join(base, "config");
+  const outside = join(base, "outside");
+  await Promise.all([mkdir(root), mkdir(outside)]);
+  const path = join(root, "night.json");
+  const write = (directories: Record<string, string>) => writeFile(path, JSON.stringify({
+    targets: [{ name: "sample", repoDir: "../outside", reportsDir: "../outside", githubRepo: "crew/sample",
+      sonarProjectKey: "sample", headSha: "a".repeat(40) }], publish: false, ...directories,
+  }));
+  return { base, root, outside, path, write };
+}
+
+function bothReject(path: string, reason: RegExp): void {
+  assert.throws(() => loadNightConfig(path), reason);
+  assert.throws(() => loadNightDirectories(path), reason);
+}
+
+test("night config refuses state or runs outside its own directory", async (t) => {
+  const { outside, path, write } = await setup(t);
+  await write({ stateDir: "../outside/missing" });
+  bothReject(path, /must stay inside the config directory/);
+  await write({ runsDir: outside });
+  bothReject(path, /must stay inside the config directory/);
+});
+
+test("night config and derived case paths refuse links leading outside", async (t) => {
+  const { root, outside, path, write } = await setup(t);
+  await symlink(outside, join(root, "escape"));
+  await write({ runsDir: "escape/not-created" });
+  bothReject(path, /must stay inside the config directory/);
+  await write({ stateDir: "escape" });
+  bothReject(path, /must stay inside the config directory/);
+  await write({ stateDir: "state" });
+  const { stateDir } = loadNightConfig(path);
+  await mkdir(stateDir);
+  await symlink(outside, join(stateDir, "cases"));
+  assert.throws(() => caseDirectory(stateDir, "sample-1"), /symbolic link/);
+  assert.throws(() => caseDirectory(stateDir, "../sample-1"), /Invalid case id/);
+});
+
+test("night config requires a regular .json file", async (t) => {
+  const { path, root } = await setup(t);
+  await mkdir(path);
+  bothReject(path, /regular \.json config file/);
+  const text = join(root, "night.txt");
+  await writeFile(text, "{}");
+  bothReject(text, /regular \.json config file/);
+});
+
+test("night config uses the real config directory and accepts existing external target roots", async (t) => {
+  const { base, root, outside, path, write } = await setup(t);
+  await write({ stateDir: "alias/state" });
+  await mkdir(join(root, "managed"));
+  await symlink(join(root, "managed"), join(root, "alias"));
+  const link = join(base, "night.json");
+  await symlink(path, link);
+  const config = loadNightConfig(link);
+  assert.equal(config.targets[0]?.repoDir, outside);
+  assert.equal(config.targets[0]?.reportsDir, outside);
+  assert.deepEqual(loadNightDirectories(link), { stateDir: join(root, "managed", "state"), runsDir: join(root, "runs") });
+});

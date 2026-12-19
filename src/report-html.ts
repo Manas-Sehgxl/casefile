@@ -36,8 +36,10 @@ function chart(evidence: ReportEvidence): string {
 
 function failureLine(line: string): { preview: string; cut: boolean } {
   if (line.length <= 100) return { preview: line, cut: false };
-  const position = line.slice(0, 101).search(/\s+\S*$/u);
-  return { preview: position > 0 ? `${line.slice(0, position)}…` : "See the full failure below.", cut: true };
+  let position = 100;
+  while (position >= 0 && /\S/u.test(line[position]!)) position--;
+  while (position >= 0 && /\s/u.test(line[position]!)) position--;
+  return { preview: position >= 0 && position < 100 ? `${line.slice(0, position + 1)}…` : "See the full failure below.", cut: true };
 }
 
 function failingTest({ failure, source }: ReportCase): string {

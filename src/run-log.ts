@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { pathWithin } from "./night-paths.ts";
 import { appendLine, durableWrite, repairJournal } from "./durable.ts";
 import type { Step } from "./case-state.ts";
 import type { TirionUsage } from "./tirion.ts";
@@ -43,9 +43,9 @@ export class RunLog {
   private readonly calls = new Set<string>();
 
   constructor(dir: string, clock: () => number = Date.now) {
+    this.path = pathWithin(dir, "events.jsonl");
+    this.human = pathWithin(dir, "night.log");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    this.path = join(dir, "events.jsonl");
-    this.human = join(dir, "night.log");
     this.clock = clock;
     const events = repairJournal(this.path) as RunEvent[];
     this.last = events.at(-1);

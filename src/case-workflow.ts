@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { pathWithin } from "./night-paths.ts";
 import { AgentWorkflowRunner, OmegaRuntime, ToolRegistry, defineWorkflow, inputStep, outputStep, tool, toolStep } from "@future-agi/omega-core";
 import type { AgentWorkflowCheckpoint } from "@future-agi/omega-core";
 import { CaseContext } from "./case-state.ts";
@@ -39,7 +39,7 @@ export async function runCase(options: CaseOptions): Promise<CaseState> {
   add("finish", gate.finish);
   steps.push(outputStep());
   const { workflow } = defineWorkflow({ id: "casefile-case-v1", name: "Casefile case", steps });
-  const path = join(options.dir, "checkpoint.json");
+  const path = pathWithin(options.dir, "checkpoint.json");
   const checkpoint = readJson<AgentWorkflowCheckpoint>(path);
   const runner = new AgentWorkflowRunner({ runtime: new OmegaRuntime({ tools }), journal: false, durability: "sync",
     onCheckpoint(value) { if (value.phase !== "failed") writeJson(path, value); },

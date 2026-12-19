@@ -81,12 +81,16 @@ const library = readFileSync(join(dir, 'library.go'), 'utf8');
 const bad = library.includes('Bug = true');
 if (args.includes('vet')) {
   count('vet');
-  assert.equal(args.at(-1), './...');
-  if (mode === 'dry' || mode === 'limit') {
-    console.error('# example.invalid/fixture\nlibrary_test.go:' + (bad ? 10 : 20) + ':3: old problem');
-    if (library.includes('attempt 1')) console.error('library_test.go:21:3: old problem');
+  assert.deepEqual(args.slice(-3), ['vet', '-json', './...']);
+  if (library.includes('broken vet build')) {
+    console.error('# example.invalid/fixture\n./library.go:3:1: undefined: missing');
     process.exitCode = 1;
-  }
+  } else if (mode === 'dry' || mode === 'limit') {
+    const diagnostic = (line) => ({ posn: '/work/library_test.go:' + line + ':3', message: 'old problem' });
+    const findings = [diagnostic(bad ? 10 : 20)];
+    if (library.includes('attempt 1')) findings.push(diagnostic(21));
+    console.error(JSON.stringify({ 'example.invalid/fixture': { structtag: findings } }, null, '\t'));
+  } else console.error('{}');
   return;
 }
 if (args.includes('-run')) {
@@ -176,9 +180,12 @@ function localGit(repoDir: string, realGit: string) {
   return { run, commit };
 }
 
+let seedDir: string | undefined;
+after(async () => { if (seedDir) await rm(seedDir, { recursive: true, force: true }); });
+
 async function seedRepo(realGit: string) {
   const repoDir = await mkdtemp(join(tmpdir(), "casefile-test-seed-"));
-  after(() => rm(repoDir, { recursive: true, force: true }));
+  seedDir = repoDir;
   const { run, commit } = localGit(repoDir, realGit);
   run("init", "-qb", "main", "--template=");
   await writeFile(join(repoDir, "go.mod"), "module example.invalid/fixture\n\ngo 1.22\n");

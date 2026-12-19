@@ -2,7 +2,7 @@ import type { ReportCase } from "./report-cases.ts";
 import type { ReportAction, ReportData } from "./report-data.ts";
 
 const md = (value: string): string => value.replace(/[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g, (char) => `&#${char.charCodeAt(0)};`);
-const paragraph = (value: string): string => md(value).replace(/\s*\n\s*/g, "\n> ");
+const paragraph = (value: string): string => md(value).replace(/\s+/g, (space) => space.includes("\n") ? "\n> " : space);
 const bullet = (lines: readonly string[]) => lines.map((line) => `- ${md(line)}`).join("\n");
 const action = ({ id, label, url }: ReportAction) => `- ${md(id)}: ${url ? `[${md(label)}](${url})` : md(label)}`;
 

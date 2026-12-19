@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, constants, mkdirSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import { missing, syncDir, writeJson } from "./durable.ts";
+import { pathWithin } from "./night-paths.ts";
 
 function startTime(): string {
   const stat = readFileSync("/proc/self/stat", "utf8");
@@ -11,9 +11,10 @@ function startTime(): string {
 }
 
 export function lockNight(stateDir: string): () => void {
+  const path = pathWithin(stateDir, "night.lock");
+  const guard = pathWithin(stateDir, ".night.guard");
   mkdirSync(stateDir, { recursive: true, mode: 0o700 });
-  const fd = openSync(join(stateDir, ".night.guard"), "a", 0o600);
-  const path = join(stateDir, "night.lock");
+  const fd = openSync(guard, constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW, 0o600);
   try {
     // The child locks the inherited open file description. The kernel releases it when the last fd closes.
     const result = spawnSync("/usr/bin/flock", ["-n", "3"], { stdio: ["ignore", "ignore", "ignore", fd] });

@@ -1,7 +1,9 @@
-import { join, resolve } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { resolve } from "node:path";
+import { confinedDirectory, pathWithin } from "./night-paths.ts";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { durableWrite, missing } from "./durable.ts";
+import { durableWrite } from "./durable.ts";
 import { loadNightDirectories } from "./night-config.ts";
 import { readReportData } from "./report-data.ts";
 import type { ReportData, ReportPaths } from "./report-data.ts";
@@ -11,9 +13,9 @@ import type { RunLog } from "./run-log.ts";
 
 export function writeNightReport(paths: ReportPaths): ReportData {
   const data = readReportData(paths);
-  durableWrite(join(paths.nightDir, "report.html"), renderReportHtml(data));
-  durableWrite(join(paths.nightDir, "report.md"), renderReportMarkdown(data));
-  durableWrite(join(paths.nightDir, "report-message.txt"), renderReportMessage(data));
+  durableWrite(pathWithin(paths.nightDir, "report.html"), renderReportHtml(data));
+  durableWrite(pathWithin(paths.nightDir, "report.md"), renderReportMarkdown(data));
+  durableWrite(pathWithin(paths.nightDir, "report-message.txt"), renderReportMessage(data));
   return data;
 }
 
@@ -37,11 +39,10 @@ export async function finishNightReport(paths: ReportPaths, log: RunLog, titleTi
 }
 
 function directories(config: string | undefined) {
-  try { return loadNightDirectories(config ?? "casefile.config.json"); }
-  catch (error) {
-    if (config !== undefined || !missing(error)) throw error;
-    return { runsDir: resolve("runs"), stateDir: resolve(".casefile") };
-  }
+  const name = config ?? "casefile.config.json";
+  if (config !== undefined || lstatSync(name, { throwIfNoEntry: false })) return loadNightDirectories(name);
+  const root = realpathSync(".");
+  return { runsDir: confinedDirectory(root, "runs"), stateDir: confinedDirectory(root, ".casefile") };
 }
 
 async function main(): Promise<void> {
@@ -49,7 +50,7 @@ async function main(): Promise<void> {
   const [id] = positionals;
   if (positionals.length !== 1 || !id || !/^\d{8}T\d{9}Z$/.test(id)) throw new Error("Usage: npm run report -- <night> [--config FILE] [--send]");
   const { runsDir, stateDir } = directories(values.config);
-  const nightDir = join(runsDir, id);
+  const nightDir = pathWithin(runsDir, id);
   const data = writeNightReport({ nightDir, stateDir });
   console.log(`Wrote ${id}/report.html, report.md and report-message.txt.`);
   if (values.send) {

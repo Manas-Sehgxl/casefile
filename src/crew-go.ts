@@ -69,7 +69,7 @@ export function testFailures(result: GoRunResult): string[] {
     if (row.Test === undefined && ["pass", "fail", "skip"].includes(String(row.Action))) packages.add(pkg);
   }
   if (!packages.size || (result.exitCode !== 0 && !failures.size)) throw new Error("Full test suite provided no usable verdicts.");
-  return [...failures].sort();
+  return [...failures].sort((a, b) => a < b ? -1 : Number(a > b));
 }
 
 export function fullSuite(dir: string, options: CrewGo): Promise<GoRunResult> {
@@ -83,7 +83,7 @@ export async function storeBaseline(target: Target, path: string, options: CrewG
   const temp = mkdtempSync(join(dirname(path), "baseline-"));
   try {
     const dir = await freshCheckout(target.repoDir, target.headSha, temp, "casefile/baseline", options.signal);
-    const vet = vetFindings(await go(["vet", "./..."], dir, options));
+    const vet = vetFindings(await go(["vet", "-json", "./..."], dir, options));
     const baseline: Baseline = { vet, failures: existing?.failures ?? testFailures(await fullSuite(dir, options)) };
     options.signal?.throwIfAborted();
     writeJson(path, baseline);

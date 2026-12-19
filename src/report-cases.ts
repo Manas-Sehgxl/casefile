@@ -1,20 +1,19 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { readCase } from "./case-state.ts";
 import type { CaseState, Outcome } from "./case-state.ts";
-import { missing } from "./durable.ts";
+import { missing, readText } from "./durable.ts";
+import { caseDirectory, pathWithin } from "./night-paths.ts";
 import { unknownHistory } from "./history.ts";
 import { asRecord, checkPrNumber } from "./publish-values.ts";
 import { repoName } from "./publisher-command.ts";
 import type { Verdict } from "./verdict.ts";
 
-export const caseIdPattern = /^[a-z][a-z0-9-]{0,31}-[1-9]\d{0,15}$/;
+export { caseIdPattern } from "./night-paths.ts";
 const shaPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 
-export function journalRows(path: string): unknown[] | undefined {
+export function journalRows(root: string, name: string): unknown[] | undefined {
   try {
-    const text = readFileSync(path, "utf8");
+    const text = readText(pathWithin(root, name));
     return text.split("\n").slice(0, -1).map((line): unknown => JSON.parse(line));
   } catch (error) { if (!missing(error)) throw error; }
 }
@@ -133,8 +132,7 @@ function historyStatus(history: CaseState["history"], found: ReportCase["culprit
 }
 
 export function loadReportCase(stateDir: string, id: string, title?: string): ReportCase {
-  if (!caseIdPattern.test(id)) throw new Error("Invalid report case id.");
-  const dir = join(stateDir, "cases", id);
+  const dir = caseDirectory(stateDir, id);
   const state = readCase(dir);
   const plainTitle = oneLine(state?.report?.title);
   const outcome = state?.outcome;
@@ -148,7 +146,7 @@ export function loadReportCase(stateDir: string, id: string, title?: string): Re
     titleEligible: state?.errorKind !== "refused",
     pr: pullRequest(state?.pr), culprit: found, historyStatus: historyStatus(state?.history, found),
     actual: oneLine(state?.reading?.actual), source: source && safeText(source), failure: findFailure(state?.repro?.output),
-    observations: hash ? journalRows(join(dir, "history.jsonl"))?.flatMap((row) => observation(row, hash)) : undefined };
+    observations: hash ? journalRows(dir, "history.jsonl")?.flatMap((row) => observation(row, hash)) : undefined };
 }
 
 export function verdictLabel(verdict: Verdict): string {

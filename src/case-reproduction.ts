@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { dirname } from "node:path";
+import { pathWithin } from "./night-paths.ts";
 import { CaseContext } from "./case-state.ts";
 import type { Reproduction } from "./case-state.ts";
 import { challengeRepro, readReport, runWorker } from "./crew-agents.ts";
@@ -24,16 +25,16 @@ async function tryRepro(ctx: CaseContext, attempt: number): Promise<ReproAttempt
   const worker = await runWorker(options.agents, `reproduce-${attempt}`, reproducePrompt({ report: state.report,
     reading: state.reading, feedback: state.feedback }), async (dir) => {
     const checkout = await freshCheckout(state.target.repoDir, state.target.headSha, dir, ctx.branch, options.signal);
-    writeJson(join(dir, "before.json"), snapshot(checkout));
+    writeJson(pathWithin(dir, "before.json"), snapshot(checkout));
     return checkout;
   });
   let source: string;
-  try { source = readRepro(worker.checkout, readJson<Snapshot>(join(worker.checkout, "..", "before.json"))!); }
+  try { source = readRepro(worker.checkout, readJson<Snapshot>(pathWithin(dirname(worker.checkout), "before.json"))!); }
   catch (error) {
     if (!(error instanceof ReproContractError)) throw error;
     return { feedback: error.message, reason: error.message };
   }
-  const root = join(options.dir, "checkouts");
+  const root = pathWithin(options.dir, "checkouts");
   const outputs: string[] = [];
   for (let i = 1; i <= 3; i++) {
     const result = await ctx.once(`reproduce-${attempt}-go-${i}`, () => reproAt(state.target, state.target.headSha, source, root, options.go));
@@ -50,7 +51,7 @@ export async function reproduceStep(ctx: CaseContext, attempt: number): Promise<
   const { state, options } = ctx;
   if (state.outcome || state.accepted || state.reproAttempt >= attempt) return;
   ctx.transition("reproduce");
-  await clearHistoryCheckouts(join(options.dir, "checkouts"));
+  await clearHistoryCheckouts(pathWithin(options.dir, "checkouts"));
   const result = await ctx.once(`reproduction-${attempt}`, () => tryRepro(ctx, attempt));
   const reproChecked = state.reproChecked || result.checked || Boolean(state.repro) || state.disputed;
   const reason = result.repro ? undefined : result.reason ?? "No valid reproduction file.";
@@ -77,7 +78,7 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
   if (state.outcome || state.history) return;
   if (!state.accepted || !state.repro) throw new Error("No accepted reproduction.");
   ctx.transition("history");
-  const root = join(options.dir, "checkouts");
+  const root = pathWithin(options.dir, "checkouts");
   await clearHistoryCheckouts(root);
   const target = state.target;
   const source = state.repro.source;
@@ -88,7 +89,7 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
     untestable = 0;
   };
   const history = await findCulprit({ repoDir: target.repoDir, headSha: target.headSha, repro: source,
-    concurrency: options.go.concurrency, signal: options.signal, journalPath: join(options.dir, "history.jsonl"),
+    concurrency: options.go.concurrency, signal: options.signal, journalPath: pathWithin(options.dir, "history.jsonl"),
     async run(sha) {
       if (sha === target.headSha) return { kind: "bug" };
       return (await reproAt(target, sha, source, root, options.go)).verdict;

@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { pathWithin } from "./night-paths.ts";
 import type { AgentOptions, Reading } from "./crew-agents.ts";
 import type { Baseline, CrewGo } from "./crew-go.ts";
 import { readJson, writeJson } from "./durable.ts";
@@ -78,7 +78,7 @@ export class CaseContext {
 
   save(change: Partial<CaseState>): void {
     Object.assign(this.state, change);
-    writeJson(join(this.options.dir, "case.json"), this.state);
+    writeJson(pathWithin(this.options.dir, "case.json"), this.state);
   }
 
   finish(outcome: Outcome, reason?: string): void { this.save({ outcome, reason }); }
@@ -91,7 +91,7 @@ export class CaseContext {
 
   async once<T>(name: string, work: () => Promise<T>): Promise<T> {
     this.options.signal?.throwIfAborted();
-    const path = join(this.options.dir, `${name}.json`);
+    const path = pathWithin(this.options.dir, `${name}.json`);
     const saved = readJson<T>(path);
     if (saved !== undefined) return saved;
     const result = await work();
@@ -105,7 +105,7 @@ export class CaseContext {
 }
 
 export function readCase(dir: string): CaseState | undefined {
-  const state = readJson<CaseState>(join(dir, "case.json"));
+  const state = readJson<CaseState>(pathWithin(dir, "case.json"));
   const history = state?.history;
   if (state && history?.kind === "always_broken" && (history.oldestBad.tag === "HEAD" || history.oldestBad.sha === state.target.headSha)) {
     state.history = { kind: "history_unknown", steps: history.steps, untestableReleases: history.olderUntestable };

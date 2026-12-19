@@ -19,7 +19,7 @@ for (const name of families) {
   const version = "5.3.1";
   const archive = await download(`${base}/-/${name}-${version}.tgz`);
   for (const [source, destination] of [[`files/${name}-latin-wght-normal.woff2`, `${name}.woff2`], ["LICENSE", `${name}-OFL.txt`]] as const) {
-    const data = execFileSync("tar", ["-xzOf", "-", `package/${source}`], { input: archive });
+    const data = execFileSync("/usr/bin/tar", ["-xzOf", "-", `package/${source}`], { input: archive, env: { PATH: "/usr/bin:/bin" } });
     durableWrite(join(dir, destination), data);
   }
   console.log(`${name} ${version}`);

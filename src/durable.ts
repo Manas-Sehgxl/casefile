@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, fsyncSync, ftruncateSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fsyncSync, ftruncateSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 export function missing(error: unknown): boolean {
@@ -7,7 +7,7 @@ export function missing(error: unknown): boolean {
 }
 
 export function syncDir(path: string): void {
-  const fd = openSync(path, "r");
+  const fd = openSync(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   try { fsyncSync(fd); } finally { closeSync(fd); }
 }
 
@@ -28,14 +28,19 @@ export function writeJson(path: string, value: unknown): void {
   durableWrite(path, `${JSON.stringify(value)}\n`);
 }
 
+export function readText(path: string): string {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try { return readFileSync(fd, "utf8"); } finally { closeSync(fd); }
+}
+
 // State files are private to this process. Their version is checked at the night boundary.
 export function readJson<T>(path: string): T | undefined {
-  try { return JSON.parse(readFileSync(path, "utf8")) as T; }
+  try { return JSON.parse(readText(path)) as T; }
   catch (error) { if (!missing(error)) throw error; }
 }
 
 export function repairJournal(path: string): unknown[] {
-  const fd = openSync(path, "a+", 0o600);
+  const fd = openSync(path, constants.O_RDWR | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW, 0o600);
   try {
     const bytes = readFileSync(fd);
     const end = bytes.lastIndexOf(10) + 1;
@@ -48,7 +53,7 @@ export function repairJournal(path: string): unknown[] {
 }
 
 export function appendLine(path: string, line: string): void {
-  const fd = openSync(path, "a", 0o600);
+  const fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW, 0o600);
   try { writeFileSync(fd, `${line}\n`); fsyncSync(fd); } finally { closeSync(fd); }
   syncDir(dirname(path));
 }

@@ -1,5 +1,5 @@
 import { mkdirSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -8,14 +8,15 @@ import { readCase } from "./case-state.ts";
 import type { CaseState } from "./case-state.ts";
 import { runCase } from "./case-workflow.ts";
 import { storeBaseline } from "./crew-go.ts";
-import type { Baseline, CrewGo } from "./crew-go.ts";
+import type { Baseline } from "./crew-go.ts";
 import { missing, readJson, writeJson } from "./durable.ts";
 import { loadNightConfig, reportsFor } from "./night-config.ts";
 import type { NightConfig, Target } from "./night-config.ts";
 import { lockNight } from "./night-lock.ts";
+import { caseDirectory, caseIdPattern, pathWithin } from "./night-paths.ts";
 import { preflightNight } from "./night-preflight.ts";
+import { goOptions, prepPath, prepareNight } from "./night-prepare.ts";
 import { configurePrograms } from "./programs.ts";
-import { prepareModules } from "./prepare-modules.ts";
 import type { Report } from "./prompts/crew.ts";
 import { createPublisher } from "./publisher.ts";
 import type { Publisher } from "./publisher.ts";
@@ -24,7 +25,7 @@ import { RunLog } from "./run-log.ts";
 import type { CaseEventDetails } from "./run-log.ts";
 import { TirionError } from "./tirion.ts";
 
-const caseId = /^[a-z][a-z0-9-]{0,31}-[1-9]\d{0,15}$/;
+export { prepareNight };
 const minute = 60_000;
 interface Job { id: string; target: Target; report: Report }
 interface NightState {
@@ -39,39 +40,11 @@ export interface NightOptions {
   sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
 }
 
-function goOptions(config: NightConfig, signal?: AbortSignal): CrewGo {
-  const cacheDir = join(config.stateDir, "go-cache");
-  mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
-  return { cacheDir, timeoutMs: config.timeouts.goMs, concurrency: config.concurrency, signal };
-}
-
-function prepPath(config: NightConfig, target: Target): string {
-  return join(config.stateDir, "prepared", `${target.name}-${target.headSha}.json`);
-}
-
-export async function prepareNight(config: NightConfig, signal?: AbortSignal): Promise<void> {
-  const release = lockNight(config.stateDir);
-  try {
-    configurePrograms(config.executables, ["git", "podman"]);
-    const go = goOptions(config, signal);
-    for (const target of config.targets) {
-      await prepareModules(target, go, console.log);
-      await storeBaseline(target, prepPath(config, target), go);
-      console.log(`${target.name}: offline baseline stored.`);
-    }
-  } finally { release(); }
-}
-
-function jobDir(config: NightConfig, id: string): string {
-  if (!caseId.test(id)) throw new Error("Invalid case id.");
-  return join(config.stateDir, "cases", id);
-}
-
 export function status(config: NightConfig): { id: string; step: CaseState["step"]; outcome?: CaseState["outcome"] }[] {
   try {
-    return readdirSync(join(config.stateDir, "cases"), { withFileTypes: true }).filter((entry) => entry.isDirectory() && caseId.test(entry.name))
+    return readdirSync(pathWithin(config.stateDir, "cases"), { withFileTypes: true }).filter((entry) => entry.isDirectory() && caseIdPattern.test(entry.name))
       .sort((a, b) => a.name.localeCompare(b.name)).flatMap(({ name }) => {
-        const state = readCase(jobDir(config, name));
+        const state = readCase(caseDirectory(config.stateDir, name));
         return state ? [{ id: name, step: state.step, outcome: state.outcome }] : [];
       });
   } catch (error) { if (!missing(error)) throw error; return []; }
@@ -82,7 +55,7 @@ function nextJob(config: NightConfig, log: RunLog): Job | undefined {
     message: `${target.name}: skipped an invalid report file.`,
   })).map((report) => ({ id: `${target.name}-${report.number}`, target, report })));
   jobs.sort((a, b) => Date.parse(a.report.createdAt) - Date.parse(b.report.createdAt) || a.report.number - b.report.number || a.id.localeCompare(b.id));
-  return jobs.find(({ id }) => !readCase(jobDir(config, id))?.outcome);
+  return jobs.find(({ id }) => !readCase(caseDirectory(config.stateDir, id))?.outcome);
 }
 
 async function openNight(path: string, config: NightConfig, now: () => number, options: NightOptions) {
@@ -112,7 +85,7 @@ function describeFailure(error: unknown): string {
 }
 
 async function processJob(config: NightConfig, night: NightState, job: Job, log: RunLog, options: NightOptions): Promise<CaseState> {
-  const dir = jobDir(config, job.id);
+  const dir = caseDirectory(config.stateDir, job.id);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const { signal } = options;
   const go = goOptions(config, signal);
@@ -122,19 +95,19 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   const prior = readCase(dir);
   if (night.retrying && prior?.outcome === "error" && prior.errorKind === "infrastructure" && !prior.retried) {
     logStep(prior.step, "Retrying once after the rest of the backlog (infrastructure error).");
-    writeJson(join(dir, "case.json"), { ...prior, outcome: undefined, reason: undefined, errorKind: undefined, retried: true });
+    writeJson(pathWithin(dir, "case.json"), { ...prior, outcome: undefined, reason: undefined, errorKind: undefined, retried: true });
   }
   const agents = { dir, signal, askMs: config.timeouts.askMs, workMs: config.timeouts.workMs, wait: (ms: number) => sleep(options, ms),
     usage: (id: string, usage: Parameters<RunLog["tokens"]>[3]) => log.tokens(job.id, step(), id, usage),
     note: (message: string, activity: "work" | "waiting") => log.event({ caseId: job.id, step: step(), message, activity }),
   };
   const baseline = async () => {
-    const path = join(config.stateDir, "baselines", night.id, `${job.target.name}.json`);
+    const path = pathWithin(config.stateDir, "baselines", night.id, `${job.target.name}.json`);
     const existing = readJson<Baseline>(path);
     if (existing?.vet) return existing;
     const prepared = readJson<Baseline>(prepPath(config, job.target));
     if (!prepared?.vet) return storeBaseline(job.target, path, go);
-    mkdirSync(join(config.stateDir, "baselines", night.id), { recursive: true, mode: 0o700 });
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     writeJson(path, prepared);
     return prepared;
   };
@@ -153,7 +126,7 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
       reason: `Case stopped in ${step}: ${describeFailure(error)}`,
       errorKind: error instanceof TirionError && error.kind === "refused" ? "refused" : "infrastructure",
     };
-    writeJson(join(dir, "case.json"), saved);
+    writeJson(pathWithin(dir, "case.json"), saved);
     logStep(saved.step, saved.reason!);
   }
   logStep(saved.step, `Outcome: ${saved.outcome}. Tokens: ${log.total(job.id)}.${saved.history?.kind === "culprit" ? ` Culprit: ${saved.history.sha}.` : ""}`);
@@ -206,17 +179,17 @@ export async function runNight(config: NightConfig, options: NightOptions = {}):
   const release = lockNight(config.stateDir);
   const omegaHome = process.env.OMEGA_HOME;
   try {
-    process.env.OMEGA_HOME = join(config.stateDir, "omega");
+    process.env.OMEGA_HOME = pathWithin(config.stateDir, "omega");
     configurePrograms(config.executables, ["git", "tar", "podman", "tirion", "gh"]);
     const now = options.now ?? Date.now;
-    const path = join(config.stateDir, "night.json");
+    const path = pathWithin(config.stateDir, "night.json");
     const { state, resumed } = await openNight(path, config, now, options);
-    const nightDir = join(config.runsDir, state.id);
+    const nightDir = pathWithin(config.runsDir, state.id);
     const log = new RunLog(nightDir, now);
     if (resumed && log.last && log.last.kind !== "complete") log.event({ kind: "restart", step: "night", activity: "work",
       message: `Process stopped at or after ${log.last.at} (last recorded event).` });
     if (resumed && state.active) {
-      const step = readCase(jobDir(config, state.active.id))?.step ?? "read";
+      const step = readCase(caseDirectory(config.stateDir, state.active.id))?.step ?? "read";
       log.event({ caseId: state.active.id, step, activity: "work", message: `Picked up ${state.active.id} again at ${step}.` });
     }
     if (!log.reporting && log.last?.kind !== "complete") {

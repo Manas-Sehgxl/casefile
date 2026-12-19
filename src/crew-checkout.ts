@@ -61,7 +61,7 @@ export function snapshot(root: string): Snapshot {
 }
 
 export function differences(before: Snapshot, after: Snapshot): string[] {
-  return [...new Set([...Object.keys(before), ...Object.keys(after)])].sort().filter((name) => {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].sort((a, b) => a < b ? -1 : Number(a > b)).filter((name) => {
     return JSON.stringify(Object.hasOwn(before, name) ? before[name] : null) !== JSON.stringify(Object.hasOwn(after, name) ? after[name] : null);
   });
 }

@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { checkPath } from "./history-git.ts";
 import { asRecord } from "./publish-values.ts";
 import { caseIdPattern, isSha, journalRows, loadReportCase, reporterTitle, verdictLabel } from "./report-cases.ts";
@@ -45,7 +44,7 @@ const plural = (value: number, noun: string) => `${count(value)} ${noun}${value 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function readEvents(dir: string): RunEvent[] | undefined {
-  return journalRows(join(dir, "events.jsonl"))?.map((value) => {
+  return journalRows(dir, "events.jsonl")?.map((value) => {
     const row = asRecord(value);
     if (!row || typeof row.at !== "string" || !Number.isFinite(Date.parse(row.at)) || (row.activity !== "work" && row.activity !== "waiting")) {
       throw new Error("Invalid run journal event.");

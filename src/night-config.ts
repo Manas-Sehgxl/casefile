@@ -1,6 +1,8 @@
-import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, realpathSync, statSync } from "node:fs";
+import { readText } from "./durable.ts";
 import { dirname, resolve } from "node:path";
 import { checkPath, checkSha } from "./history-git.ts";
+import { confinedDirectory, pathWithin, resolveNightConfigPath } from "./night-paths.ts";
 import { repoName } from "./publisher-command.ts";
 import type { Program } from "./programs.ts";
 import type { Report } from "./prompts/crew.ts";
@@ -35,12 +37,11 @@ function text(value: unknown, label: string, max = 4096): string {
   return value;
 }
 
-function directory(root: string, value: unknown, mustExist: boolean): string {
+function directory(root: string, value: unknown): string {
   const input = text(value, "directory");
   checkPath(input);
-  const path = resolve(root, input);
-  if (!mustExist) return path;
-  const canonical = realpathSync(path);
+  const canonical = realpathSync.native(resolve(root, input));
+  checkPath(canonical);
   if (!statSync(canonical).isDirectory()) throw new Error("Expected a directory.");
   return canonical;
 }
@@ -61,22 +62,26 @@ function target(value: unknown, root: string): Target {
   const sonarProjectKey = text(row.sonarProjectKey, "Sonar project key");
   if (!/^[A-Za-z0-9_.:-]{1,400}$/.test(sonarProjectKey)) throw new Error("Invalid Sonar project key.");
   return { name, headSha, sonarProjectKey, githubRepo: repoName(text(row.githubRepo, "GitHub repo")),
-    repoDir: directory(root, row.repoDir, true), reportsDir: directory(root, row.reportsDir, true) };
+    repoDir: directory(root, row.repoDir), reportsDir: directory(root, row.reportsDir) };
 }
 
 function nightDirectories(root: string, row: Record<string, unknown>): Pick<NightConfig, "stateDir" | "runsDir"> {
-  return { stateDir: directory(root, row.stateDir ?? ".casefile", false), runsDir: directory(root, row.runsDir ?? "runs", false) };
+  return { stateDir: confinedDirectory(root, text(row.stateDir ?? ".casefile", "stateDir")),
+    runsDir: confinedDirectory(root, text(row.runsDir ?? "runs", "runsDir")) };
+}
+
+function readConfig(path: string) {
+  const config = resolveNightConfigPath(path);
+  return { root: dirname(config), row: object(JSON.parse(readText(config))) };
 }
 
 export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir" | "runsDir"> {
-  checkPath(path);
-  return nightDirectories(dirname(resolve(path)), object(JSON.parse(readFileSync(path, "utf8"))));
+  const { root, row } = readConfig(path);
+  return nightDirectories(root, row);
 }
 
 export function loadNightConfig(path: string): NightConfig {
-  checkPath(path);
-  const root = dirname(resolve(path));
-  const row = object(JSON.parse(readFileSync(path, "utf8")));
+  const { root, row } = readConfig(path);
   if (!Array.isArray(row.targets) || !row.targets.length) throw new Error("Expected at least one target.");
   const targets = row.targets.map((value: unknown) => target(value, root));
   if (new Set(targets.map(({ name }) => name)).size !== targets.length) throw new Error("Duplicate target name.");
@@ -100,7 +105,7 @@ export function reportsFor(target: Target, invalid: () => void): Report[] {
   for (const entry of readdirSync(target.reportsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
     try {
-      const row = object(JSON.parse(readFileSync(resolve(target.reportsDir, entry.name), "utf8")));
+      const row = object(JSON.parse(readText(pathWithin(target.reportsDir, entry.name))));
       const createdAt = text(row.createdAt, "createdAt", 40);
       if (!/^\d{4}-\d{2}-\d{2}T/.test(createdAt) || !Number.isFinite(Date.parse(createdAt))) throw new Error("Invalid report date.");
       reports.push({ number: number(row.number, "issue number", 1, Number.MAX_SAFE_INTEGER),

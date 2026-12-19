@@ -4,6 +4,7 @@ import type { CrewGo } from "./crew-go.ts";
 import { appendLine, durableWrite, repairJournal } from "./durable.ts";
 import { runGo } from "./go-runner.ts";
 import { checkPath, checkSha, git, gitBlob, releases } from "./history-git.ts";
+import { pathWithin } from "./night-paths.ts";
 import type { Target } from "./night-config.ts";
 import { asRecord } from "./publish-values.ts";
 
@@ -58,11 +59,11 @@ export async function prepareModules(target: Target, options: CrewGo, progress: 
     if (pair) pairs.set(pairKey(pair), pair);
     else if (sha === target.headSha) throw new Error(`${target.name}: no regular head go.mod to prepare.`);
   }
-  const journal = join(options.cacheDir, "downloads.jsonl");
+  const journal = pathWithin(options.cacheDir, "downloads.jsonl");
   const done = new Set(repairJournal(journal).map((row) => asRecord(row)?.pair));
   const pending = [...pairs].filter(([key]) => !done.has(key));
   const head = pairs.keys().next().value;
-  const root = join(options.cacheDir, "download-work");
+  const root = pathWithin(options.cacheDir, "download-work");
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { mode: 0o700 });
   let next = 0;

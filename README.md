@@ -19,7 +19,7 @@ Casefile runs the tests and checks history itself. It tests the reproduction thr
 
 1. Use Node.js 22.18 or newer on a POSIX system. Install Git, the GitHub CLI (`gh`), `tar`, Podman, and Tirion. Sign in to GitHub with `gh` and to a working model provider in Tirion. Casefile does not load `.env`.
 2. Run `npm ci` once. Load `docker.io/library/golang:1.26` into Podman before running Casefile. Casefile does not pull the image for you.
-3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. Paths are relative to the config file. Keep the repository and its history available for the whole night.
+3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. Relative paths use the real location of the regular `.json` config file; `stateDir` and `runsDir` must stay within its directory after resolving symlinks, while each target’s repository and report directory must already exist but may be elsewhere. Keep the repository and its history available for the whole night.
 4. Put one JSON file per report in its target's report directory. For example:
 
    ```json

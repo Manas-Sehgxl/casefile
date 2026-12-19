@@ -59,3 +59,21 @@ test("prepares distinct release and recent first-parent pairs and retries only u
   assert.match((await prepare()).stdout, /6 distinct module pairs; 5 already downloaded/);
   assert.deepEqual((await readFile(calls, "utf8")).trim().split("\n").slice(first.length), ["download:failure:-"]);
 });
+
+test("prepares the remaining libraries after a vet build failure and exits unsuccessfully", async (t) => {
+  const { config, commit, repoDir } = await fixture(t, "dry", false);
+  const cfg = loadNightConfig(config);
+  const healthy = cfg.targets[0]!;
+  await appendFile(join(repoDir, "library.go"), "// broken vet build\n");
+  const headSha = commit("broken vet build");
+  cfg.targets = [{ ...healthy, name: "kong", headSha }, healthy];
+  await writeFile(config, JSON.stringify(cfg));
+
+  await assert.rejects(exec(process.execPath, [night, "prepare", "--config", config], { signal: t.signal }), {
+    code: 1, stdout: /sample: offline baseline stored\./,
+    stderr: /Could not prepare 1 target\(s\):\nkong: go vet did not complete with usable output: \.\/library\.go:3:1: undefined: missing/,
+  });
+  const prepared = join(cfg.stateDir, "prepared");
+  assert.match(await readFile(join(prepared, `sample-${healthy.headSha}.json`), "utf8"), /"vet"/);
+  await assert.rejects(readFile(join(prepared, `kong-${headSha}.json`)), { code: "ENOENT" });
+});

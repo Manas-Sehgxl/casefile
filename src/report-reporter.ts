@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { journaledResult } from "./crew-agents.ts";
 import { untrusted } from "./prompts/crew.ts";
 import { asRecord } from "./publish-values.ts";
-import { caseIdPattern, reporterTitle } from "./report-cases.ts";
+import { reporterTitle } from "./report-cases.ts";
+import { caseDirectory, caseIdPattern } from "./night-paths.ts";
 import type { ReportData } from "./report-data.ts";
 import type { RunLog } from "./run-log.ts";
 import { runTirion } from "./tirion.ts";
@@ -27,7 +28,7 @@ export async function recordReportTitles(data: ReportData, stateDir: string, log
   for (const { id, plainTitle, titleEligible } of [...data.solved, ...data.cold]) {
     signal?.throwIfAborted();
     if (!titleEligible || !plainTitle || data.titledCases.has(id) || !caseIdPattern.test(id)) continue;
-    const dir = join(stateDir, "cases", id);
+    const dir = caseDirectory(stateDir, id);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     log.event({ caseId: id, step: "finish", activity: "work", message: "Reporter started." });
     let title: string | undefined;

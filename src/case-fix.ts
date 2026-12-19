@@ -8,6 +8,7 @@ import { fullSuite, go, regressionName, reproRun, testFailures } from "./crew-go
 import { readJson, writeJson } from "./durable.ts";
 import { newVetFindings, vetFindings } from "./go-vet.ts";
 import { unknownHistory } from "./history.ts";
+import { pathWithin } from "./night-paths.ts";
 import { fixPrompt } from "./prompts/crew.ts";
 import { writeRegression } from "./regression.ts";
 
@@ -37,7 +38,7 @@ async function candidate(ctx: CaseContext, attempt: number): Promise<{ candidate
   const special = changes.some((name) => name.endsWith(".go") && !name.endsWith("_test.go") && Object.hasOwn(after, name)
     && /CASEFILE_BUG:|casefile_repro|TestCasefileRepro/.test(readFileSync(join(checkout, name), "utf8")));
   if (special) return { feedback: "Library code refers to the reproduction directly." };
-  const root = join(options.dir, `candidate-${attempt}`);
+  const root = pathWithin(options.dir, `candidate-${attempt}`);
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { mode: 0o700 });
   const dir = await freshCheckout(state.target.repoDir, state.target.headSha, root, ctx.branch, options.signal);
@@ -72,7 +73,7 @@ export async function fixStep(ctx: CaseContext, attempt: number): Promise<void> 
 async function withCandidate<T>(ctx: CaseContext, name: string, run: (dir: string) => Promise<T>): Promise<T> {
   return ctx.once(name, async () => {
     const candidate = ctx.state.candidate!;
-    const root = join(ctx.options.dir, name);
+    const root = pathWithin(ctx.options.dir, name);
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root, { mode: 0o700 });
     const dir = await freshCheckout(candidate.dir, candidate.sha, root, ctx.branch, ctx.options.signal);
@@ -87,10 +88,13 @@ async function verify(ctx: CaseContext, attempt: number): Promise<string> {
     if (result.verdict.kind !== "good") return `Fixed reproduction check ${i} was ${result.verdict.kind}.\n${result.output}`;
   }
   const baseline = await ctx.options.baseline();
-  const vet = await withCandidate(ctx, `vet-full-${attempt}`, (dir) => go(["vet", "./..."], dir, ctx.options.go));
+  const vet = await withCandidate(ctx, `vet-json-${attempt}`, (dir) => go(["vet", "-json", "./..."], dir, ctx.options.go));
   let newFindings: string[];
   try { newFindings = newVetFindings(baseline.vet, vetFindings(vet)); }
-  catch { return "go vet did not complete with usable output."; }
+  catch (error) {
+    if (!(error instanceof Error)) throw error;
+    return `${ctx.state.target.name}: ${error.message}`;
+  }
   if (newFindings.length) return `New go vet findings:\n${newFindings.slice(0, 30).join("\n")}`;
   const suite = await withCandidate(ctx, `suite-${attempt}`, (dir) => fullSuite(dir, ctx.options.go));
   let failures: string[];
