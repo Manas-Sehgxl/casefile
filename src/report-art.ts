@@ -22,6 +22,7 @@ figcaption,.spaced{margin-top:14px}figcaption{font-size:15px}.failure,pre{paddin
 .ticks .track{border:0}.ticks .track span{transform:translateX(-50%);font:12px var(--mono);white-space:nowrap}.mark{inset-block:3px;background:var(--ink);width:3px;transform:translateX(-50%)}.mark.restart{background:var(--blue);width:5px;border-radius:4px}.markers{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}.key{display:inline-block;width:4px;height:12px;background:var(--ink);margin-right:6px;vertical-align:middle}.key.restart{background:var(--blue);border-radius:4px}
 .dark{background:var(--dark);color:var(--cream)}.dark .in{max-width:1280px;margin:auto;padding:clamp(34px,5vw,74px) clamp(20px,3.4vw,44px)}
 .side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(22px,4vw,60px)}.torn{width:100%;max-width:430px;height:auto}.tear{width:100%;height:34px;margin-bottom:-1px}
+.tear.into-dark{background:var(--dark);fill:var(--paper)}.tear.into-paper{background:var(--paper);fill:var(--dark)}.score-table{overflow-x:auto}
 .rows article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:6px 28px;padding:18px 0;border-top:1px solid #667086}.rows article:first-child{border-top:0;padding-top:0}.rows small{color:#c0c4cf}.rows p{color:#e0ded4;white-space:pre-line}.rows a{color:#c7d3ff}
 .solved details{border-top:1px solid var(--rule)}summary{cursor:pointer}summary.case{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,200px) 22px;gap:14px;padding:17px clamp(20px,3.4vw,44px);list-style:none;align-items:baseline}summary.case::-webkit-details-marker{display:none}summary.case::after{content:"+";font-size:22px;line-height:1}details[open] summary.case::after{content:"−"}summary strong{font-size:20px;font-weight:550}
 .case-facts{display:grid;grid-template-columns:minmax(5em,110px) minmax(0,1fr);gap:6px 14px;padding:0 clamp(20px,3.4vw,44px) 22px}.end{border-bottom:1px solid var(--rule)}.ft{padding-bottom:46px}.ft p+p{margin-top:6px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -42,9 +43,9 @@ export function beetle(sign: string, label: string): string {
 <path d="M98 366q4-26 30-22v58q-28 6-30-18zM382 366q-4-26-30-22v58q28 6 30-18z" fill="#26342e"/></svg>`;
 }
 
-export function tear(top: string, bottom: string): string {
+export function tear(direction: "into-dark" | "into-paper"): string {
   const edge = Array.from({ length: 61 }, (_, i) => `L${i * 24} ${8 + i * 37 % 23}`).join("");
-  return `<svg class="tear" viewBox="0 0 1440 34" preserveAspectRatio="none" aria-hidden="true" style="background:${bottom}"><path d="M0 0${edge}L1440 0z" fill="${top}"/></svg>`;
+  return `<svg class="tear ${direction}" viewBox="0 0 1440 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0${edge}L1440 0z"/></svg>`;
 }
 
 export function coldLettering(): string {
