@@ -5,6 +5,7 @@ import { reportFonts } from "./report-fonts.ts";
 import { duration } from "./report-time.ts";
 import { renderScoreHtml } from "./score-view.ts";
 import type { Outcome } from "./case-state.ts";
+import { modelLabel, refusalMessage } from "./model-choice.ts";
 
 const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const h = (value: string | number): string => String(value).replace(/[&<>"']/g, (char) => entities[char]!);
@@ -100,14 +101,19 @@ function reason(row: ReportCase): string {
   return row.reason ? `<p class="spaced">${text(row.reason)}</p>` : "";
 }
 
-function coldCases(cases: readonly ReportCase[]): string {
+function modelDetails(row: ReportCase, mixedModels?: boolean): string[] {
+  return [...(mixedModels ? [`Model: ${modelLabel(row.model)}`] : []),
+    ...(row.titleRefused ? [`Reporter: ${refusalMessage(row.model)}`] : [])];
+}
+
+function coldCases(cases: readonly ReportCase[], mixedModels?: boolean): string {
   if (!cases.length) return "";
   return `${tear("#e8eeeb", "#232a3b")}<section class="dark" aria-labelledby="cold"><div class="in side">
 <div><h2 id="cold" class="sr">Cold cases</h2>${coldLettering()}</div><div class="rows">${cases.map((row) => `<article id="${h(row.id)}"><div><small class="meta">${h(row.id)}</small>${row.title ? `<h3>${text(row.title)}</h3>` : ""}</div>
-<div><p><strong>${h(row.status)}</strong></p>${reason(row)}<p>${h(row.historyStatus)}</p></div></article>`).join("")}</div></div></section>${tear("#232a3b", "#e8eeeb")}`;
+<div><p><strong>${h(row.status)}</strong></p>${reason(row)}${paras(modelDetails(row, mixedModels))}<p>${h(row.historyStatus)}</p></div></article>`).join("")}</div></div></section>${tear("#232a3b", "#e8eeeb")}`;
 }
 
-function solvedCases(cases: readonly ReportCase[]): string {
+function solvedCases(cases: readonly ReportCase[], mixedModels?: boolean): string {
   if (!cases.length) return "";
   return `<section class="solved rule" aria-labelledby="solved"><div class="pad"><h2 id="solved">Solved</h2></div>
 ${cases.map((row, i) => `<details id="${h(row.id)}"${i === 0 ? " open" : ""}><summary class="case"><span class="meta">${h(row.id)}</span><strong>${text(row.title)}</strong><span class="meta">${h(row.culprit?.sha.slice(0, 7) ?? "")}</span></summary>
@@ -115,7 +121,7 @@ ${facts([["Fix", h(row.status)],
     ...(row.historyStatus ? [["History", h(row.historyStatus)] as const] : []),
     ...(row.plainTitle && row.plainTitle !== row.title ? [["Report", text(row.plainTitle)] as const] : []),
     ...(row.pr ? [["Pull request", link("Open on GitHub", row.pr.url)] as const] : []),
-  ], "case-facts")}</details>`).join("")}</section>`;
+  ], "case-facts")}${paras(modelDetails(row, mixedModels))}</details>`).join("")}</section>`;
 }
 
 export function renderReportHtml(data: ReportData): string {
@@ -125,6 +131,6 @@ export function renderReportHtml(data: ReportData): string {
 <title>${h(data.headline)} · Casefile</title><style>${reportFonts()}${reportStyle}</style></head><body><main>
 <div class="x"><header class="hd"><div class="pad"><h1>${h(data.headline)}</h1></div>${data.date || data.intro.length ? `<div class="pad"><div class="lead">${paras(data.intro)}</div><p class="when">${h(data.date)}</p></div>` : ""}</header></div>
 ${data.evidence ? evidenceSection(data.evidence) : ""}<div class="x">${needs(data.actions)}${timeline(data)}</div>
-${coldCases(data.cold)}<div class="x end">${solvedCases(data.solved)}${data.score ? renderScoreHtml(data.score, h) : ""}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
+${coldCases(data.cold, data.mixedModels)}<div class="x end">${solvedCases(data.solved, data.mixedModels)}${data.score ? renderScoreHtml(data.score, h) : ""}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
 </main></body></html>\n`;
 }

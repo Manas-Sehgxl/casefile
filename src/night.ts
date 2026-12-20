@@ -27,6 +27,8 @@ import { finishNightReport } from "./report.ts";
 import { RunLog } from "./run-log.ts";
 import type { CaseEventDetails, RunEvent } from "./run-log.ts";
 import { TirionError } from "./tirion.ts";
+import { refusalMessage } from "./model-choice.ts";
+import { verifyModel } from "./night-models.ts";
 
 export { prepareNight };
 const minute = 60_000;
@@ -54,12 +56,13 @@ function nextJob(config: NightConfig, log: RunLog): Job | undefined {
     message: `${target.name}: skipped an invalid report file.`,
   })).map((report) => ({ id: `${target.name}-${report.number}`, target, report })));
   jobs.sort((a, b) => Date.parse(a.report.createdAt) - Date.parse(b.report.createdAt) || a.report.number - b.report.number || a.id.localeCompare(b.id));
-  return jobs.find(({ id }) => !readCase(caseDirectory(config.stateDir, id))?.outcome);
+  const job = jobs.find(({ id }) => !readCase(caseDirectory(config.stateDir, id))?.outcome);
+  if (job) return { ...job, model: config.caseModels?.[job.id] ?? config.model };
 }
 
-function describeFailure(error: unknown): string {
+function describeFailure(error: unknown, model: Job["model"]): string {
   if (!(error instanceof TirionError)) return "A required operation failed.";
-  if (error.kind === "refused") return "The model provider refused the request.";
+  if (error.kind === "refused") return refusalMessage(model);
   if (error.kind === "timed_out") return "The model call timed out.";
   if (error.kind === "plan_limit_reached") return "The model plan limit was reached.";
   return "The model call did not complete successfully.";
@@ -78,7 +81,8 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
     logStep(prior.step, "Retrying once after the rest of the backlog (infrastructure error).");
     writeJson(pathWithin(dir, "case.json"), { ...prior, outcome: undefined, reason: undefined, errorKind: undefined, retried: true });
   }
-  const agents = { dir, signal, askMs: config.timeouts.askMs, workMs: config.timeouts.workMs, wait: (ms: number) => sleep(options, ms),
+  const model = prior ? prior.model : job.model;
+  const agents = { dir, model, signal, askMs: config.timeouts.askMs, workMs: config.timeouts.workMs, wait: (ms: number) => sleep(options, ms),
     usage: (id: string, usage: Parameters<RunLog["tokens"]>[3]) => log.tokens(job.id, step(), id, usage),
     note: (message: string, activity: "work" | "waiting") => log.event({ caseId: job.id, step: step(), message, activity }),
   };
@@ -103,13 +107,14 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
     const recovered = readCase(dir);
     const step = recovered?.step ?? "read";
     saved = { ...(recovered ?? { report: job.report, target: job.target, step: "read", reproAttempt: 0, fixAttempt: 0,
-      attempts: [], feedback: "", disputed: false }), outcome: "error",
-      reason: `Case stopped in ${step}: ${describeFailure(error)}`,
+      attempts: [], feedback: "", disputed: false, model }), outcome: "error",
+      reason: `Case stopped in ${step}: ${describeFailure(error, model)}`,
       errorKind: error instanceof TirionError && error.kind === "refused" ? "refused" : "infrastructure",
     };
     writeJson(pathWithin(dir, "case.json"), saved);
-    logStep(saved.step, saved.reason!);
+    if (saved.errorKind !== "refused") logStep(saved.step, saved.reason!);
   }
+  if (saved.errorKind === "refused") logStep(saved.step, saved.reason ?? refusalMessage(model));
   logStep(saved.step, `Outcome: ${saved.outcome}. Tokens: ${log.total(job.id)}.${saved.history?.kind === "culprit" ? ` Culprit: ${saved.history.sha}.` : ""}`);
   console.log(`${job.id}: ${saved.outcome}. Tokens: ${log.total(job.id)}.`);
   return saved;
@@ -129,11 +134,12 @@ function selectJob(config: NightConfig, state: NightState, log: RunLog): Job | u
 }
 
 async function backlog(config: NightConfig, state: NightState, path: string, log: RunLog, options: NightOptions,
-  account: () => number): Promise<void> {
+  account: () => number, checked: Set<string>): Promise<void> {
   let heartbeat = account();
   while (!options.signal?.aborted) {
     const job = selectJob(config, state, log);
     if (job) {
+      if (!state.active && !state.retrying) await verifyModel(job.model, checked, options.signal);
       state.active = job;
       writeJson(path, state);
       const result = await processJob(config, state, job, log, options);
@@ -165,8 +171,7 @@ export async function runNight(config: NightConfig, options: NightOptions = {}):
     configurePrograms(config.executables, ["git", "tar", "podman", "tirion", "gh"]);
     const now = options.now ?? Date.now;
     const path = pathWithin(config.stateDir, "night.json");
-    const { state, resumed, warnings } = await openNight(path, config, now, options);
-    await runOpenedNight(config, options, path, state, resumed, warnings);
+    await runOpenedNight(config, options, path, await openNight(path, config, now, options));
   } finally {
     if (omegaHome === undefined) delete process.env.OMEGA_HOME;
     else process.env.OMEGA_HOME = omegaHome;
@@ -174,8 +179,8 @@ export async function runNight(config: NightConfig, options: NightOptions = {}):
   }
 }
 
-async function runOpenedNight(config: NightConfig, options: NightOptions, path: string, state: NightState,
-  resumed: boolean, warnings: string[]): Promise<void> {
+async function runOpenedNight(config: NightConfig, options: NightOptions, path: string,
+  { state, resumed, warnings, checked }: Awaited<ReturnType<typeof openNight>>): Promise<void> {
   const now = options.now ?? Date.now;
   const nightDir = pathWithin(config.runsDir, state.id);
   const priorMs = state.runningMs ?? 0;
@@ -206,7 +211,7 @@ async function runOpenedNight(config: NightConfig, options: NightOptions, path: 
     if (!log.reporting && log.last?.kind !== "complete") {
       log.event({ kind: "start", step: "night", activity: "work", message: config.publish ? "Publishing enabled." : "Dry run: publishing and gate disabled." });
       for (const message of warnings) log.event({ step: "night", activity: "work", message });
-      try { await backlog(config, state, path, log, options, account); }
+      try { await backlog(config, state, path, log, options, account, checked); }
       catch (error) { if (!options.signal?.aborted) throw error; }
       if (options.signal?.aborted) { log.event({ kind: "stop", step: "night", activity: "work", message: "Stopped; checkpoint kept." }); return; }
     }

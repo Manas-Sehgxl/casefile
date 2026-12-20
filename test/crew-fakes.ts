@@ -27,8 +27,23 @@ const output = (value) => console.log(JSON.stringify(value));
 `;
 
 const tirion = shared + String.raw`
+const provider = process.env.TIRION_BUILD_PROVIDER_PROFILE ?? null;
+const model = process.env.TIRION_BUILD_BASE_MODEL ?? null;
+if (args[0] === 'doctor') {
+  assert.deepEqual(args, ['doctor', '--probe', '--only', 'probe:' + provider, '--no-update-check', '--no-repo-profile', '--json']);
+  appendFileSync(join(__dirname, 'model-checks'), provider + '/' + model + '\n', { flush: true });
+  return output({ data: { checks: [{ name: 'probe:' + provider, status: mode === 'missing-model-sign-in' ? 'warn' : 'ok' }] } });
+}
 const prompt = readFileSync(0, 'utf8');
 const name = prompt.startsWith('Reporter:') ? 'reporter' : prompt.startsWith('Reproducer:') ? 'reproduce' : prompt.startsWith('Fixer:') ? 'fix' : prompt.includes('Independently compare') ? 'challenge' : 'read';
+const worker = name === 'reproduce' || name === 'fix';
+if (provider) {
+  assert.equal(process.env.TIRION_ROUTING_ENABLED, '0');
+  assert.equal(flag('--mode'), 'build');
+  assert.ok(args.includes('--no-subagents'));
+}
+if (!worker) assert.equal(flag('--deny-tool'), '*');
+appendFileSync(join(__dirname, 'model-calls'), JSON.stringify([name, provider, model]) + '\n', { flush: true });
 if (name === 'reporter') appendFileSync(join(__dirname, 'reporter-calls'), 'one\n', { flush: true });
 else count(name);
 const counts = readFileSync(join(__dirname, 'calls'), 'utf8').trim().split('\n');
@@ -51,7 +66,7 @@ if (mode === 'limit' && name === 'read' && attempts === 1) {
 let result = name === 'reporter' ? JSON.stringify({ title: 'The case of the wrong answer' }) : 'done';
 if (name === 'read') result = JSON.stringify({ decision: mode === 'decline' || later ? 'cannot_tell' : 'actionable', reason: 'detail', expected: 'one', actual: 'zero', snippet: '' });
 if (name === 'challenge') result = JSON.stringify({ verdict: mode === 'infra-once' ? 'unsure' : mode === 'disputed' ? 'different_bug' : 'same_bug', reason: 'checked the claimed behavior' });
-if (flag('--mode') === 'build') {
+if (worker) {
   assert.ok(!args.includes('--allow-network'));
   assert.ok(args.includes('web*') && args.includes('mcp*'));
   assert.equal(process.env.GOPROXY, 'off');
@@ -65,7 +80,7 @@ if (flag('--mode') === 'build') {
   }
 }
 const envelope = { session_id: 'fake', exit_classification: 'success', final_text: result, usage: { session: { input_tokens: 3, output_tokens: 2 } } };
-if (flag('--mode') === 'build' && ['happy', 'no-file', 'tamper'].includes(mode)) {
+if (worker && ['happy', 'no-file', 'tamper'].includes(mode)) {
   Object.assign(envelope, { session_id: 'sess_x', exit_code: 1, exit_classification: 'incomplete',
     outcome: { status: 'incomplete', reason: 'recovery_exhausted' }, stop_reason: 'end_turn' });
   process.exitCode = 1;

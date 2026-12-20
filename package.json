@@ -17,7 +17,7 @@
     "status": "node src/night.ts status",
     "report": "node src/report.ts",
     "score": "node src/score.ts",
-    "test": "node --test --test-concurrency=1 test/*.test.ts",
+    "test": "node --test --test-concurrency=2 test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

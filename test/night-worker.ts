@@ -39,4 +39,8 @@ await runNight(config, { fetch: fetcher, now: () => clock,
     },
   }),
   async sleep(ms) { appendFileSync(pathWithin(root, "waits"), `${ms}\n`); clock += ms; },
+}).catch((error: unknown) => {
+  if (mode !== "missing-model-sign-in" || !(error instanceof Error)) throw error;
+  console.error(error.message);
+  process.exitCode = 1;
 });
