@@ -80,7 +80,7 @@ export async function preflightNight(config: NightConfig, fetcher: typeof fetch 
     const visible = await sonarAppVisible(target, repo, row.default_branch, signal);
     if (visible === true) continue;
     const warning = visible === false
-      ? "kong: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository."
+      ? `${target.name}: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.`
       : `${target.name}: warning: could not verify the SonarQube GitHub app on ${repo}.`;
     console.warn(warning);
     onWarning?.(warning);
