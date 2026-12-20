@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, realpathSync, statSync } from "node:fs";
 import { readText } from "./durable.ts";
 import { dirname, resolve } from "node:path";
 import { checkPath, checkSha } from "./history-git.ts";
@@ -77,8 +77,16 @@ function nightDirectories(root: string, row: Record<string, unknown>): Pick<Nigh
     runsDir: confinedDirectory(root, text(row.runsDir ?? "runs", "runsDir")) };
 }
 
-function readConfig(path: string) {
+interface ConfigDocument {
+  root: string;
+  row: Record<string, unknown>;
+}
+
+function readConfig(path: string): ConfigDocument;
+function readConfig(path?: string): ConfigDocument | undefined;
+function readConfig(path?: string): ConfigDocument | undefined {
   const config = resolveNightConfigPath(path);
+  if (config === undefined) return;
   return { root: dirname(config), row: object(JSON.parse(readText(config))) };
 }
 
@@ -87,10 +95,9 @@ export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir"
   return nightDirectories(root, row);
 }
 
-export function loadTargetModuleDirs(path = "casefile.config.json"): Map<string, string> {
-  if (!lstatSync(path, { throwIfNoEntry: false })) return new Map();
-  const { row } = readConfig(path);
-  if (!Array.isArray(row.targets)) return new Map();
+export function loadTargetModuleDirs(path?: string): Map<string, string> {
+  const row = readConfig(path)?.row;
+  if (!Array.isArray(row?.targets)) return new Map();
   return new Map(row.targets.map((value: unknown) => {
     const target = object(value);
     const name = text(target.name, "target name");
@@ -100,10 +107,8 @@ export function loadTargetModuleDirs(path = "casefile.config.json"): Map<string,
 }
 
 export function reportDirectories(config?: string): Pick<NightConfig, "stateDir" | "runsDir"> {
-  if (config !== undefined) return loadNightDirectories(config);
-  const name = "casefile.config.json";
-  if (lstatSync(name, { throwIfNoEntry: false })) return loadNightDirectories(name);
-  return nightDirectories(realpathSync.native(process.cwd()), {});
+  const { root, row } = readConfig(config) ?? { root: realpathSync.native(process.cwd()), row: {} };
+  return nightDirectories(root, row);
 }
 
 function caseModels(value: unknown): Record<string, ModelChoice> {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { loadNightConfig, loadNightDirectories } from "../src/night-config.ts";
+import { loadNightConfig, loadNightDirectories, loadTargetModuleDirs, reportDirectories } from "../src/night-config.ts";
 import { caseDirectory, confinedDirectory, pathWithin } from "../src/night-paths.ts";
 
 async function setup(t: TestContext) {
@@ -60,6 +60,12 @@ function bothReject(path: string, reason: RegExp): void {
   assert.throws(() => loadNightDirectories(path), reason);
 }
 
+function configFileReject(path: string, reason: RegExp): void {
+  bothReject(path, reason);
+  assert.throws(() => loadTargetModuleDirs(path), reason);
+  assert.throws(() => reportDirectories(path), reason);
+}
+
 test("night config refuses files outside the working directory, including through a symlink", async (t) => {
   const { root, outside, write } = await setup(t);
   await write({});
@@ -67,10 +73,29 @@ test("night config refuses files outside the working directory, including throug
   await writeFile(path, "{}");
   const link = join(root, "linked.json");
   await symlink(path, link);
+  await symlink(path, join(root, "casefile.config.json"));
   process.chdir(root);
-  for (const input of [path, "../outside/night.json", link]) {
-    bothReject(input, /must stay inside the current working directory/);
+  const reason = /must stay inside the current working directory/;
+  for (const input of [path, "../outside/night.json", "../outside/missing.json", link]) {
+    configFileReject(input, reason);
   }
+  assert.throws(() => loadTargetModuleDirs(), reason);
+  assert.throws(() => reportDirectories(), reason);
+});
+
+test("optional config loaders fall back only when the default is absent", async (t) => {
+  const { base, root, path, write } = await setup(t);
+  const defaultPath = join(base, "casefile.config.json");
+  assert.deepEqual(loadTargetModuleDirs(), new Map());
+  assert.deepEqual(reportDirectories(), { stateDir: join(base, ".casefile"), runsDir: join(base, "runs") });
+  assert.throws(() => loadTargetModuleDirs(path), { code: "ENOENT" });
+  assert.throws(() => reportDirectories(path), { code: "ENOENT" });
+  await symlink(path, defaultPath);
+  assert.throws(() => loadTargetModuleDirs(), { code: "ENOENT" });
+  assert.throws(() => reportDirectories(), { code: "ENOENT" });
+  await write({ targets: [{ name: "sample", moduleDir: "go/library" }] });
+  assert.deepEqual(loadTargetModuleDirs(), new Map([["sample", "go/library"]]));
+  assert.deepEqual(reportDirectories(), { stateDir: join(root, ".casefile"), runsDir: join(root, "runs") });
 });
 
 test("a matching directory name prefix is not enough for containment", async (t) => {
@@ -112,10 +137,11 @@ test("night config and derived case paths refuse links leading outside", async (
 test("night config requires a regular .json file", async (t) => {
   const { path, root } = await setup(t);
   await mkdir(path);
-  bothReject(path, /regular \.json config file/);
+  configFileReject(path, /regular \.json config file/);
   const text = join(root, "night.txt");
   await writeFile(text, "{}");
-  bothReject(text, /regular \.json config file/);
+  configFileReject(text, /regular \.json config file/);
+  configFileReject("night\n.json", /Invalid filesystem path/);
 });
 
 test("night config uses the real config directory and accepts existing external target roots", async (t) => {
