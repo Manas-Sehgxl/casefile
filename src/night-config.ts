@@ -8,6 +8,7 @@ import type { ModelChoice } from "./model-choice.ts";
 import { repoName } from "./publisher-command.ts";
 import type { Program } from "./programs.ts";
 import type { Report } from "./prompts/crew.ts";
+import { readModuleDir } from "./module-dir.ts";
 
 export interface Target {
   name: string;
@@ -16,6 +17,7 @@ export interface Target {
   githubRepo: string;
   sonarProjectKey: string;
   reportsDir: string;
+  moduleDir?: string;
 }
 
 export interface NightConfig {
@@ -65,8 +67,9 @@ function target(value: unknown, root: string): Target {
   checkSha(headSha);
   const sonarProjectKey = text(row.sonarProjectKey, "Sonar project key");
   if (!/^[A-Za-z0-9_.:-]{1,400}$/.test(sonarProjectKey)) throw new Error("Invalid Sonar project key.");
+  const moduleDir = readModuleDir(row.moduleDir);
   return { name, headSha, sonarProjectKey, githubRepo: repoName(text(row.githubRepo, "GitHub repo")),
-    repoDir: directory(root, row.repoDir), reportsDir: directory(root, row.reportsDir) };
+    repoDir: directory(root, row.repoDir), reportsDir: directory(root, row.reportsDir), ...(moduleDir !== "." && { moduleDir }) };
 }
 
 function nightDirectories(root: string, row: Record<string, unknown>): Pick<NightConfig, "stateDir" | "runsDir"> {
@@ -82,6 +85,18 @@ function readConfig(path: string) {
 export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir" | "runsDir"> {
   const { root, row } = readConfig(path);
   return nightDirectories(root, row);
+}
+
+export function loadTargetModuleDirs(path = "casefile.config.json"): Map<string, string> {
+  if (!lstatSync(path, { throwIfNoEntry: false })) return new Map();
+  const { row } = readConfig(path);
+  if (!Array.isArray(row.targets)) return new Map();
+  return new Map(row.targets.map((value: unknown) => {
+    const target = object(value);
+    const name = text(target.name, "target name");
+    if (/^[a-z][a-z0-9-]{0,31}$/.exec(name)?.[0] !== name) throw new Error("Invalid target name.");
+    return [name, readModuleDir(target.moduleDir)];
+  }));
 }
 
 export function reportDirectories(config?: string): Pick<NightConfig, "stateDir" | "runsDir"> {

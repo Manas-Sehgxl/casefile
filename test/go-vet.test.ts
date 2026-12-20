@@ -42,6 +42,12 @@ test("vet rejects build and analyzer errors even when another package produced J
   assert.throws(() => vetFindings(run(analyzer)), /usable output: could not load facts/);
 });
 
+test("subfolder vet diagnostics use repository-relative paths", () => {
+  const output = analyzed("example.test/a", diagnostic("./a.go:1:1"), diagnostic("/work/go/a.go:2:1"), diagnostic("../lib/b.go:3:1"));
+  assert.deepEqual(vetFindings(run(output), "go").map(({ file, count }) => [file, count]), [["go/a.go", 2], ["lib/b.go", 1]]);
+  assert.throws(() => vetFindings(run("vet: ./a.go:1:3: undefined: absent", 1), "go"), /vet: go\/a.go:1:3/);
+});
+
 test("vet distinguishes a clean run from unusable output", () => {
   assert.deepEqual(vetFindings(run("{}\n{}\n")), []);
   for (const result of [run("{}", 1), run(""), run("{invalid}"), run("{"), run("{}", 0, true), run("[casefile: output truncated]")]) {

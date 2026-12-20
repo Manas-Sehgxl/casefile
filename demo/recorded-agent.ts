@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { durableWrite, writeJson } from "../src/durable.ts";
 import { checkPath } from "../src/history-git.ts";
+import { checkoutModuleDir } from "../src/module-dir.ts";
 import { firstFixMarker, reports } from "./fixture.ts";
 
 const args = process.argv.slice(2);
@@ -11,13 +12,21 @@ if (!args.includes("--result-file") || !isAbsolute(resultFile)) throw new Error(
 const prompt = readFileSync(0, "utf8");
 const report = reports.find(({ title }) => prompt.includes(title));
 
+function workerDir(): string {
+  const moduleDir = /^The Go module is in (\S+)\/\. /.exec(prompt.split("\n", 2)[1] ?? "")?.[1];
+  const dir = checkoutModuleDir(process.cwd(), moduleDir);
+  if (!dir) throw new Error("Missing demo Go module directory.");
+  return dir;
+}
+
 function record(): string {
   if (prompt.startsWith("Reporter:")) return JSON.stringify({ title: report?.title ?? "The demo library" });
   if (!report) throw new Error("No recorded answer for this report.");
   if (!("expr" in report)) return JSON.stringify({ decision: "cannot_tell", reason: "No input or observed result.", expected: "", actual: "", snippet: "" });
   if (prompt.startsWith("Reproducer:")) {
-    mkdirSync("casefile_repro", { mode: 0o700 });
-    durableWrite(join("casefile_repro", "repro_test.go"), `package casefile_repro
+    const dir = join(workerDir(), "casefile_repro");
+    mkdirSync(dir, { mode: 0o700 });
+    durableWrite(join(dir, "repro_test.go"), `package casefile_repro
 
 import (
   "testing"
@@ -33,12 +42,13 @@ func TestCasefileRepro(t *testing.T) {
     return "Recorded reproduction written.";
   }
   if (prompt.startsWith("Fixer:")) {
+    const dir = workerDir();
     if (report === reports[0]) {
       const retry = prompt.includes("Quality gate failed.");
       const implementation = retry ? "return n * 2" : `return n + n // ${firstFixMarker}\n`;
-      durableWrite("arithmetic.go", `package demo\n\nfunc Double(n int) int { ${implementation} }\n`);
+      durableWrite(join(dir, "arithmetic.go"), `package demo\n\nfunc Double(n int) int { ${implementation} }\n`);
     } else {
-      durableWrite("limits.go", "package demo\n\nfunc FloorZero(n int) int {\n\tif n < 0 { return 0 }\n\treturn n\n}\n");
+      durableWrite(join(dir, "limits.go"), "package demo\n\nfunc FloorZero(n int) int {\n\tif n < 0 { return 0 }\n\treturn n\n}\n");
     }
     return "Recorded fix written.";
   }

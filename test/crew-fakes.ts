@@ -70,12 +70,14 @@ if (worker) {
   assert.ok(!args.includes('--allow-network'));
   assert.ok(args.includes('web*') && args.includes('mcp*'));
   assert.equal(process.env.GOPROXY, 'off');
+  const dir = mode === 'submodule' ? 'go' : '.';
   if (name === 'reproduce' && mode !== 'no-file') {
-    mkdirSync('casefile_repro');
-    writeFileSync('casefile_repro/repro_test.go', 'package casefile_repro\nimport "example.invalid/fixture"\nfunc TestCasefileRepro(t *testing.T) { /* CASEFILE_BUG: symptom */ }\n');
+    if (mode === 'submodule') assert.match(prompt, /The Go module is in go\/\. Create go\/casefile_repro\/repro_test\.go/);
+    mkdirSync(join(dir, 'casefile_repro'));
+    writeFileSync(join(dir, 'casefile_repro/repro_test.go'), 'package casefile_repro\nimport "example.invalid/fixture"\nfunc TestCasefileRepro(t *testing.T) { /* CASEFILE_BUG: symptom */ }\n');
   }
   if (name === 'fix') {
-    writeFileSync('library.go', 'package fixture\nconst Bug = false // attempt ' + attempts + '\n');
+    writeFileSync(join(dir, 'library.go'), 'package fixture\nconst Bug = false // attempt ' + attempts + '\n');
     if (mode === 'tamper') writeFileSync('library_test.go', 'package fixture\n// disabled\n');
   }
 }
@@ -92,7 +94,17 @@ output(envelope);
 const podman = shared + String.raw`
 assert.equal(flag('--network'), args.includes('download') ? 'bridge' : 'none');
 if (!args.includes('download')) assert.ok(args.includes('GOPROXY=off'));
-const dir = flag('-v').slice(0, -':/work'.length);
+const repo = flag('-v').slice(0, -':/work'.length);
+const work = mode === 'submodule' ? '/work/go' : '/work';
+assert.equal(flag('-w'), work);
+const dir = join(repo, work.slice('/work'.length));
+if (mode === 'submodule') {
+  assert.match(readFileSync(join(dir, 'go.mod'), 'utf8'), /=> \.\.\/lib\/sibling/);
+  assert.match(readFileSync(join(repo, 'lib/sibling/go.mod'), 'utf8'), /module example.invalid\/sibling/);
+  const revision = /\/\/ (\w+)/.exec(readFileSync(join(repo, 'lib/sibling/go.mod'), 'utf8'))?.[1];
+  if (args.includes('download')) count('sibling:' + revision);
+  if (args.at(-1) === './casefile_repro') assert.match(readFileSync(join(dir, 'casefile_repro/repro_test.go'), 'utf8'), /CASEFILE_BUG:/);
+}
 if (args.includes('download')) {
   const mod = /\/\/ (\w+)/.exec(readFileSync(join(dir, 'go.mod'), 'utf8'))?.[1] ?? 'head';
   const sum = require('node:fs').existsSync(join(dir, 'go.sum')) ? readFileSync(join(dir, 'go.sum'), 'utf8').trim() : '-';
@@ -108,8 +120,8 @@ if (args.includes('vet')) {
   if (library.includes('broken vet build')) {
     console.error('# example.invalid/fixture\n./library.go:3:1: undefined: missing');
     process.exitCode = 1;
-  } else if (mode === 'dry' || mode === 'limit') {
-    const diagnostic = (line) => ({ posn: '/work/library_test.go:' + line + ':3', message: 'old problem' });
+  } else if (mode === 'dry' || mode === 'limit' || mode === 'submodule') {
+    const diagnostic = (line) => ({ posn: (bad ? work + '/' : './') + 'library_test.go:' + line + ':3', message: 'old problem' });
     const findings = [diagnostic(bad ? 10 : 20)];
     if (library.includes('attempt 1')) findings.push(diagnostic(21));
     console.error(JSON.stringify({ 'example.invalid/fixture': { structtag: findings } }, null, '\t'));

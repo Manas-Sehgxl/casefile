@@ -1,3 +1,4 @@
+import { moduleFile } from "../src/module-dir.ts";
 import { pathWithin } from "../src/night-paths.ts";
 import { crewGit } from "../src/crew-checkout.ts";
 import { readJson, writeJson } from "../src/durable.ts";
@@ -10,7 +11,7 @@ import { demoRepo, firstFixMarker } from "./fixture.ts";
 
 interface Draft extends PullRequest { title: string; body: string }
 
-export function localRemote(root: string) {
+export function localRemote(root: string, moduleDir?: string) {
   const remote = pathWithin(root, "remote.git");
   const path = pathWithin(root, "pulls.json");
   const saved = () => readJson<Draft[]>(path) ?? [];
@@ -82,7 +83,7 @@ export function localRemote(root: string) {
       const id = url.searchParams.get("pullRequest") ?? "";
       if (!/^[1-9]\d{0,15}$/.test(id)) throw new Error("Invalid recorded gate pull request.");
       const pr = find({ repo: demoRepo, number: Number(id) });
-      const source = await git(["show", `${await head(pr.branch)}:arithmetic.go`]);
+      const source = await git(["show", `${await head(pr.branch)}:${moduleFile(moduleDir, "arithmetic.go")}`]);
       const failed = source.includes(firstFixMarker);
       const conditions = failed ? [{ status: "ERROR", metricKey: "recorded_first_fix" }] : [];
       return Response.json({ projectStatus: { status: failed ? "ERROR" : "OK", conditions } });

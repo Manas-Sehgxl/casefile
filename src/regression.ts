@@ -2,7 +2,8 @@ import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import type { Snapshot } from "./crew-checkout.ts";
 import { durableWrite, missing } from "./durable.ts";
-import { detectReproModule, goImports, goPackageName, modulePath, renameRepro, rewriteImports } from "./go-source.ts";
+import { checkoutModuleDir, checkoutModulePath, moduleFile } from "./module-dir.ts";
+import { detectReproModule, goImports, goPackageName, renameRepro, rewriteImports } from "./go-source.ts";
 import type { Report } from "./prompts/crew.ts";
 
 export interface Regression { dir: string; name: string }
@@ -52,18 +53,23 @@ function placement(root: string, source: string, mod: string | undefined, origin
   return { dir: "casefile_repro", file: "regression_test.go", pkg: "casefile_repro" };
 }
 
-export function writeRegression(root: string, original: Snapshot, source: string, report: Report): Regression {
+export function writeRegression(root: string, original: Snapshot, source: string, report: Report, moduleDir?: string): Regression {
   if (!Number.isSafeInteger(report.number) || report.number < 1) throw new Error("Invalid report number.");
-  const mod = modulePath(readFileSync(join(root, "go.mod"), "utf8"));
-  const rewritten = mod ? rewriteImports(source, detectReproModule(source, mod), mod) : source;
-  const { dir, file, pkg } = placement(root, rewritten, mod, original, report.number);
+  const mod = checkoutModulePath(root, moduleDir);
+  const work = checkoutModuleDir(root, moduleDir);
+  if (!work || !mod) throw new Error("Checkout has no usable Go module.");
+  const prefix = moduleFile(moduleDir, "");
+  const entries = Object.entries(original).filter(([file]) => file.startsWith(prefix));
+  const local = Object.fromEntries(entries.map(([file, entry]) => [file.slice(prefix.length), entry]));
+  const rewritten = rewriteImports(source, detectReproModule(source, mod), mod);
+  const { dir, file, pkg } = placement(work, rewritten, mod, local, report.number);
   checkTestDir(dir);
-  const path = join(root, dir);
+  const path = join(work, dir);
   if (!exists(path)) mkdirSync(path, { mode: 0o700 });
   if (!lstatSync(path).isDirectory() || exists(join(path, file))) throw new Error("Regression test path is not available.");
   const words = (report.title.match(/[A-Za-z0-9]+/g) ?? []).slice(0, 8);
   const label = words.map((word) => word[0]!.toUpperCase() + word.slice(1)).join("").slice(0, 80);
   const name = `Test${label || "ReportedRegression"}_${report.number}`;
   durableWrite(join(path, file), renameRepro(rewritten, pkg, name));
-  return { dir, name };
+  return { dir: dir === "." ? moduleDir ?? "." : moduleFile(moduleDir, dir), name };
 }

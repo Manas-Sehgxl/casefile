@@ -24,6 +24,21 @@ async function setup(t: TestContext) {
   return { base, root, outside, path, write };
 }
 
+test("night validates module directories without inspecting the live checkout", async (t) => {
+  const { write, path, outside } = await setup(t);
+  const target = { name: "sample", repoDir: outside, reportsDir: outside, githubRepo: "crew/sample", sonarProjectKey: "sample", headSha: "a".repeat(40) };
+  await write({ targets: [target] });
+  const [root] = loadNightConfig(path).targets;
+  await write({ targets: [{ ...target, moduleDir: "." }] });
+  assert.deepEqual(loadNightConfig(path).targets, [root]);
+  await write({ targets: [{ ...target, moduleDir: "go/library-v2" }] });
+  assert.equal(loadNightConfig(path).targets[0]?.moduleDir, "go/library-v2");
+  for (const moduleDir of [null, 42, "", "/go", "../go", "go/..", ".git/go", "go/.hidden", "go/./lib", "C:/go", "go\\lib", "go//lib", "go/", "go\n"]) {
+    await write({ targets: [{ ...target, moduleDir }] });
+    assert.throws(() => loadNightConfig(path), /Invalid moduleDir/);
+  }
+});
+
 test("night validates explicitly selected routes and case ids", async (t) => {
   const { write, path } = await setup(t);
   const model = { provider: "google", model: "gemini-4-neon" };

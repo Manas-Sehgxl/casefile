@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { runGo } from "../src/go-runner.ts";
+import { checkoutModuleDir } from "../src/module-dir.ts";
 
 function recordedFailure(dir: string, reproduction: string): boolean {
   if (reproduction.includes("Double(4)")) return readFileSync(join(dir, "arithmetic.go"), "utf8").includes("n*2 + 1");
@@ -8,8 +9,10 @@ function recordedFailure(dir: string, reproduction: string): boolean {
   throw new Error("No recorded result for this reproduction.");
 }
 
-export const recordedGo: typeof runGo = async (args, { dir, signal, download }) => {
+export const recordedGo: typeof runGo = async (args, { dir: root, moduleDir, signal, download }) => {
   signal?.throwIfAborted();
+  const dir = checkoutModuleDir(root, moduleDir);
+  if (!dir) throw new Error("Missing demo Go module directory.");
   if (download || !["test", "vet"].includes(args[0] ?? "")) throw new Error("Unexpected recorded Go operation.");
   const pkg = "example.invalid/casefile-demo";
   const done = (exitCode: number, ...rows: object[]) => ({

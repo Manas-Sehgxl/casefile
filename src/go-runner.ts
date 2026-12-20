@@ -4,12 +4,15 @@ import { realpath, stat } from "node:fs/promises";
 import { promisify } from "node:util";
 import { checkPath } from "./history-git.ts";
 import { program } from "./programs.ts";
+import { posix } from "node:path";
+import { checkoutModuleDir, readModuleDir } from "./module-dir.ts";
 
 const exec = promisify(execFile);
 const truncation = Buffer.from("\n[casefile: output truncated]\n");
 
 export interface GoRunOptions {
   dir: string;
+  moduleDir?: string;
   cacheDir: string;
   timeoutMs: number;
   cpus?: number;
@@ -93,6 +96,8 @@ export async function runGo(goArgs: readonly string[], options: GoRunOptions): P
   if (!/^[a-z0-9][a-z0-9._:/-]*(?:@[a-z0-9]+:[a-f0-9]+)?$/i.test(image)) throw new Error("Invalid container image.");
   if (!/^[a-z][a-z0-9]*$/.test(goArgs[0] ?? "") || goArgs.some((arg) => arg.includes("\0"))) throw new Error("Invalid Go arguments.");
   const [dir, cache] = await Promise.all([mountDir(options.dir), mountDir(options.cacheDir)]);
+  const moduleDir = readModuleDir(options.moduleDir);
+  if (!checkoutModuleDir(dir, moduleDir)) throw new Error("No regular Go module directory in checkout.");
   signal?.throwIfAborted();
   const podman = program("podman");
   const name = `casefile-${randomUUID()}`;
@@ -105,7 +110,7 @@ export async function runGo(goArgs: readonly string[], options: GoRunOptions): P
   const args = ["run", "--rm", "--network", network ? "bridge" : "none", "--security-opt", "label=disable", "--cap-drop", "all",
     "--security-opt", "no-new-privileges", "--memory", "4g", "--pids-limit", "512", "--cpus", String(cpus),
     "--pull=never", "--timeout", String(Math.ceil(timeoutMs / 1000) + 1), "--name", name,
-    "-v", `${dir}:/work`, ...cacheMount, "-w", "/work", "-e", "GOMODCACHE=/cache/mod",
+    "-v", `${dir}:/work`, ...cacheMount, "-w", posix.join("/work", moduleDir), "-e", "GOMODCACHE=/cache/mod",
     "-e", "GOFLAGS=-mod=mod", "-e", "GOTOOLCHAIN=local", "-e", network ? "GOPROXY=https://proxy.golang.org" : "GOPROXY=off", image, "go", ...goArgs];
   const started = performance.now();
   const capture = outputCapture(maxOutputBytes);

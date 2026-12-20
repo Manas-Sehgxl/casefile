@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { checkPath } from "../src/history-git.ts";
 import { confinedDirectory } from "../src/night-paths.ts";
+import { checkoutModuleDir } from "../src/module-dir.ts";
 
 function mount(args: string[], suffix: string): string {
   const value = args.find((arg, i) => args[i - 1] === "-v" && arg.endsWith(suffix));
@@ -21,7 +22,10 @@ function main(args: string[]): number {
   if (args[0] !== "run" || args[args.indexOf("--network") + 1] !== "none" || go[0] !== "go" || !["vet", "test"].includes(go[1] ?? "")) {
     throw new Error("Only offline Go checks are allowed in the demo.");
   }
-  const dir = mount(args, ":/work");
+  const work = args[args.indexOf("-w") + 1];
+  if (!args.includes("-w") || !work || (work !== "/work" && !work.startsWith("/work/"))) throw new Error("Invalid demo work directory.");
+  const dir = checkoutModuleDir(mount(args, ":/work"), work === "/work" ? "." : work.slice(6));
+  if (!dir) throw new Error("Missing demo Go module directory.");
   const cache = mount(args, ":/cache");
   const executable = process.env.CASEFILE_DEMO_GO;
   if (!executable) throw new Error("No local Go executable configured.");

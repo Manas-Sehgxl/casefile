@@ -2,6 +2,7 @@ import { checkSha, git, releases } from "./history-git.ts";
 import type { Release } from "./history-git.ts";
 import { narrowDag } from "./history-dag.ts";
 import { openJournal } from "./history-journal.ts";
+import { readModuleDir } from "./module-dir.ts";
 import type { Verdict } from "./verdict.ts";
 
 export interface HistoryEvent {
@@ -20,6 +21,7 @@ export interface HistoryOptions {
   repoDir: string;
   headSha: string;
   repro: string;
+  moduleDir?: string;
   run: (sha: string) => Promise<Verdict> | Verdict;
   journalPath: string;
   signal?: AbortSignal;
@@ -109,7 +111,8 @@ export async function findCulprit(options: HistoryOptions): Promise<HistoryResul
   if (typeof repro !== "string" || !repro.trim()) throw new Error("Expected reproduction source.");
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) throw new Error("Invalid release concurrency (expected 1–16).");
   if ((await git(repoDir, ["cat-file", "-t", headSha], signal)).trim() !== "commit") throw new Error("Expected a head commit.");
-  const journal = openJournal(journalPath, repro);
+  const moduleDir = readModuleDir(options.moduleDir);
+  const journal = openJournal(journalPath, moduleDir === "." ? repro : `${moduleDir}\0${repro}`);
   const active = new Map<string, Promise<Verdict>>();
   let steps = 0;
   async function observe(sha: string): Promise<Observation> {

@@ -102,7 +102,7 @@ export async function runDemo(state: string, options: DemoOptions = {}): Promise
         regularDirectory(actual);
       }
       regularDirectory(pathWithin(root, "remote.git"));
-      const remote = localRemote(root);
+      const remote = localRemote(root, config.targets[0]?.moduleDir);
       if (!readJson<{ finished?: boolean }>(pathWithin(config.stateDir, "night.json"))?.finished) {
         await runNight(config, { publisher: () => remote.publisher, fetch: remote.fetch, signal: options.signal,
           goRunner: go ? undefined : recordedGo, pace: options.fast ? undefined : () => delay(2_500, undefined, { signal: options.signal }), onEvent: observe(options.killAt) });

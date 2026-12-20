@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readModuleDir } from "./module-dir.ts";
 import { mkdirSync } from "node:fs";
 import { storeBaseline } from "./crew-go.ts";
 import type { CrewGo } from "./crew-go.ts";
@@ -14,7 +16,9 @@ export function goOptions(config: NightConfig, signal?: AbortSignal): CrewGo {
 }
 
 export function prepPath(config: NightConfig, target: Target): string {
-  return pathWithin(config.stateDir, "prepared", `${target.name}-${target.headSha}.json`);
+  const moduleDir = readModuleDir(target.moduleDir);
+  const suffix = moduleDir === "." ? "" : `-${createHash("sha256").update(moduleDir).digest("hex")}`;
+  return pathWithin(config.stateDir, "prepared", `${target.name}-${target.headSha}${suffix}.json`);
 }
 
 export async function prepareNight(config: NightConfig, signal?: AbortSignal): Promise<void> {
