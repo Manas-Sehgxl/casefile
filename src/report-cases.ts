@@ -53,6 +53,7 @@ export interface ReportCase {
   outcome?: Outcome;
   status: string;
   reason?: string;
+  fixedGateFinding?: string;
   dispute: boolean;
   titleEligible: boolean;
   pr?: { url: string; open: boolean };
@@ -134,6 +135,12 @@ function historyStatus(history: CaseState["history"], found: ReportCase["culprit
   return "";
 }
 
+function fixedGateFinding(state?: CaseState): string | undefined {
+  if (state?.outcome !== "fixed") return;
+  const findings = [...new Set(state.gateFailures?.map(oneLine).filter(Boolean))];
+  if (findings.length) return `SonarQube found ${findings.join("; then ")}. Tirion fixed it, and the later attempt passed.`;
+}
+
 export function loadReportCase(stateDir: string, id: string, title?: string): ReportCase {
   const dir = caseDirectory(stateDir, id);
   let state: CaseState | undefined;
@@ -148,7 +155,7 @@ export function loadReportCase(stateDir: string, id: string, title?: string): Re
   return { id, library: id.slice(0, id.lastIndexOf("-")), title: title ?? plainTitle ?? "", plainTitle, outcome, model: state?.model,
     status: outcome && Object.hasOwn(outcomes, outcome) ? outcomes[outcome] : "Outcome unknown.",
     reason: reason?.trim() ? safeText(reason).trim() : undefined, dispute: outcome === "reproduction_disputed",
-    titleEligible: state?.errorKind !== "refused",
+    titleEligible: state?.errorKind !== "refused", fixedGateFinding: fixedGateFinding(state),
     pr: pullRequest(state?.pr), culprit: found, historyStatus: historyStatus(state?.history, found),
     actual: oneLine(state?.reading?.actual), source: source && safeText(source), failure: findFailure(state?.repro?.output),
     observations: hash ? journalRows(dir, "history.jsonl")?.flatMap((row) => observation(row, hash)) : undefined };

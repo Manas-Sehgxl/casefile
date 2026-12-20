@@ -1,4 +1,6 @@
-import { asRecord } from "./publish-values.ts";
+import { asRecord, checkPrNumber } from "./publish-values.ts";
+import { sonarDetailApi } from "./sonar-detail-api.ts";
+import { componentPath, count, records } from "./sonar-locations.ts";
 
 export interface GateCondition {
   status: string;
@@ -38,15 +40,6 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-function records(value: unknown): Record<string, unknown>[] {
-  if (!Array.isArray(value)) throw new Error("Missing SonarCloud response array.");
-  return value.map((item) => {
-    const row = asRecord(item);
-    if (!row) throw new Error("Invalid SonarCloud response row.");
-    return row;
-  });
-}
-
 function condition(row: Record<string, unknown>): GateCondition {
   const status = text(row.status);
   if (!status) throw new Error("Invalid SonarCloud condition status.");
@@ -57,10 +50,8 @@ function condition(row: Record<string, unknown>): GateCondition {
 }
 
 function issue(row: Record<string, unknown>, projectKey: string): SonarIssue {
-  const component = text(row.component);
-  const prefix = `${projectKey}:`;
-  const path = component?.startsWith(prefix) ? component.slice(prefix.length) : undefined;
-  const line = typeof row.line === "number" && Number.isSafeInteger(row.line) && row.line > 0 ? row.line : undefined;
+  const path = componentPath(row.component, projectKey);
+  const line = count(row.line) || undefined;
   return {
     key: text(row.key), rule: text(row.rule), severity: text(row.severity), type: text(row.type),
     path, line, message: text(row.message),
@@ -95,9 +86,12 @@ export async function checkSonarProject(projectKey: string, fetcher: typeof fetc
 }
 
 export function sonarApi(projectKey: string, pullRequest: number, fetcher: typeof fetch, signal: AbortSignal) {
+  if (!/^[A-Za-z0-9_.:-]{1,400}$/.test(projectKey)) throw new Error("Invalid SonarCloud project key.");
+  checkPrNumber(pullRequest);
   const pr = String(pullRequest);
   const get = sonarGet(fetcher, signal);
   return {
+    ...sonarDetailApi(get, projectKey, pr),
     async analysis(): Promise<{ sha?: string; date?: string; gateStatus?: string } | undefined> {
       const result = await get("project_pull_requests/list", { project: projectKey });
       const matches = records(result.pullRequests).filter((row) => row.key === pr);
@@ -124,8 +118,8 @@ export function sonarApi(projectKey: string, pullRequest: number, fetcher: typeo
         const result = await get("issues/search", {
           componentKeys: projectKey, pullRequest: pr, resolved: "false", p: String(page), ps: String(size),
         });
-        const total = result.total;
-        if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) throw new Error("Invalid SonarCloud issue total.");
+        const total = count(result.total ?? asRecord(result.paging)?.total);
+        if (total === undefined) throw new Error("Invalid SonarCloud issue total.");
         const rows = records(result.issues);
         issues.push(...rows.map((row) => issue(row, projectKey)));
         if (issues.length >= total) return issues;

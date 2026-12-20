@@ -26,7 +26,15 @@ const fetcher: typeof fetch = async (input) => {
   const pushes = readFileSync(pathWithin(root, "calls"), "utf8").split("\n").filter((call) => call === "push").length;
   const status = mode === "gate-retry" && pushes === 1 ? "ERROR" : "OK";
   if (url.pathname.endsWith("/list")) return Response.json({ pullRequests: mode === "gate-unavailable" ? [] : [{ key: "2", commit: { sha: remote.sha } }] });
-  if (url.pathname.endsWith("/project_status")) return Response.json({ projectStatus: { status } });
+  if (url.pathname.endsWith("/project_status")) return Response.json({ projectStatus: { status, conditions: status === "ERROR" ? [
+    { status, metricKey: "new_duplicated_lines_density", actualValue: "5.9", comparator: "GT", errorThreshold: "3" },
+  ] : [] } });
+  if (url.pathname.endsWith("/component_tree")) return Response.json({ paging: { total: 1 }, components: [
+    { key: "fixture:library_test.go", path: "library_test.go", measures: [{ metric: "new_duplicated_lines", period: { value: "31" } }] },
+  ] });
+  if (url.pathname.endsWith("/duplications/show")) return Response.json({ files: { "1": { key: "fixture:library_test.go" } },
+    duplications: [{ blocks: [{ from: 730, size: 31, _ref: "1" }, { from: 700, size: 31, _ref: "1" }] }],
+  });
   return Response.json({ total: 0, issues: [] });
 };
 let clock = Date.parse("2030-01-02T00:00:00Z");

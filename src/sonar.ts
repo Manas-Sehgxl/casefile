@@ -2,8 +2,11 @@ import { waitUntil } from "./night-clock.ts";
 import { checkPrNumber, checkSha, oneLine } from "./publish-values.ts";
 import { sonarApi, SonarRequestError } from "./sonar-api.ts";
 import type { GateCondition, SonarIssue } from "./sonar-api.ts";
+import { decimal } from "./sonar-locations.ts";
+import type { GatePlaces } from "./sonar-locations.ts";
 
 export type { GateCondition, SonarIssue } from "./sonar-api.ts";
+export { formatFindings, summarizeGateFailure } from "./sonar-findings.ts";
 
 const passedGate: unique symbol = Symbol("passedGate");
 const passes = new WeakSet<GatePass>();
@@ -20,8 +23,9 @@ export interface GatePass extends GateDetails {
   readonly [passedGate]: true;
 }
 
-export type GateResult = GatePass | (GateDetails & { readonly status: "failed" })
-  | { readonly status: "unavailable"; readonly reason: string };
+type GateFailure = GateDetails & { readonly status: "failed"; readonly locations?: readonly GatePlaces[] };
+
+export type GateResult = GatePass | GateFailure | { readonly status: "unavailable"; readonly reason: string };
 
 export interface GateCheck {
   readonly headSha: string;
@@ -52,9 +56,55 @@ function verdict(status: GateCheck["status"], details: GateDetails, pullRequest:
   return proof;
 }
 
-type Poll = GateResult | string;
+type Api = ReturnType<typeof sonarApi>;
+type Analysis = NonNullable<Awaited<ReturnType<Api["analysis"]>>>;
+interface ConfirmedFailure { failure: GateFailure; analysis: Analysis }
+type Inspection = GateResult | ConfirmedFailure;
 
-async function inspect(api: ReturnType<typeof sonarApi>, options: GateOptions, signal: AbortSignal): Promise<Poll> {
+function sameAnalysis(before: Analysis, after?: Analysis): boolean {
+  return !!after && after.sha === before.sha && after.date === before.date && after.gateStatus === before.gateStatus;
+}
+
+function locations(api: Api, conditions: readonly GateCondition[]): Promise<GatePlaces | undefined>[] {
+  const metrics = new Map(conditions.filter(({ status }) => status === "ERROR").map((row) => [row.metricKey, row]));
+  return [...metrics].flatMap(([key, condition]) => {
+    if (!key) return [];
+    if (/^(new_)?duplicated_(lines(_density)?|blocks|files)$/.test(key)) return [api.duplication(key).catch(() => undefined)];
+    if (/^(new_)?security_(hotspots(_reviewed)?|review_rating)$/.test(key)) return [api.hotspots(key).catch(() => undefined)];
+    if (/^(new_)?((line|branch)_)?coverage$/.test(key) && decimal(condition.actualValue) !== undefined) {
+      return [api.coverage(key).catch(() => undefined)];
+    }
+    return [];
+  });
+}
+
+async function readFindings(api: Api, { failure, analysis }: ConfirmedFailure): Promise<GateFailure> {
+  const [issues, ...groups] = await Promise.all([api.issues().catch(() => []), ...locations(api, failure.conditions)] as const);
+  const findings = groups.filter((group): group is GatePlaces => group !== undefined && group.total > 0);
+  if (!(issues.length || findings.length) || !sameAnalysis(analysis, await api.analysis())) return failure;
+  return { ...failure, issues, locations: findings };
+}
+
+async function enrich(options: GateOptions, confirmed: ConfirmedFailure, gateSignal: AbortSignal): Promise<GateFailure> {
+  const budget = new AbortController();
+  const timer = setTimeout(() => budget.abort(), 5_000);
+  const signal = AbortSignal.any([gateSignal, budget.signal]);
+  const { failure } = confirmed;
+  const abort = Promise.withResolvers<GateFailure>();
+  const onAbort = () => abort.resolve(failure);
+  try {
+    if (signal.aborted) return failure;
+    signal.addEventListener("abort", onAbort, { once: true });
+    const api = sonarApi(options.projectKey, options.pullRequest, options.fetch ?? fetch, signal);
+    return await Promise.race([abort.promise, readFindings(api, confirmed).catch(() => failure)]);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+    budget.abort();
+  }
+}
+
+async function inspect(api: Api, options: GateOptions, signal: AbortSignal): Promise<Inspection | string> {
   const { headSha, pullRequest } = options;
   const analysis = await api.analysis();
   if (!analysis) return "No SonarCloud analysis for this pull request yet.";
@@ -70,15 +120,13 @@ async function inspect(api: ReturnType<typeof sonarApi>, options: GateOptions, s
   const { status, conditions } = await api.status();
   if (status !== "OK" && status !== "ERROR") return "SonarCloud has no quality gate verdict yet.";
   if (analysis.gateStatus !== undefined && analysis.gateStatus !== status) return "SonarCloud verdicts do not agree yet.";
-  const issues = await api.issues();
-  const confirmed = await api.analysis();
-  if (confirmed?.sha !== headSha || confirmed.date !== analysis.date || confirmed.gateStatus !== analysis.gateStatus) {
-    return "SonarCloud analysis changed while reading findings.";
-  }
-  return verdict(status === "OK" ? "passed" : "failed", { headSha, conditions, issues }, pullRequest);
+  const issues = status === "OK" ? await api.issues() : [];
+  if (!sameAnalysis(analysis, await api.analysis())) return "SonarCloud analysis changed while reading the gate.";
+  if (status === "ERROR") return { failure: { status: "failed", headSha, conditions, issues }, analysis };
+  return verdict("passed", { headSha, conditions, issues }, pullRequest);
 }
 
-async function poll(options: GateOptions, signal: AbortSignal, note: (reason: string) => void): Promise<GateResult> {
+async function poll(options: GateOptions, signal: AbortSignal, note: (reason: string) => void): Promise<Inspection> {
   const api = sonarApi(options.projectKey, options.pullRequest, options.fetch ?? fetch, signal);
   let failures = 0;
   while (true) {
@@ -138,7 +186,10 @@ export async function waitForGate(options: GateOptions): Promise<GateResult> {
       signal.addEventListener("abort", onAbort, { once: true });
     });
     const result = await Promise.race([stopped, poll({ ...options, onActivity }, signal, (message) => { reason = message; })]);
-    return signal.aborted || Date.now() >= deadline ? unavailable() : result;
+    if (signal.aborted || Date.now() >= deadline) return unavailable();
+    if (!("failure" in result)) return result;
+    const failure = await enrich(options, result, signal);
+    return options.signal?.aborted ? unavailable() : failure;
   } finally {
     clearInterval(heartbeat);
     if (onAbort) signal.removeEventListener("abort", onAbort);
@@ -146,18 +197,3 @@ export async function waitForGate(options: GateOptions): Promise<GateResult> {
   }
 }
 
-export function formatFindings(result: GateResult): string {
-  if (result.status === "unavailable") return `Quality gate unavailable: ${oneLine(result.reason)}`;
-  const conditions = result.conditions.filter(({ status }) => status === "ERROR").slice(0, 10).map((row) => {
-    const values = [row.actualValue, row.comparator, row.errorThreshold].filter(Boolean).join(" ");
-    return `- ${oneLine(row.metricKey ?? "Unknown metric")}${values ? `: ${oneLine(values)}` : ""}`;
-  });
-  const issues = result.issues.slice(0, 15).map((row) => {
-    const path = oneLine(row.path ?? "Unknown file");
-    return `- ${path}${row.line ? `:${row.line}` : ""} ${oneLine(row.rule ?? "Unknown rule")}: ${oneLine(row.message ?? "")}`;
-  });
-  const remaining = result.issues.length - issues.length;
-  return [
-    `Quality gate ${result.status}.`, ...conditions, ...issues, ...(remaining > 0 ? [`- ${remaining} more issues.`] : []),
-  ].join("\n");
-}

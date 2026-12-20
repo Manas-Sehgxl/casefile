@@ -39,6 +39,7 @@ export interface CaseState {
   candidate?: Candidate;
   verified?: boolean;
   gatePassed?: boolean;
+  gateFailures?: string[];
   pr?: PullRequest;
   attempts: string[];
   feedback: string;

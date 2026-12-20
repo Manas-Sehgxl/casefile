@@ -90,6 +90,7 @@ test("collects all issue pages and formats failures without terminal controls", 
         { status: "ERROR", metricKey: "coverage", comparator: "LT", actualValue: "60", errorThreshold: "80" },
       ] } });
     }
+    if (path.endsWith("/component_tree")) return Response.json({ paging: { total: 0 }, components: [] });
     assert.equal(query.get("resolved"), "false");
     assert.equal(query.get("componentKeys"), defaults.projectKey);
     const page = query.get("p") ?? "";

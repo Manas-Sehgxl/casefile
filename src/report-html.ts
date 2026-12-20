@@ -118,6 +118,7 @@ function solvedCases(cases: readonly ReportCase[], mixedModels?: boolean): strin
   return `<section class="solved rule" aria-labelledby="solved"><div class="pad"><h2 id="solved">Solved</h2></div>
 ${cases.map((row, i) => `<details id="${h(row.id)}"${i === 0 ? " open" : ""}><summary class="case"><span class="meta">${h(row.id)}</span><strong>${text(row.title)}</strong><span class="meta">${h(row.culprit?.sha.slice(0, 7) ?? "")}</span></summary>
 ${facts([["Fix", h(row.status)],
+    ...(row.fixedGateFinding ? [["SonarQube", h(row.fixedGateFinding)] as const] : []),
     ...(row.historyStatus ? [["History", h(row.historyStatus)] as const] : []),
     ...(row.plainTitle && row.plainTitle !== row.title ? [["Report", text(row.plainTitle)] as const] : []),
     ...(row.pr ? [["Pull request", link("Open on GitHub", row.pr.url)] as const] : []),
