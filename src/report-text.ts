@@ -2,6 +2,7 @@ import type { ReportCase } from "./report-cases.ts";
 import type { ReportAction, ReportData } from "./report-data.ts";
 import { renderScoreMarkdown } from "./score-view.ts";
 import { duration } from "./report-time.ts";
+import { modelLabel, refusalMessage } from "./model-choice.ts";
 
 const md = (value: string): string => value.replace(/[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g, (char) => `&#${char.charCodeAt(0)};`);
 const paragraph = (value: string): string => md(value).replace(/\s+/g, (space) => space.includes("\n") ? "\n> " : space);
@@ -14,8 +15,10 @@ function code(value: string): string {
   return `${fence}\n${value}\n${fence}`;
 }
 
-function caseText(row: ReportCase): string {
+function caseText(row: ReportCase, mixedModels?: boolean): string {
   return [`### ${md(row.id)}${row.title ? ` · ${md(row.title)}` : ""}`, md(row.status),
+    mixedModels ? md(`Model: ${modelLabel(row.model)}`) : "",
+    row.titleRefused ? md(`Reporter: ${refusalMessage(row.model)}`) : "",
     row.reason ? `> ${paragraph(row.reason)}` : "", md(row.historyStatus), row.pr ? `[Pull request](${row.pr.url})` : "",
     row.outcome === "fixed" && row.failure ? code(row.failure.line) : "",
   ].filter(Boolean).join("\n\n");
@@ -33,8 +36,8 @@ export function renderReportMarkdown(data: ReportData): string {
   return [`# ${md(data.headline)}`, md(data.date), ...data.intro.map(md), evidence,
     ...(data.actions.length ? ["## Needs you", data.actions.map(action).join("\n")] : []),
     ...(t.ticks.length ? ["## The night, hour by hour", md(`Local time · ${t.zone}`), "See report.html for the chart.", ...t.marks.map(({ label }) => md(label))] : []),
-    ...(data.cold.length ? ["## Cold cases", ...data.cold.map(caseText)] : []),
-    ...(data.solved.length ? ["## Solved", ...data.solved.map(caseText)] : []),
+    ...(data.cold.length ? ["## Cold cases", ...data.cold.map((row) => caseText(row, data.mixedModels))] : []),
+    ...(data.solved.length ? ["## Solved", ...data.solved.map((row) => caseText(row, data.mixedModels))] : []),
     data.score && renderScoreMarkdown(data.score, md), ...data.closing.map(md), ...data.notes.map(md),
   ].filter(Boolean).join("\n\n") + "\n";
 }

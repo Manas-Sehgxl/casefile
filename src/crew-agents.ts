@@ -1,15 +1,17 @@
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FileSubagentSessionStore, LocalSandbox, SubagentSupervisor, runAgent } from "@future-agi/omega-core";
+import { runAgent } from "@future-agi/omega-core";
 import { missing, readJson, writeJson } from "./durable.ts";
-import { program } from "./programs.ts";
+import { runCaseModel } from "./model-launch.ts";
+import type { ModelChoice } from "./model-choice.ts";
 import { reader, skeptic, untrusted } from "./prompts/crew.ts";
-import { TirionError, readTirionResult, runTirion, tirionArgs, tirionEnv } from "./tirion.ts";
+import { TirionError, readTirionResult } from "./tirion.ts";
 import type { TirionOptions, TirionResult, TirionUsage } from "./tirion.ts";
 import { createTirionModel } from "./tirion-model.ts";
 
 export interface AgentOptions {
   dir: string;
+  model?: ModelChoice;
   askMs: number;
   workMs: number;
   signal?: AbortSignal;
@@ -118,7 +120,7 @@ export async function journaledResult(
 
 async function ask(options: AgentOptions, id: string, instructions: string, data: unknown, schema: Record<string, unknown>): Promise<string> {
   const model = createTirionModel({ schema, timeoutMs: options.askMs, run: (prompt, input) => journaledResult(
-    options, id, "ask", (_dir, resultFile) => runTirion(prompt, { ...input, resultFile, signal: options.signal }),
+    options, id, "ask", (dir, resultFile) => runCaseModel(prompt, { ...input, resultFile, signal: options.signal }, dir, id, options.model),
   ) });
   const result = await retryAgent(options, () => runAgent({ name: id === "read" ? "Reader" : "Skeptic", instructions, model: model.id, tools: [] },
     untrusted(data), { providers: [model] }));
@@ -147,20 +149,8 @@ export async function runWorker(
     writeJson(checkoutFile, checkout);
     const goCache = join(dir, "build");
     mkdirSync(goCache);
-    const input: TirionOptions = { cwd: checkout, mode: "build", timeoutMs: options.workMs, resultFile, goCache };
-    const supervisor = new SubagentSupervisor({ store: new FileSubagentSessionStore(join(dir, "sessions.json")) });
-    try {
-      const session = await supervisor.start({ task, stdin: task, signal: options.signal,
-        sandbox: new LocalSandbox({ mode: "local", root: checkout, inheritEnv: false }),
-        profile: { id, name: id.startsWith("fix") ? "Fixer" : "Reproducer", runtime: "code-agent", command: program("tirion"),
-          args: tirionArgs(input), env: tirionEnv(goCache), cwd: checkout, timeoutMs: options.workMs },
-      });
-      const finished = (await supervisor.wait(session.id)).result;
-      options.signal?.throwIfAborted();
-      if (!finished) throw new TirionError("failure", "The worker did not return a result.");
-      if (finished.timedOut) throw new TirionError("timed_out", "The worker timed out.");
-      return readTirionResult(finished.stdout, finished.stderr, finished.exitCode, null, finished.durationMs, "build");
-    } finally { supervisor.dispose(); }
+    const input: TirionOptions = { cwd: checkout, mode: "build", timeoutMs: options.workMs, resultFile, goCache, signal: options.signal };
+    return runCaseModel(task, input, dir, id, options.model);
   }));
   const checkout = readJson<string>(checkoutFile);
   if (!checkout) throw new Error("Missing worker checkout.");

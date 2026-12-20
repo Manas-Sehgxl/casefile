@@ -11,6 +11,7 @@ import { checkBranch } from "./publisher-command.ts";
 import type { Regression } from "./regression.ts";
 import type { Verdict } from "./verdict.ts";
 import type { CaseEventDetails } from "./run-log.ts";
+import type { ModelChoice } from "./model-choice.ts";
 
 export type Step = "read" | "reproduce" | "challenge" | "history" | "fix" | "verify" | "gate" | "finish";
 export type Outcome = "fixed" | "fix_unchecked" | "fix_failed" | "gate_unavailable" | "cannot_tell" | "not_reproduced" | "reproduction_disputed" | "error";
@@ -19,6 +20,7 @@ export interface Candidate { dir: string; sha: string; changes: string[]; regres
 export interface CaseState {
   report: Report;
   target: Target;
+  model?: ModelChoice;
   step: Step;
   outcome?: Outcome;
   reason?: string;
@@ -72,7 +74,7 @@ export class CaseContext {
     this.branch = saved?.branch ?? (saved ? `casefile/${options.id}` : `casefile/${options.nightId}/${options.id}`);
     checkBranch(this.branch);
     this.state = saved ?? {
-      target: options.target, report: options.report, step: "read", reproAttempt: 0, fixAttempt: 0, disputed: false, attempts: [], feedback: "",
+      target: options.target, report: options.report, model: options.agents.model, step: "read", reproAttempt: 0, fixAttempt: 0, disputed: false, attempts: [], feedback: "",
     };
     this.state.branch = this.branch;
     if (this.state.target.headSha !== options.target.headSha) throw new Error("Case target head changed while the case is active.");

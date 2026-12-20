@@ -22,6 +22,7 @@ export interface RunEvent extends CaseEventDetails {
   kind?: "start" | "restart" | "stop" | "reporting" | "complete" | "title" | "sleep";
   sleepMs?: number;
   title?: string;
+  titleRefused?: boolean;
 }
 
 function line(event: RunEvent): string {

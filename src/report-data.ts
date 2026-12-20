@@ -1,5 +1,6 @@
 import { checkPath } from "./history-git.ts";
 import { asRecord } from "./publish-values.ts";
+import { modelLabel } from "./model-choice.ts";
 import { caseIdPattern, isSha, journalRows, loadReportCase, reporterTitle, verdictLabel } from "./report-cases.ts";
 import type { ReportCase, ReportObservation } from "./report-cases.ts";
 import { buildTimeline, duration } from "./report-time.ts";
@@ -32,6 +33,7 @@ export interface ReportData {
   cold: ReportCase[];
   actions: ReportAction[];
   titledCases: ReadonlySet<string>;
+  mixedModels?: boolean;
   evidence?: ReportEvidence;
   timeline: ReportTimeline;
   closing: string[];
@@ -59,14 +61,16 @@ function readEvents(dir: string): RunEvent[] | undefined {
 function recordedCases(events: readonly RunEvent[], stateDir: string) {
   const ids = new Map<string, string | undefined>();
   const titledCases = new Set<string>();
+  const refusedTitles = new Set<string>();
   for (const event of events) {
     if (!event.caseId) continue;
     if (!ids.has(event.caseId)) ids.set(event.caseId, undefined);
     if (event.kind !== "title") continue;
     titledCases.add(event.caseId);
+    if (event.titleRefused === true) refusedTitles.add(event.caseId);
     ids.set(event.caseId, reporterTitle(event.title));
   }
-  return { cases: [...ids].map(([id, title]) => loadReportCase(stateDir, id, title)), titledCases };
+  return { cases: [...ids].map(([id, title]) => ({ ...loadReportCase(stateDir, id, title), titleRefused: refusedTitles.has(id) })), titledCases };
 }
 
 function windowFor(window: unknown, positions: ReadonlyMap<string, number>): EvidenceRow["window"] {
@@ -153,7 +157,16 @@ function tokens(events: readonly RunEvent[]): string | undefined {
     const n = totals.get(field);
     return n ? [`${partial.has(field) ? "at least " : ""}${n.toLocaleString("en-US")} ${field.replace("Tokens", "")}`] : [];
   });
-  return labels.length ? `AI usage in tokens: ${labels.join(", ")}.` : undefined;
+  return labels.length ? labels.join(", ") : undefined;
+}
+
+function usageByModel(cases: ReportCase[], events: readonly RunEvent[]): Map<string, RunEvent[]> {
+  const labels = new Map(cases.map(({ id, model }) => [id, modelLabel(model)]));
+  const groups = new Map([...labels.values()].map((label) => [label, [] as RunEvent[]]));
+  for (const event of events) {
+    if (event.caseId && event.call) groups.get(labels.get(event.caseId) ?? "")?.push(event);
+  }
+  return groups;
 }
 
 function opening(cases: ReportCase[], actions: ReportAction[]): string[] {
@@ -197,10 +210,15 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   const date = events[0] ? `Night of ${formatter.format(Date.parse(events[0].at))}` : "";
   const timeline = buildTimeline(events);
   const usage = tokens(events);
+  const groups = usageByModel(cases, events);
+  const mixedModels = groups.size > 1;
+  const modelTotals = mixedModels ? [...groups].map(([label, rows]) => `${label} tokens: ${tokens(rows) ?? "not recorded"}.`) : [];
   const closing = [timeline.work ? `The crew worked for ${duration(timeline.work)}.` : "",
     timeline.waiting ? `It waited for ${duration(timeline.waiting)}.` : "",
-    timeline.sleep ? `The computer slept for ${duration(timeline.sleep)}.` : "", usage ?? ""].filter(Boolean);
+    timeline.sleep ? `The computer slept for ${duration(timeline.sleep)}.` : "", usage ? `AI usage in tokens: ${usage}.` : "",
+    ...modelTotals,
+  ].filter(Boolean);
   const evidence = makeEvidence(solved, events);
   const notes = recordNote(journal, cases, timeline, evidence);
-  return { headline, date, intro: opening(cases, actions), counts, solved, cold, actions, titledCases, evidence, timeline, closing, notes };
+  return { headline, date, intro: opening(cases, actions), counts, solved, cold, actions, titledCases, mixedModels, evidence, timeline, closing, notes };
 }

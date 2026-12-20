@@ -17,12 +17,28 @@ async function setup(t: TestContext) {
   const outside = join(base, "outside");
   await Promise.all([mkdir(root), mkdir(outside)]);
   const path = join(root, "night.json");
-  const write = (directories: Record<string, string>) => writeFile(path, JSON.stringify({
+  const write = (directories: Record<string, unknown>) => writeFile(path, JSON.stringify({
     targets: [{ name: "sample", repoDir: "../outside", reportsDir: "../outside", githubRepo: "crew/sample",
       sonarProjectKey: "sample", headSha: "a".repeat(40) }], publish: false, ...directories,
   }));
   return { base, root, outside, path, write };
 }
+
+test("night validates explicitly selected routes and case ids", async (t) => {
+  const { write, path } = await setup(t);
+  const model = { provider: "google", model: "gemini-4-neon" };
+  await write({ model, caseModels: { "sample-1": model } });
+  assert.deepEqual(loadNightConfig(path).caseModels, { "sample-1": model });
+  for (const invalid of [null, [], { ...model, model: "hello world" }, { ...model, model: "x".repeat(81) },
+    { ...model, provider: "--help" }, { ...model, provider: "../google" }, { ...model, model: "neon\n" }, { ...model, extra: true }]) {
+    await write({ model: invalid });
+    assert.throws(() => loadNightConfig(path), /short plain names/);
+    await write({ caseModels: { "sample-1": invalid } });
+    assert.throws(() => loadNightConfig(path), /short plain names/);
+  }
+  await write({ caseModels: { "../sample-1": model } });
+  assert.throws(() => loadNightConfig(path), /Invalid case id/);
+});
 
 function bothReject(path: string, reason: RegExp): void {
   assert.throws(() => loadNightConfig(path), reason);

@@ -2,7 +2,9 @@ import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { readText } from "./durable.ts";
 import { dirname, resolve } from "node:path";
 import { checkPath, checkSha } from "./history-git.ts";
-import { confinedDirectory, pathWithin, resolveNightConfigPath } from "./night-paths.ts";
+import { caseIdPattern, confinedDirectory, pathWithin, resolveNightConfigPath } from "./night-paths.ts";
+import { readModelChoice } from "./model-choice.ts";
+import type { ModelChoice } from "./model-choice.ts";
 import { repoName } from "./publisher-command.ts";
 import type { Program } from "./programs.ts";
 import type { Report } from "./prompts/crew.ts";
@@ -24,6 +26,8 @@ export interface NightConfig {
   concurrency: number;
   timeouts: { askMs: number; workMs: number; goMs: number; gateMs: number; pollMs: number };
   publish: boolean;
+  model?: ModelChoice;
+  caseModels?: Record<string, ModelChoice>;
   executables: Partial<Record<Program, string>>;
 }
 
@@ -87,6 +91,13 @@ export function reportDirectories(config?: string): Pick<NightConfig, "stateDir"
   return nightDirectories(realpathSync.native(process.cwd()), {});
 }
 
+function caseModels(value: unknown): Record<string, ModelChoice> {
+  return Object.fromEntries(Object.entries(object(value)).map(([id, model]) => {
+    if (caseIdPattern.exec(id)?.[0] !== id) throw new Error("Invalid case id in caseModels.");
+    return [id, readModelChoice(model)];
+  }));
+}
+
 export function loadNightConfig(path: string): NightConfig {
   const { root, row } = readConfig(path);
   if (!Array.isArray(row.targets) || !row.targets.length) throw new Error("Expected at least one target.");
@@ -101,6 +112,8 @@ export function loadNightConfig(path: string): NightConfig {
     if (overrides[key] !== undefined) executables[key] = text(overrides[key], "executable");
   }
   return { targets, executables, publish: row.publish, ...nightDirectories(root, row),
+    ...(row.model !== undefined && { model: readModelChoice(row.model) }),
+    ...(row.caseModels !== undefined && { caseModels: caseModels(row.caseModels) }),
     minHours: number(row.minHours ?? 0, "minHours", 0, 168, false),
     concurrency: number(row.concurrency ?? 3, "concurrency", 1, 16),
     timeouts: { askMs: timer("askMs", 180_000), workMs: timer("workMs", 900_000),

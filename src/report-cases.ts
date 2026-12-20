@@ -4,6 +4,7 @@ import type { CaseState, Outcome } from "./case-state.ts";
 import { missing, readText } from "./durable.ts";
 import { caseDirectory, pathWithin } from "./night-paths.ts";
 import { unknownHistory } from "./history.ts";
+import type { ModelChoice } from "./model-choice.ts";
 import { asRecord, checkPrNumber } from "./publish-values.ts";
 import { repoName } from "./publisher-command.ts";
 import type { Verdict } from "./verdict.ts";
@@ -47,6 +48,8 @@ export interface ReportCase {
   id: string;
   title: string;
   plainTitle?: string;
+  model?: ModelChoice;
+  titleRefused?: boolean;
   outcome?: Outcome;
   status: string;
   reason?: string;
@@ -142,7 +145,7 @@ export function loadReportCase(stateDir: string, id: string, title?: string): Re
   const source = state?.repro?.source;
   const hash = source && createHash("sha256").update(source).digest("hex");
   const found = culprit(state?.history, state?.target?.githubRepo);
-  return { id, library: id.slice(0, id.lastIndexOf("-")), title: title ?? plainTitle ?? "", plainTitle, outcome,
+  return { id, library: id.slice(0, id.lastIndexOf("-")), title: title ?? plainTitle ?? "", plainTitle, outcome, model: state?.model,
     status: outcome && Object.hasOwn(outcomes, outcome) ? outcomes[outcome] : "Outcome unknown.",
     reason: reason?.trim() ? safeText(reason).trim() : undefined, dispute: outcome === "reproduction_disputed",
     titleEligible: state?.errorKind !== "refused",
