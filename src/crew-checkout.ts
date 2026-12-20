@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { durableWrite } from "./durable.ts";
 import { checkPath, checkSha } from "./history-git.ts";
 import { program } from "./programs.ts";
+import { checkoutModuleDir, moduleFile } from "./module-dir.ts";
 import { checkBranch, repoName } from "./publisher-command.ts";
 
 const exec = promisify(execFile);
@@ -72,9 +73,10 @@ function protectedFile(name: string, exists: boolean): boolean {
     || name === reproFile || (exists && /_test\.go$/i.test(name));
 }
 
-export function fixChanges(before: Snapshot, after: Snapshot): string[] {
+export function fixChanges(before: Snapshot, after: Snapshot, moduleDir?: string): string[] {
   const changes = differences(before, after);
-  if (changes.some((name) => protectedFile(name, Object.hasOwn(before, name)))) throw new Error("Fix changed protected files.");
+  const repro = moduleFile(moduleDir, reproFile);
+  if (changes.some((name) => name === repro || protectedFile(name, Object.hasOwn(before, name)))) throw new Error("Fix changed protected files.");
   if (changes.some((name) => (Object.hasOwn(after, name) && !after[name]!.file) || (Object.hasOwn(before, name) && !before[name]!.file))) {
     throw new Error("Fix changed a symbolic link.");
   }
@@ -84,23 +86,26 @@ export function fixChanges(before: Snapshot, after: Snapshot): string[] {
 
 export class ReproContractError extends Error {}
 
-export function readRepro(dir: string, before: Snapshot): string {
+export function readRepro(dir: string, before: Snapshot, moduleDir?: string): string {
+  const file = moduleFile(moduleDir, reproFile);
   const after = snapshot(dir);
   const changes = differences(before, after);
-  if (changes.some((name) => name !== reproFile || Object.hasOwn(before, name))) {
+  if (changes.some((name) => name !== file || Object.hasOwn(before, name))) {
     throw new ReproContractError("Reproducer changed a protected file.");
   }
-  if (!changes.length || !after[reproFile]?.file) throw new ReproContractError("Reproducer did not create a valid test file.");
-  const source = readFileSync(join(dir, reproFile), "utf8");
+  if (!changes.length || !after[file]?.file) throw new ReproContractError("Reproducer did not create a valid test file.");
+  const source = readFileSync(join(dir, file), "utf8");
   if (source.length > 32_000 || !/^package\s+casefile_repro\b/m.test(source) || !/^func\s+TestCasefileRepro\s*\(/m.test(source) || !source.includes("CASEFILE_BUG:")) {
     throw new ReproContractError("Reproduction does not meet the test contract.");
   }
   return source;
 }
 
-export function installRepro(dir: string, source: string): void {
-  mkdirSync(join(dir, "casefile_repro"), { mode: 0o700 });
-  durableWrite(join(dir, reproFile), source);
+export function installRepro(dir: string, source: string, moduleDir?: string): void {
+  const root = checkoutModuleDir(dir, moduleDir);
+  if (!root) throw new Error("No regular Go module directory in checkout.");
+  mkdirSync(join(root, "casefile_repro"), { mode: 0o700 });
+  durableWrite(join(root, reproFile), source);
 }
 
 export function copyFix(source: string, target: string, changes: string[], after: Snapshot): void {

@@ -165,8 +165,8 @@ test("hostile titles, failure reasons and links stay inert", (t) => {
 test("CLI rebuilds offline and reports missing values without guessing", (t) => {
   const f = setup(t);
   const entry = fileURLToPath(new URL("../src/report.ts", import.meta.url));
-  const config = join(f.root, "report.json");
-  writeFileSync(config, JSON.stringify({ runsDir: "runs", stateDir: "state", targets: [{ repoDir: "no checkout" }] }));
+  const config = "report.json";
+  writeFileSync(join(f.root, config), JSON.stringify({ runsDir: "runs", stateDir: "state", targets: [{ repoDir: "no checkout" }] }));
   const args = [entry, night, "--config", config];
   const result = execFileSync(process.execPath, args, { cwd: f.root, encoding: "utf8" });
   assert.match(result, /Wrote/);

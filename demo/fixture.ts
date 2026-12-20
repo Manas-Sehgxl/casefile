@@ -7,6 +7,7 @@ import { checkPath, checkSha } from "../src/history-git.ts";
 import { resolveProgram } from "../src/programs.ts";
 
 export const demoRepo = "casefile/demo";
+const moduleDir = "go";
 export const firstFixMarker = "First recorded fix.";
 export const reports = [
   { title: "Double is off by one", body: "Double(4) returns 9; it should return 8.", expr: "Double(4)", want: 8 },
@@ -30,12 +31,12 @@ function historyStream(): string {
   const releases = [1, 3, 5, 8, 12, 39];
   const files = ["go.mod", "arithmetic.go", "limits.go", "sequence.go", "library_test.go"];
   const change = (file: string, text: string) => `M 100644 inline ${file}\n${data(text)}`;
-  const initial = files.map((file) => change(file, readFileSync(new URL(`./library/${file}`, import.meta.url), "utf8"))).join("");
+  const initial = files.map((file) => change(`${moduleDir}/${file}`, readFileSync(new URL(`./library/${file}`, import.meta.url), "utf8"))).join("");
   const commits = [];
   for (let n = 1; n <= 40; n++) {
     const date = Date.UTC(2025, 0, n, 12) / 1_000;
     const message = n === 26 ? "Adjust the doubling formula\n" : `Library revision ${n}\n`;
-    const source = n === 26 ? change("arithmetic.go", "package demo\n\nfunc Double(n int) int { return n*2 + 1 }\n") : "";
+    const source = n === 26 ? change(`${moduleDir}/arithmetic.go`, "package demo\n\nfunc Double(n int) int { return n*2 + 1 }\n") : "";
     const release = releases.indexOf(n);
     commits.push(`commit refs/heads/main\nmark :${n}\ncommitter Casefile Demo <demo@example.invalid> ${date} +0000\n`,
       data(message), n === 1 ? initial : `from :${n - 1}\n`, source, change("revision.txt", `Sample library revision ${n}\n`), "\n",
@@ -79,6 +80,6 @@ export function setupDemo(root: string): void {
   const gh = launcher(root, "unused-gh", "./unused-edge.ts");
   writeJson(join(root, "config.json"), { stateDir: "night", runsDir: "runs", publish: true, concurrency: 1,
     executables: { git, tirion, podman, gh },
-    targets: [{ name: "demo", headSha, repoDir, reportsDir, githubRepo: demoRepo, sonarProjectKey: "casefile-demo" }],
+    targets: [{ name: "demo", headSha, repoDir, reportsDir, moduleDir, githubRepo: demoRepo, sonarProjectKey: "casefile-demo" }],
   });
 }

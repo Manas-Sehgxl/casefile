@@ -3,10 +3,10 @@ import { dirname, join } from "node:path";
 import { cleanCheckouts, materializeCheckout } from "./checkout.ts";
 import { freshCheckout } from "./crew-checkout.ts";
 import { readJson, writeJson } from "./durable.ts";
-import { detectReproModule, modulePath } from "./go-source.ts";
+import { detectReproModule } from "./go-source.ts";
+import { gitModulePath } from "./module-dir.ts";
 import { runGo } from "./go-runner.ts";
 import type { GoRunResult } from "./go-runner.ts";
-import { git } from "./history-git.ts";
 import { vetFindings } from "./go-vet.ts";
 import type { VetFinding } from "./go-vet.ts";
 import type { Target } from "./night-config.ts";
@@ -20,6 +20,7 @@ export interface CrewGo {
   concurrency: number;
   signal?: AbortSignal;
   runner?: typeof runGo;
+  moduleDir?: string;
 }
 
 export interface Baseline { failures: string[]; vet: VetFinding[] }
@@ -40,13 +41,13 @@ export async function reproRun(dir: string, options: CrewGo, name = testName, pa
 }
 
 export async function reproAt(target: Target, sha: string, source: string, root: string, options: CrewGo) {
-  const headModule = await git(target.repoDir, ["show", `${target.headSha}:go.mod`], options.signal);
-  const path = modulePath(headModule);
+  const { moduleDir } = target;
+  const path = await gitModulePath(target.repoDir, target.headSha, moduleDir, options.signal);
   if (!path) throw new Error("Head does not have a usable Go module.");
   const repro = { source, modulePath: detectReproModule(source, path) };
-  const checkout = await materializeCheckout({ repoDir: target.repoDir, sha, repro, checkoutRoot: root, signal: options.signal });
+  const checkout = await materializeCheckout({ repoDir: target.repoDir, sha, repro, checkoutRoot: root, moduleDir, signal: options.signal });
   try {
-    if (checkout.modulePath) return await reproRun(checkout.dir, options);
+    if (checkout.modulePath) return await reproRun(checkout.dir, { ...options, moduleDir });
     return { verdict: { kind: "untestable", reason: "No usable Go module." } as const, output: "" };
   } finally { rmSync(checkout.dir, { recursive: true, force: true }); }
 }
@@ -84,8 +85,9 @@ export async function storeBaseline(target: Target, path: string, options: CrewG
   const temp = mkdtempSync(join(dirname(path), "baseline-"));
   try {
     const dir = await freshCheckout(target.repoDir, target.headSha, temp, "casefile/baseline", options.signal);
-    const vet = vetFindings(await go(["vet", "-json", "./..."], dir, options));
-    const baseline: Baseline = { vet, failures: existing?.failures ?? testFailures(await fullSuite(dir, options)) };
+    const moduleOptions = { ...options, moduleDir: target.moduleDir };
+    const vet = vetFindings(await go(["vet", "-json", "./..."], dir, moduleOptions), target.moduleDir);
+    const baseline: Baseline = { vet, failures: existing?.failures ?? testFailures(await fullSuite(dir, moduleOptions)) };
     options.signal?.throwIfAborted();
     writeJson(path, baseline);
     return baseline;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { appendFile, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -42,7 +42,7 @@ test("prepares distinct release and recent first-parent pairs and retries only u
   const cfg = loadFixtureConfig(root);
   cfg.targets[0]!.headSha = headSha;
   await writeFile(config, JSON.stringify(cfg));
-  const prepare = () => exec(process.execPath, [night, "prepare", "--config", config], { cwd: root, signal: t.signal });
+  const prepare = () => exec(process.execPath, [night, "prepare", "--config", basename(config)], { cwd: root, signal: t.signal });
   const { stdout } = await prepare();
   assert.match(stdout, /6 distinct module pairs; 0 already downloaded/);
   assert.match(stdout, /module pair \d\/6 \[[^\]]+\]: failed/);
@@ -68,7 +68,7 @@ test("prepares the remaining libraries after a vet build failure and exits unsuc
   cfg.targets = [{ ...healthy, name: "kong", headSha }, healthy];
   await writeFile(config, JSON.stringify(cfg));
 
-  await assert.rejects(exec(process.execPath, [night, "prepare", "--config", config], { cwd: root, signal: t.signal }), {
+  await assert.rejects(exec(process.execPath, [night, "prepare", "--config", basename(config)], { cwd: root, signal: t.signal }), {
     code: 1, stdout: /sample: offline baseline stored\./,
     stderr: /Could not prepare 1 target\(s\):\nkong: go vet did not complete with usable output: \.\/library\.go:3:1: undefined: missing/,
   });

@@ -8,7 +8,8 @@ import type { CaseState } from "./case-state.ts";
 import { cleanCheckouts } from "./checkout.ts";
 import { readJson, readText, writeJson } from "./durable.ts";
 import { checkPath } from "./history-git.ts";
-import { reportDirectories } from "./night-config.ts";
+import { loadTargetModuleDirs, reportDirectories } from "./night-config.ts";
+import { readModuleDir } from "./module-dir.ts";
 import { lockNight } from "./night-lock.ts";
 import { caseDirectory, caseIdPattern, pathWithin } from "./night-paths.ts";
 import { asRecord } from "./publish-values.ts";
@@ -73,7 +74,7 @@ function repro(state: CaseState, runner: ScoreRunner) {
     const source = state.repro?.source;
     if (typeof source !== "string" || !source || source.length > 32_000) throw new Error("No usable saved crew reproduction.");
     const { repoDir, headSha } = state.target;
-    return runScoreRepro(at, source, await scoreReproModule({ repoDir, sha: headSha }, source), runner);
+    return runScoreRepro(at, source, await scoreReproModule({ repoDir, sha: headSha }, source, runner.moduleDir), runner);
   };
 }
 
@@ -136,7 +137,7 @@ async function scoreCases(ids: string[], stateDir: string, answers: Map<string, 
     let state: CaseState | undefined;
     try { state = readCase(caseDirectory(stateDir, id)); }
     catch (error) { if (!(error instanceof SyntaxError)) throw error; }
-    rows.push(state ? await scoreCase(id, state, answers.get(id), runner)
+    rows.push(state ? await scoreCase(id, state, answers.get(id), { ...runner, moduleDir: state.target?.moduleDir })
       : { case: id, hint: false, result: "cannot compare", reason: "Missing or invalid saved case." });
   }
   return rows;
@@ -163,20 +164,24 @@ export async function scoreNight(options: ScoreOptions): Promise<Score> {
   } finally { release(); }
 }
 
-export async function prepareScore(stateDir: string, answersFile: string): Promise<number> {
+export async function prepareScore(stateDir: string, answersFile: string, moduleDirs?: ReadonlyMap<string, string>): Promise<number> {
   checkPath(stateDir);
   const release = lockNight(stateDir);
   try {
     const cacheDir = pathWithin(stateDir, "go-cache");
     mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
-    const commits = new Map<string, Commit>();
+    const commits = new Map<string, Commit & { moduleDir: string }>();
     for (const [id, answer] of readAnswers(answerFile(answersFile, cacheDir))) {
       if (answer instanceof Error) throw new Error(`${id}: ${answer.message}`);
-      if (answer.answerable) commits.set(JSON.stringify(answer.commit), answer.commit);
+      if (!answer.answerable) continue;
+      const target = readCase(caseDirectory(stateDir, id))?.target;
+      const moduleDir = readModuleDir(target ? target.moduleDir : moduleDirs?.get(id.slice(0, id.lastIndexOf("-"))));
+      const commit = { ...answer.commit, moduleDir };
+      commits.set(JSON.stringify(commit), commit);
     }
     const root = pathWithin(stateDir, ".score-prepare");
     await cleanCheckouts(root);
-    for (const commit of commits.values()) await prepareScoreCommit(commit, { root, cacheDir, timeoutMs: 300_000 });
+    for (const { moduleDir, ...commit } of commits.values()) await prepareScoreCommit(commit, { root, cacheDir, timeoutMs: 300_000, moduleDir });
     return commits.size;
   } finally { release(); }
 }
@@ -188,7 +193,7 @@ async function main(): Promise<void> {
   const answers = process.env.CASEFILE_ANSWERS;
   if (positionals.length === 1 && positionals[0] === "prepare" && !night) {
     if (answers === undefined) throw new Error("Set CASEFILE_ANSWERS before running score prepare.");
-    const count = await prepareScore(reportDirectories(values.config).stateDir, answers);
+    const count = await prepareScore(reportDirectories(values.config).stateDir, answers, loadTargetModuleDirs(values.config));
     console.log(`Prepared Go dependencies for ${count} maintainer commits.`);
     return;
   }

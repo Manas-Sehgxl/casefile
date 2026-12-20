@@ -1,5 +1,6 @@
 import { asRecord, oneLine } from "./publish-values.ts";
 import type { GoRunResult } from "./go-runner.ts";
+import { goDiagnostic, goDiagnosticPath } from "./module-dir.ts";
 
 export interface VetFinding { pkg: string; file: string; message: string; count: number }
 
@@ -23,14 +24,14 @@ function objectEnd(text: string, start: number): number {
   throw unusable("incomplete JSON object");
 }
 
-function* objects(output: string): Generator<Record<string, unknown>> {
+function* objects(output: string, moduleDir?: string): Generator<Record<string, unknown>> {
   for (let start = 0; start < output.length;) {
     if (/\s/u.test(output[start]!)) { start++; continue; }
     if (output[start] !== "{") {
       const newline = output.indexOf("\n", start);
       const end = newline < 0 ? output.length : newline;
       const line = output.slice(start, end);
-      if (!line.startsWith("# ") && !line.startsWith("go: downloading ")) throw unusable(line);
+      if (!line.startsWith("# ") && !line.startsWith("go: downloading ")) throw unusable(goDiagnostic(line, moduleDir));
       start = end + 1;
       continue;
     }
@@ -58,7 +59,7 @@ function analyzerFindings(pkg: string, value: unknown): VetFinding[] {
     const { posn, message } = record(item);
     const path = typeof posn === "string" && posn.replace(/:\d+:\d+$/, "");
     if (!path || path === posn || typeof message !== "string") throw unusable("invalid vet diagnostic");
-    return { pkg, file: path.replace(/^(?:\.\/|\/work\/)/, ""), message, count: 1 };
+    return { pkg, file: path, message, count: 1 };
   });
 }
 
@@ -68,13 +69,14 @@ function* packageFindings(row: Record<string, unknown>): Generator<VetFinding> {
   }
 }
 
-export function vetFindings(result: GoRunResult): VetFinding[] {
+export function vetFindings(result: GoRunResult, moduleDir?: string): VetFinding[] {
   if (result.timedOut || result.exitCode === null || result.output.includes("[casefile: output truncated]")) throw unusable();
   const findings = new Map<string, VetFinding>();
   let seen = false;
-  for (const row of objects(result.output)) {
+  for (const row of objects(result.output, moduleDir)) {
     seen = true;
     for (const finding of packageFindings(row)) {
+      finding.file = goDiagnosticPath(finding.file, moduleDir);
       const id = key(finding);
       const previous = findings.get(id);
       if (previous) previous.count++;

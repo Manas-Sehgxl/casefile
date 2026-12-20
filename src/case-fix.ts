@@ -9,6 +9,7 @@ import { readJson, writeJson } from "./durable.ts";
 import { newVetFindings, vetFindings } from "./go-vet.ts";
 import { unknownHistory } from "./history.ts";
 import { pathWithin } from "./night-paths.ts";
+import { moduleFile, moduleRelative } from "./module-dir.ts";
 import { fixPrompt } from "./prompts/crew.ts";
 import { writeRegression } from "./regression.ts";
 
@@ -23,17 +24,18 @@ async function origin(ctx: CaseContext): Promise<string> {
 async function candidate(ctx: CaseContext, attempt: number): Promise<{ candidate?: Candidate; feedback?: string }> {
   const { state, options } = ctx;
   const repro = state.repro!;
-  const prompt = fixPrompt({ report: state.report, ...repro, origin: await origin(ctx), feedback: state.feedback });
+  const { moduleDir } = state.target;
+  const prompt = fixPrompt({ report: state.report, ...repro, origin: await origin(ctx), feedback: state.feedback }, moduleDir);
   const { checkout } = await runWorker(options.agents, `fix-${attempt}`, prompt, async (dir) => {
     const work = await freshCheckout(state.target.repoDir, state.target.headSha, dir, ctx.branch, options.signal);
-    installRepro(work, repro.source);
+    installRepro(work, repro.source, moduleDir);
     writeJson(join(dir, "before.json"), snapshot(work));
     return work;
   });
   const before = readJson<Snapshot>(join(dirname(checkout), "before.json"))!;
   const after = snapshot(checkout);
   let changes: string[];
-  try { changes = fixChanges(before, after); }
+  try { changes = fixChanges(before, after, moduleDir); }
   catch (error) { return { feedback: error instanceof Error ? error.message : "Fix violated the file contract." }; }
   const special = changes.some((name) => name.endsWith(".go") && !name.endsWith("_test.go") && Object.hasOwn(after, name)
     && /CASEFILE_BUG:|casefile_repro|TestCasefileRepro/.test(readFileSync(join(checkout, name), "utf8")));
@@ -43,7 +45,7 @@ async function candidate(ctx: CaseContext, attempt: number): Promise<{ candidate
   mkdirSync(root, { mode: 0o700 });
   const dir = await freshCheckout(state.target.repoDir, state.target.headSha, root, ctx.branch, options.signal);
   copyFix(checkout, dir, changes, after);
-  const regression = writeRegression(dir, before, repro.source, state.report);
+  const regression = writeRegression(dir, before, repro.source, state.report, moduleDir);
   const sha = await commitFix(dir, state.target.githubRepo, options.signal);
   return { candidate: { dir, sha, changes, regression } };
 }
@@ -83,21 +85,25 @@ async function withCandidate<T>(ctx: CaseContext, name: string, run: (dir: strin
 }
 
 async function verify(ctx: CaseContext, attempt: number): Promise<string> {
-  const regression = ctx.state.candidate!.regression ?? { dir: "casefile_repro", name: regressionName };
+  const { moduleDir } = ctx.state.target;
+  const options = { ...ctx.options.go, moduleDir };
+  const regression = ctx.state.candidate!.regression ?? { dir: moduleFile(moduleDir, "casefile_repro"), name: regressionName };
+  const pkg = moduleRelative(moduleDir, regression.dir);
+  if (!pkg) throw new Error("Regression test is outside the Go module.");
   for (let i = 1; i <= 3; i++) {
-    const result = await withCandidate(ctx, `verify-repro-${attempt}-${i}`, (dir) => reproRun(dir, ctx.options.go, regression.name, regression.dir));
+    const result = await withCandidate(ctx, `verify-repro-${attempt}-${i}`, (dir) => reproRun(dir, options, regression.name, pkg));
     if (result.verdict.kind !== "good") return `Fixed reproduction check ${i} was ${result.verdict.kind}.\n${result.output}`;
   }
   const baseline = await ctx.options.baseline();
-  const vet = await withCandidate(ctx, `vet-json-${attempt}`, (dir) => go(["vet", "-json", "./..."], dir, ctx.options.go));
+  const vet = await withCandidate(ctx, `vet-json-${attempt}`, (dir) => go(["vet", "-json", "./..."], dir, options));
   let newFindings: string[];
-  try { newFindings = newVetFindings(baseline.vet, vetFindings(vet)); }
+  try { newFindings = newVetFindings(baseline.vet, vetFindings(vet, moduleDir)); }
   catch (error) {
     if (!(error instanceof Error)) throw error;
     return `${ctx.state.target.name}: ${error.message}`;
   }
   if (newFindings.length) return `New go vet findings:\n${newFindings.slice(0, 30).join("\n")}`;
-  const suite = await withCandidate(ctx, `suite-${attempt}`, (dir) => fullSuite(dir, ctx.options.go));
+  const suite = await withCandidate(ctx, `suite-${attempt}`, (dir) => fullSuite(dir, options));
   let failures: string[];
   try { failures = testFailures(suite); }
   catch { return "Full test suite did not complete with usable output."; }

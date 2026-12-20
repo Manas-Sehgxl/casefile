@@ -1,18 +1,19 @@
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { isAbsolute, join, posix } from "node:path";
 import { crewGit, freshCheckout, reproFile } from "./crew-checkout.ts";
 import { testName } from "./crew-go.ts";
 import { durableWrite, missing } from "./durable.ts";
-import { detectReproModule, goTestFunctions, modulePath, rewriteImports } from "./go-source.ts";
+import { detectReproModule, goTestFunctions, rewriteImports } from "./go-source.ts";
 import { runGo } from "./go-runner.ts";
 import type { GoRunResult } from "./go-runner.ts";
 import { checkPath, checkSha } from "./history-git.ts";
+import { checkoutModulePath, gitModulePath, goDiagnostic, moduleFile, moduleRelative } from "./module-dir.ts";
 import { asRecord } from "./publish-values.ts";
 import { safeText } from "./report-cases.ts";
 
 export type Check = { kind: "pass" | "fail" | "cannot compare"; reason?: string };
 export interface Commit { repoDir: string; sha: string }
-export interface ScoreRunner { root: string; cacheDir: string; timeoutMs: number }
+export interface ScoreRunner { root: string; cacheDir: string; timeoutMs: number; moduleDir?: string }
 
 export function checkTestPath(path: string): void {
   checkPath(path);
@@ -53,12 +54,6 @@ function info(path: string) {
   catch (error) { if (!missing(error)) throw error; }
 }
 
-function regularText(dir: string, name: string): string {
-  const path = join(dir, name);
-  if (!info(path)?.isFile()) throw new Error(`No regular ${name} in checkout.`);
-  return readFileSync(path, "utf8");
-}
-
 function putTest(dir: string, file: string, source: string): void {
   const parts = file.split("/");
   const name = parts.pop()!;
@@ -95,7 +90,7 @@ function diagnostic(value: string): string {
   return safeText(value.slice(0, 600)).replace(/\s+/gu, " ").trim();
 }
 
-function testResult(run: GoRunResult, names: readonly string[]): Check {
+function testResult(run: GoRunResult, names: readonly string[], moduleDir?: string): Check {
   const unavailable = (reason: string): Check => ({ kind: "cannot compare", reason });
   if (run.timedOut) return unavailable("Go test timed out.");
   if (run.exitCode === null || run.exitCode === 125) return unavailable("The offline Go container did not complete.");
@@ -103,7 +98,7 @@ function testResult(run: GoRunResult, names: readonly string[]): Check {
   const events = run.output.split("\n").map(event).filter((row) => row !== undefined);
   if (events.some((row) => row.Action === "build-fail" || typeof row.FailedBuild === "string")) {
     const details = events.find((row) => row.Action === "build-output" && typeof row.Output === "string" && !row.Output.startsWith("#"));
-    const reason = typeof details?.Output === "string" ? diagnostic(details.Output) : "";
+    const reason = typeof details?.Output === "string" ? diagnostic(goDiagnostic(details.Output, moduleDir)) : "";
     return unavailable(reason ? `Go build failed: ${reason}` : "Go build failed.");
   }
   const ran = new Set<string>();
@@ -120,12 +115,12 @@ function testResult(run: GoRunResult, names: readonly string[]): Check {
 
 async function tests(dir: string, pkg: string, names: string[], runner: ScoreRunner): Promise<Check> {
   const args = ["test", "-json", "-count=1", "-run", `^(${names.join("|")})$`, pkg === "." ? "." : `./${pkg}`];
-  return testResult(await runGo(args, { ...runner, dir, readOnlyCache: true }), names);
+  return testResult(await runGo(args, { ...runner, dir, readOnlyCache: true }), names, runner.moduleDir);
 }
 
 export async function prepareScoreCommit(commit: Commit, runner: ScoreRunner): Promise<void> {
   await checkout(commit, runner, async (dir) => {
-    if (!modulePath(regularText(dir, "go.mod"))) throw new Error("Checkout has no usable Go module.");
+    if (!checkoutModulePath(dir, runner.moduleDir)) throw new Error("Checkout has no usable Go module.");
     const run = await runGo(["mod", "download", "all"], { ...runner, dir, download: true });
     if (run.exitCode !== 0 || run.timedOut) throw new Error("Go dependency download failed.");
   });
@@ -133,16 +128,16 @@ export async function prepareScoreCommit(commit: Commit, runner: ScoreRunner): P
 
 export async function runScoreRepro(commit: Commit, source: string, from: string, runner: ScoreRunner): Promise<Check> {
   return checkout(commit, runner, async (dir) => {
-    const to = modulePath(regularText(dir, "go.mod"));
+    const to = checkoutModulePath(dir, runner.moduleDir);
     if (!to) throw new Error("Checkout has no usable Go module.");
-    putTest(dir, reproFile, rewriteImports(source, from, to));
+    putTest(dir, moduleFile(runner.moduleDir, reproFile), rewriteImports(source, from, to));
     return tests(dir, "casefile_repro", [testName], runner);
   });
 }
 
-export async function scoreReproModule(head: Commit, source: string): Promise<string> {
+export async function scoreReproModule(head: Commit, source: string, moduleDir?: string): Promise<string> {
   validateCommit(head);
-  const path = modulePath(await crewGit(head.repoDir, ["show", `${head.sha}:go.mod`]));
+  const path = await gitModulePath(head.repoDir, head.sha, moduleDir);
   if (!path) throw new Error("Frozen head has no usable Go module.");
   return detectReproModule(source, path);
 }
@@ -177,13 +172,18 @@ async function testOverlay(maintainer: Commit, files: readonly string[]) {
 }
 
 export async function runMaintainerTests(maintainer: Commit, files: readonly string[], fix: Commit, runner: ScoreRunner): Promise<Check> {
+  const { moduleDir } = runner;
+  if (files.some((file) => !moduleRelative(moduleDir, posix.dirname(file)))) {
+    return { kind: "cannot compare", reason: "A listed maintainer test is outside the Go module." };
+  }
   const { overlay, packages } = await testOverlay(maintainer, files);
   if (!packages.size) return { kind: "cannot compare", reason: "No new or changed maintainer test functions in the listed files." };
   return checkout(fix, runner, async (dir) => {
+    if (moduleDir && moduleDir !== "." && !checkoutModulePath(dir, moduleDir)) throw new Error("Checkout has no usable Go module.");
     for (const [file, source] of overlay) putTest(dir, file, source);
     let result: Check = { kind: "pass" };
     for (const [pkg, names] of packages) {
-      const check = await tests(dir, pkg, [...names], runner);
+      const check = await tests(dir, moduleRelative(moduleDir, pkg)!, [...names], runner);
       if (check.kind === "cannot compare") return { ...check, reason: `${pkg}: ${check.reason}` };
       if (check.kind === "fail") result = check;
     }

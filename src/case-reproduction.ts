@@ -23,13 +23,13 @@ interface ReproAttempt { repro?: Reproduction; checked?: boolean; feedback: stri
 async function tryRepro(ctx: CaseContext, attempt: number): Promise<ReproAttempt> {
   const { options, state } = ctx;
   const worker = await runWorker(options.agents, `reproduce-${attempt}`, reproducePrompt({ report: state.report,
-    reading: state.reading, feedback: state.feedback }), async (dir) => {
+    reading: state.reading, feedback: state.feedback }, state.target.moduleDir), async (dir) => {
     const checkout = await freshCheckout(state.target.repoDir, state.target.headSha, dir, ctx.branch, options.signal);
     writeJson(pathWithin(dir, "before.json"), snapshot(checkout));
     return checkout;
   });
   let source: string;
-  try { source = readRepro(worker.checkout, readJson<Snapshot>(pathWithin(dirname(worker.checkout), "before.json"))!); }
+  try { source = readRepro(worker.checkout, readJson<Snapshot>(pathWithin(dirname(worker.checkout), "before.json"))!, state.target.moduleDir); }
   catch (error) {
     if (!(error instanceof ReproContractError)) throw error;
     return { feedback: error.message, reason: error.message };
@@ -88,7 +88,7 @@ export async function historyStep(ctx: CaseContext): Promise<void> {
     if (untestable > 3) options.event("history", `${untestable - 3} more releases untestable.`);
     untestable = 0;
   };
-  const history = await findCulprit({ repoDir: target.repoDir, headSha: target.headSha, repro: source,
+  const history = await findCulprit({ repoDir: target.repoDir, headSha: target.headSha, repro: source, moduleDir: target.moduleDir,
     concurrency: options.go.concurrency, signal: options.signal, journalPath: pathWithin(options.dir, "history.jsonl"),
     async run(sha) {
       if (sha === target.headSha) return { kind: "bug" };

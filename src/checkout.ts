@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, mkdtemp, open, readdir, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readdir, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { program } from "./programs.ts";
-import { modulePath, rewriteImports } from "./go-source.ts";
+import { rewriteImports } from "./go-source.ts";
+import { checkoutModulePath, moduleFile, readModuleDir } from "./module-dir.ts";
 import { checkPath, checkSha, git } from "./history-git.ts";
 
 export { rewriteImports } from "./go-source.ts";
@@ -13,6 +14,7 @@ export interface CheckoutOptions {
   repoDir: string;
   sha: string;
   checkoutRoot: string;
+  moduleDir?: string;
   repro: { source: string; modulePath: string };
   signal?: AbortSignal;
 }
@@ -45,7 +47,10 @@ function completion(command: string, child: ChildProcess): Promise<void> {
   });
 }
 
-async function exportCommit(repoDir: string, sha: string, dir: string, signal?: AbortSignal): Promise<void> {
+export async function exportCommit(repoDir: string, sha: string, dir: string, signal?: AbortSignal): Promise<void> {
+  checkPath(repoDir);
+  checkPath(dir);
+  checkSha(sha);
   // Separate archive directories never register Git worktrees or hold their locks after a crash.
   const archive = spawn(program("git"), ["--no-replace-objects", "archive", "--format=tar", sha], {
     cwd: repoDir, stdio: ["ignore", "pipe", "ignore"], signal,
@@ -74,18 +79,9 @@ async function durableRepro(dir: string, source: string): Promise<void> {
   try { await directory.sync(); } finally { await directory.close(); }
 }
 
-async function checkoutModule(dir: string): Promise<string | undefined> {
-  const file = join(dir, "go.mod");
-  const info = await lstat(file).catch((error: unknown) => {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
-    throw error;
-  });
-  if (!info?.isFile()) return;
-  return modulePath(await readFile(file, "utf8"));
-}
-
 export async function materializeCheckout(options: CheckoutOptions): Promise<{ dir: string; modulePath?: string }> {
   const { repoDir, sha, checkoutRoot, repro, signal } = options;
+  const moduleDir = readModuleDir(options.moduleDir);
   checkPath(repoDir);
   checkPath(checkoutRoot);
   checkSha(sha);
@@ -95,8 +91,10 @@ export async function materializeCheckout(options: CheckoutOptions): Promise<{ d
   const dir = await mkdtemp(join(resolve(checkoutRoot), `checkout-${process.pid}-`));
   try {
     await exportCommit(repoDir, sha, dir, signal);
-    const path = await checkoutModule(dir);
-    await durableRepro(join(dir, "casefile_repro"), rewriteImports(repro.source, repro.modulePath, path ?? repro.modulePath));
+    const path = checkoutModulePath(dir, moduleDir);
+    if (path || moduleDir === ".") {
+      await durableRepro(join(dir, moduleFile(moduleDir, "casefile_repro")), rewriteImports(repro.source, repro.modulePath, path ?? repro.modulePath));
+    }
     return { dir, modulePath: path };
   } catch (error) {
     await rm(dir, { recursive: true, force: true });

@@ -21,14 +21,27 @@ function canonicalPath(path: string): string {
   return join(realpathSync.native(ancestor), ...suffix.reverse());
 }
 
-export function resolveNightConfigPath(input: string): string {
-  checkPath(input);
+export function resolveNightConfigPath(input: string): string;
+export function resolveNightConfigPath(input?: string): string | undefined;
+export function resolveNightConfigPath(input?: string): string | undefined {
+  const name = input ?? "casefile.config.json";
+  if (/^[A-Za-z0-9._-]+\.json$/.exec(name)?.[0] !== name) {
+    throw new Error("Expected a plain .json config file name in the current working directory.");
+  }
   const base = realpathSync.native(process.cwd());
-  const path = realpathSync.native(resolve(base, input));
-  if (!path.startsWith(base + sep)) throw new Error("Config must stay inside the current working directory.");
-  checkPath(path);
-  if (!path.endsWith(".json") || !statSync(path).isFile()) throw new Error("Expected a regular .json config file.");
-  return path;
+  const prefix = base.endsWith(sep) ? base : base + sep;
+  const path = join(base, name);
+  let canonical: string;
+  try { canonical = realpathSync.native(path); }
+  catch (error) {
+    // Only an absent default is optional; a dangling default symlink is an error.
+    if (input === undefined && missing(error) && !exists(join(base, "casefile.config.json"))) return undefined;
+    throw error;
+  }
+  if (canonical === base || !canonical.startsWith(prefix)) throw new Error("Config must stay inside the current working directory.");
+  checkPath(canonical);
+  if (!canonical.endsWith(".json") || !statSync(canonical).isFile()) throw new Error("Expected a regular .json config file.");
+  return canonical;
 }
 
 export function confinedDirectory(root: string, input: string): string {

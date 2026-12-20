@@ -79,6 +79,7 @@ export class CaseContext {
     };
     this.state.branch = this.branch;
     if (this.state.target.headSha !== options.target.headSha) throw new Error("Case target head changed while the case is active.");
+    if ((this.state.target.moduleDir ?? ".") !== (options.target.moduleDir ?? ".")) throw new Error("Case target moduleDir changed while the case is active.");
   }
 
   save(change: Partial<CaseState>): void {

@@ -1,6 +1,6 @@
-import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, realpathSync, statSync } from "node:fs";
 import { readText } from "./durable.ts";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { checkPath, checkSha } from "./history-git.ts";
 import { caseIdPattern, confinedDirectory, pathWithin, resolveNightConfigPath } from "./night-paths.ts";
 import { readModelChoice } from "./model-choice.ts";
@@ -8,6 +8,7 @@ import type { ModelChoice } from "./model-choice.ts";
 import { repoName } from "./publisher-command.ts";
 import type { Program } from "./programs.ts";
 import type { Report } from "./prompts/crew.ts";
+import { readModuleDir } from "./module-dir.ts";
 
 export interface Target {
   name: string;
@@ -16,6 +17,7 @@ export interface Target {
   githubRepo: string;
   sonarProjectKey: string;
   reportsDir: string;
+  moduleDir?: string;
 }
 
 export interface NightConfig {
@@ -65,8 +67,9 @@ function target(value: unknown, root: string): Target {
   checkSha(headSha);
   const sonarProjectKey = text(row.sonarProjectKey, "Sonar project key");
   if (!/^[A-Za-z0-9_.:-]{1,400}$/.test(sonarProjectKey)) throw new Error("Invalid Sonar project key.");
+  const moduleDir = readModuleDir(row.moduleDir);
   return { name, headSha, sonarProjectKey, githubRepo: repoName(text(row.githubRepo, "GitHub repo")),
-    repoDir: directory(root, row.repoDir), reportsDir: directory(root, row.reportsDir) };
+    repoDir: directory(root, row.repoDir), reportsDir: directory(root, row.reportsDir), ...(moduleDir !== "." && { moduleDir }) };
 }
 
 function nightDirectories(root: string, row: Record<string, unknown>): Pick<NightConfig, "stateDir" | "runsDir"> {
@@ -74,9 +77,18 @@ function nightDirectories(root: string, row: Record<string, unknown>): Pick<Nigh
     runsDir: confinedDirectory(root, text(row.runsDir ?? "runs", "runsDir")) };
 }
 
-function readConfig(path: string) {
+interface ConfigDocument {
+  root: string;
+  row: Record<string, unknown>;
+}
+
+function readConfig(path: string): ConfigDocument;
+function readConfig(path?: string): ConfigDocument | undefined;
+function readConfig(path?: string): ConfigDocument | undefined {
+  const root = realpathSync.native(process.cwd());
   const config = resolveNightConfigPath(path);
-  return { root: dirname(config), row: object(JSON.parse(readText(config))) };
+  if (config === undefined) return;
+  return { root, row: object(JSON.parse(readText(config))) };
 }
 
 export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir" | "runsDir"> {
@@ -84,11 +96,20 @@ export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir"
   return nightDirectories(root, row);
 }
 
+export function loadTargetModuleDirs(path?: string): Map<string, string> {
+  const row = readConfig(path)?.row;
+  if (!Array.isArray(row?.targets)) return new Map();
+  return new Map(row.targets.map((value: unknown) => {
+    const target = object(value);
+    const name = text(target.name, "target name");
+    if (/^[a-z][a-z0-9-]{0,31}$/.exec(name)?.[0] !== name) throw new Error("Invalid target name.");
+    return [name, readModuleDir(target.moduleDir)];
+  }));
+}
+
 export function reportDirectories(config?: string): Pick<NightConfig, "stateDir" | "runsDir"> {
-  if (config !== undefined) return loadNightDirectories(config);
-  const name = "casefile.config.json";
-  if (lstatSync(name, { throwIfNoEntry: false })) return loadNightDirectories(name);
-  return nightDirectories(realpathSync.native(process.cwd()), {});
+  const { root, row } = readConfig(config) ?? { root: realpathSync.native(process.cwd()), row: {} };
+  return nightDirectories(root, row);
 }
 
 function caseModels(value: unknown): Record<string, ModelChoice> {

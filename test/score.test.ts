@@ -17,8 +17,12 @@ const assert = require('node:assert/strict');
 const { appendFileSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const args = process.argv.slice(2);
-const dir = args[args.indexOf('-v') + 1].slice(0, -':/work'.length);
+const root = args[args.indexOf('-v') + 1].slice(0, -':/work'.length);
+const work = args[args.indexOf('-w') + 1];
+assert.equal(work, require('node:fs').existsSync(join(root, 'sibling/go.mod')) ? '/work/go' : '/work');
+const dir = join(root, work.slice('/work'.length));
 const state = readFileSync(join(dir, 'state'), 'utf8');
+if (work !== '/work') assert.ok(readFileSync(join(dir, 'go.mod'), 'utf8').includes('=> ../sibling'));
 if (args.includes('download')) {
   assert.deepEqual(args.slice(-3), ['mod', 'download', 'all']);
   assert.equal(args[args.indexOf('--network') + 1], 'bridge');
@@ -38,7 +42,7 @@ assert.equal(selector, '^(' + names.join('|') + ')$');
 appendFileSync(join(__dirname, 'calls'), JSON.stringify([state, Package]) + '\\n');
 if (Package === './casefile_repro') {
   const source = readFileSync(join(dir, 'casefile_repro', 'repro_test.go'), 'utf8');
-  const module = readFileSync(join(dir, 'go.mod'), 'utf8').trim().slice('module '.length);
+  const module = readFileSync(join(dir, 'go.mod'), 'utf8').split('\\n')[0].slice('module '.length);
   assert.ok(source.includes(JSON.stringify(module + '/lib')));
 } else {
   assert.match(readFileSync(join(dir, 'lib', 'lib_test.go'), 'utf8'), /maintainer overlay/);
@@ -71,26 +75,31 @@ import (
 func TestCasefileRepro(t *testing.T) { t.Log("CASEFILE_BUG:") }
 `;
 
-function setup(t: TestContext) {
+function setup(t: TestContext, moduleDir = ".") {
   const root = mkdtempSync(join(tmpdir(), "casefile-score-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = join(root, "repo");
   const cwd = join(root, "night");
   const nightDir = join(cwd, "runs", night);
   const stateDir = join(cwd, "state");
-  const config = join(cwd, "config.json");
+  const config = "config.json";
   const answersFile = join(root, "answers.json");
-  mkdirSync(join(repo, "lib"), { recursive: true });
+  const work = join(repo, moduleDir);
+  mkdirSync(join(work, "lib"), { recursive: true });
   mkdirSync(nightDir, { recursive: true });
-  writeFileSync(config, JSON.stringify({ stateDir: "state", runsDir: "runs" }));
+  writeFileSync(join(cwd, config), JSON.stringify({ stateDir: "state", runsDir: "runs", targets: [{ name: "expr", moduleDir }] }));
+  if (moduleDir !== ".") {
+    mkdirSync(join(repo, "sibling"));
+    writeFileSync(join(repo, "sibling", "go.mod"), "module example.org/sibling\n");
+  }
   writeFileSync(join(root, "podman"), `#!${process.execPath}\n${fake}`, { mode: 0o700 });
   const env = { ...process.env, PATH: `${root}${delimiter}${process.env.PATH}` };
   const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
   git("init", "-q", "--template=");
   const commit = (state: string, files: string, mod = "example.org/old") => {
-    writeFileSync(join(repo, "state"), state);
-    writeFileSync(join(repo, "go.mod"), `module ${mod}\n`);
-    writeFileSync(join(repo, "lib", "lib_test.go"), files);
+    writeFileSync(join(work, "state"), state);
+    writeFileSync(join(work, "go.mod"), `module ${mod}\n${moduleDir === "." ? "" : "replace example.org/sibling => ../sibling\n"}`);
+    writeFileSync(join(work, "lib", "lib_test.go"), files);
     git("add", "--", ".");
     git("-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", state);
     return git("rev-parse", "HEAD");
@@ -175,20 +184,26 @@ test("compares independently, counts every case, and resumes before publishing t
   assert.equal(historyOnly.cases[0]?.a, undefined);
 });
 
-test("prepares each distinct maintainer commit with network, but scores offline", (t) => {
-  const f = setup(t);
+test("prepares each maintainer commit and module once, then scores the subfolder offline", (t) => {
+  const f = setup(t, "go");
   const headSha = f.commit("bug", before);
-  const fixed = f.commit("maintainer", after);
-  const ids = [1, 2].map((n) => f.add(n, { target: { repoDir: f.repo, headSha }, repro: { source: repro }, outcome: "cannot_tell" }));
+  const fixed = f.commit("maintainer", after, "example.org/new");
+  f.git("switch", "-q", "--detach", headSha);
+  const sha = f.commit("match", before);
+  const ids = ["expr-1", "expr-2"];
   writeFileSync(f.answersFile, JSON.stringify([
-    ...ids.map((id) => ({ case: id, answerable: true, repoDir: f.repo, fixSha: fixed, testFiles: ["lib/lib_test.go"] })),
+    ...ids.map((id) => ({ case: id, answerable: true, repoDir: f.repo, fixSha: fixed, testFiles: ["go/lib/lib_test.go"] })),
     { case: "expr-3", answerable: false },
   ]));
   assert.match(f.prepare(), /Prepared Go dependencies for 1 maintainer commits/);
   assert.deepEqual(f.calls().trim().split("\n").map((line) => JSON.parse(line)), [["maintainer", "download"]]);
+  for (const n of [1, 2]) f.add(n, { target: { repoDir: f.repo, headSha, moduleDir: "go" }, repro: { source: repro },
+    outcome: "fix_unchecked", candidate: { dir: f.repo, sha } });
   f.events(ids);
   f.done();
-  assert.equal(f.calls().trim().split("\n").length, 3);
+  assert.equal(f.calls().trim().split("\n").length, 7);
+  const { cases } = JSON.parse(readFileSync(join(f.nightDir, "score.json"), "utf8")) as Score;
+  assert.deepEqual(cases.map(({ result }) => result), ["matches", "matches"]);
 });
 
 test("a failing A remains a decision when B or the crew reproduction is missing", (t) => {
