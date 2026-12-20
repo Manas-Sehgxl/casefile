@@ -35,11 +35,13 @@ test("preflight rejects missing projects and upstream destinations, but only war
   assert.equal(warn.mock.callCount(), 1);
   await writeFile(modeFile, "missing-app");
   await unlink(join(root, "reports", "1000.json"));
-  await runNight({ ...config, publish: true }, { fetch: exists });
-  const message = "kong: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.";
-  assert.deepEqual(warn.mock.calls[1]?.arguments, [message]);
+  const targets = [config.targets[0]!, { ...config.targets[0]!, name: "other" }];
+  await runNight({ ...config, targets, publish: true }, { fetch: exists });
+  const messages = ["sample", "other"].map((name) => `${name}: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.`);
+  assert.deepEqual(warn.mock.calls.slice(1).map(({ arguments: args }) => args), messages.map((message) => [message]));
   const [night] = await readdir(config.runsDir);
-  assert.ok((await readFile(join(config.runsDir, night!, "night.log"), "utf8")).includes(message));
+  const log = await readFile(join(config.runsDir, night!, "night.log"), "utf8");
+  for (const message of messages) assert.ok(log.includes(message));
   git("remote", "add", "upstream", "git@github.com:crew/fixture.git");
   await assert.rejects(preflightNight(config, exists), /not the upstream project/);
   git("remote", "set-url", "upstream", "https://github.com/library/original.git");

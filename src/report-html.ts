@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beetle, coldLettering, reportStyle, tear } from "./report-art.ts";
 import type { ReportCase } from "./report-cases.ts";
 import type { ReportAction, ReportData, ReportEvidence } from "./report-data.ts";
@@ -18,7 +19,9 @@ function facts(rows: (readonly [string, string])[], className: string): string {
     ? `<div><dt>${h(label)}</dt><dd>${value}</dd></div>` : `<dt>${h(label)}</dt><dd>${value}</dd>`).join("")}</dl>`;
 }
 
-function chart(evidence: ReportEvidence): string {
+type RuleClass = (declarations: string) => string;
+
+function chart(evidence: ReportEvidence, ruleClass: RuleClass): string {
   const { columns, rows } = evidence;
   const tests = rows.map(({ sha, label, cell, verdict, window, remaining }) => {
     const cells = Array.from({ length: columns }, (_, i) => {
@@ -32,7 +35,7 @@ function chart(evidence: ReportEvidence): string {
   const releases = evidence.releases ? `<p class="releases">${h(evidence.releases)}</p>` : "";
   if (!tests.length) return releases;
   return `<figure aria-label="${h(evidence.chartLabel)}">${releases}
-<ol class="bi" style="--columns:${h(columns)}">${tests.join("")}</ol>
+<ol class="bi ${ruleClass(`--columns:${columns.toFixed(0)}`)}">${tests.join("")}</ol>
 <figcaption>${h(evidence.caption)}${evidence.grouping ? ` ${h(evidence.grouping)}` : ""}</figcaption></figure>`;
 }
 
@@ -52,10 +55,10 @@ function failingTest({ failure, source }: ReportCase): string {
   return `<div class="test"><h3>Failing test</h3>${preview}${source || full ? `<details><summary>See the test</summary>${full}${source ? `<pre dir="ltr"><code>${h(source)}</code></pre>` : ""}</details>` : ""}</div>`;
 }
 
-function evidenceSection(evidence: ReportEvidence): string {
+function evidenceSection(evidence: ReportEvidence, ruleClass: RuleClass): string {
   const row = evidence.case;
   const culprit = row.culprit!;
-  return `<section class="ev" aria-labelledby="evidence"><div class="x"><div class="pad evidence-main"><div><h2 id="evidence">${h(evidence.heading)}</h2>${chart(evidence)}</div>${failingTest(row)}</div>
+  return `<section class="ev" aria-labelledby="evidence"><div class="x"><div class="pad evidence-main"><div><h2 id="evidence">${h(evidence.heading)}</h2>${chart(evidence, ruleClass)}</div>${failingTest(row)}</div>
 <div><div class="mug">${beetle(h(culprit.sha.slice(0, 7)), h(evidence.beetleLabel))}</div><div class="pad evidence-facts">${facts([
     ["Case", `<a href="#${h(row.id)}">${h(row.id)}</a>`], ["Commit", link(`<code>${h(culprit.sha.slice(0, 7))}</code>`, culprit.url)],
     ...(culprit.subject ? [["Subject", text(culprit.subject)] as const] : []),
@@ -76,13 +79,14 @@ const outcomes: Record<Outcome, string> = { fixed: "Fixed", fix_failed: "Not fix
   reproduction_disputed: "Disputed", error: "Error" };
 const percent = (value: number) => `${value.toFixed(4)}%`;
 
-function timeline({ timeline: t, cold, solved }: ReportData): string {
+function timeline({ timeline: t, cold, solved }: ReportData, ruleClass: RuleClass): string {
   const cases = [...cold, ...solved];
   if (!cases.length && !t.idle.length && !t.marks.length) return "";
-  const ticks = t.ticks.map(({ left, label }) => `<span style="left:${percent(left)}">${h(label)}</span>`).join("");
-  const guides = t.ticks.map(({ left }) => `<i class="guide" style="left:${percent(left)}"></i>`).join("");
+  const position = (left: number) => ruleClass(`left:${percent(left)}`);
+  const ticks = t.ticks.map(({ left, label }) => `<span class="${position(left)}">${h(label)}</span>`).join("");
+  const guides = t.ticks.map(({ left }) => `<i class="guide ${position(left)}"></i>`).join("");
   const plot = (label: string, outcome: string, marks: string) => `<li><span class="meta">${label}</span><div class="track">${guides}${marks}</div><span class="short">${h(outcome)}</span></li>`;
-  const bars = (entries: typeof t.idle, kind: string) => entries.map(({ left, width, label }) => `<span class="bar ${kind}" style="left:${percent(left)};width:${percent(width)}" title="${h(label)}"><span class="sr">${h(label)}</span></span>`).join("");
+  const bars = (entries: typeof t.idle, kind: string) => entries.map(({ left, width, label }) => `<span class="bar ${kind} ${ruleClass(`left:${percent(left)};width:${percent(width)}`)}" title="${h(label)}"><span class="sr">${h(label)}</span></span>`).join("");
   const byId = new Map(cases.map((row) => [row.id, row]));
   const ordered = [...new Set([...t.cases.keys(), ...byId.keys()])];
   const rows = ordered.map((id) => {
@@ -91,7 +95,7 @@ function timeline({ timeline: t, cold, solved }: ReportData): string {
       bars(t.cases.get(id) ?? [], outcome === "fixed" ? "" : "unfixed"));
   });
   if (t.idle.length) rows.push(plot("Waiting", duration(t.waiting), bars(t.idle, "waiting")));
-  const markers = t.marks.map(({ left, label, kind }) => `<span class="mark ${kind}" style="left:${percent(left)}" title="${h(label)}" aria-hidden="true"></span>`).join("");
+  const markers = t.marks.map(({ left, label, kind }) => `<span class="mark ${kind} ${position(left)}" title="${h(label)}" aria-hidden="true"></span>`).join("");
   if (markers) rows.push(plot("Stops and restarts", "", markers));
   return `<section class="rule pad night" aria-labelledby="timeline"><h2 id="timeline">The night, hour by hour</h2><p class="muted">Local time · ${h(t.zone)}</p>
 <ol class="timeline"><li class="ticks"><span></span><div class="track">${ticks}</div></li>${rows.join("")}</ol>${t.marks.length ? `<p class="spaced markers">${t.marks.map(({ label, kind }) => `<span><i class="key ${kind}" aria-hidden="true"></i>${h(label)}</span>`).join("")}</p>` : ""}</section>`;
@@ -108,9 +112,9 @@ function modelDetails(row: ReportCase, mixedModels?: boolean): string[] {
 
 function coldCases(cases: readonly ReportCase[], mixedModels?: boolean): string {
   if (!cases.length) return "";
-  return `${tear("#e8eeeb", "#232a3b")}<section class="dark" aria-labelledby="cold"><div class="in side">
+  return `${tear("into-dark")}<section class="dark" aria-labelledby="cold"><div class="in side">
 <div><h2 id="cold" class="sr">Cold cases</h2>${coldLettering()}</div><div class="rows">${cases.map((row) => `<article id="${h(row.id)}"><div><small class="meta">${h(row.id)}</small>${row.title ? `<h3>${text(row.title)}</h3>` : ""}</div>
-<div><p><strong>${h(row.status)}</strong></p>${reason(row)}${paras(modelDetails(row, mixedModels))}<p>${h(row.historyStatus)}</p></div></article>`).join("")}</div></div></section>${tear("#232a3b", "#e8eeeb")}`;
+<div><p><strong>${h(row.status)}</strong></p>${reason(row)}${paras(modelDetails(row, mixedModels))}<p>${h(row.historyStatus)}</p></div></article>`).join("")}</div></div></section>${tear("into-paper")}`;
 }
 
 function solvedCases(cases: readonly ReportCase[], mixedModels?: boolean): string {
@@ -126,12 +130,25 @@ ${facts([["Fix", h(row.status)],
 }
 
 export function renderReportHtml(data: ReportData): string {
+  const rules = new Map<string, string>();
+  const ruleClass: RuleClass = (declarations) => {
+    const existing = rules.get(declarations);
+    if (existing) return existing;
+    const name = `layout-${rules.size}`;
+    rules.set(declarations, name);
+    return name;
+  };
+  const evidence = data.evidence ? evidenceSection(data.evidence, ruleClass) : "";
+  const nightTimeline = timeline(data, ruleClass);
+  const layout = Array.from(rules, ([declarations, name]) => `.${name}{${declarations}}`).join("\n");
+  const style = `${reportFonts()}${reportStyle}${layout}`;
+  const hash = createHash("sha256").update(style, "utf8").digest("base64");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
-<title>${h(data.headline)} · Casefile</title><style>${reportFonts()}${reportStyle}</style></head><body><main>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-${hash}'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>${h(data.headline)} · Casefile</title><style>${style}</style></head><body><main>
 <div class="x"><header class="hd"><div class="pad"><h1>${h(data.headline)}</h1></div>${data.date || data.intro.length ? `<div class="pad"><div class="lead">${paras(data.intro)}</div><p class="when">${h(data.date)}</p></div>` : ""}</header></div>
-${data.evidence ? evidenceSection(data.evidence) : ""}<div class="x">${needs(data.actions)}${timeline(data)}</div>
+${evidence}<div class="x">${needs(data.actions)}${nightTimeline}</div>
 ${coldCases(data.cold, data.mixedModels)}<div class="x end">${solvedCases(data.solved, data.mixedModels)}${data.score ? renderScoreHtml(data.score, h) : ""}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
 </main></body></html>\n`;
 }

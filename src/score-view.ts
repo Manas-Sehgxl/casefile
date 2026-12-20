@@ -33,6 +33,6 @@ export function renderScoreHtml(score: Score, escape: (value: string) => string)
   const row = (tag: "th" | "td", values: string[]) => `<tr>${values.map((value) => `<${tag}>${escape(value)}</${tag}>`).join("")}</tr>`;
   return `<section class="pad rule" aria-labelledby="score"><h2 id="score">How often was the crew right?</h2>
 <ul>${counts(score).map((line) => `<li>${escape(line)}</li>`).join("")}</ul>
-<div style="overflow-x:auto"><table><thead>${row("th", columns)}</thead><tbody>${score.cases.map((entry) => row("td", cells(entry))).join("")}</tbody></table></div>
+<div class="score-table"><table><thead>${row("th", columns)}</thead><tbody>${score.cases.map((entry) => row("td", cells(entry))).join("")}</tbody></table></div>
 <p>${escape(caveats)}</p></section>`;
 }
