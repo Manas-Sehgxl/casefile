@@ -48,9 +48,10 @@ async function candidate(ctx: CaseContext, attempt: number): Promise<{ candidate
   return { candidate: { dir, sha, changes, regression } };
 }
 
-export function rejectFix(ctx: CaseContext, attempt: number, findings: string): void {
+export function rejectFix(ctx: CaseContext, attempt: number, findings: string, gateSummary?: string): void {
   ctx.complete({ candidate: undefined, verified: false, feedback: findings, reason: findings.split("\n", 1)[0],
     attempts: [...ctx.state.attempts, findings],
+    ...(gateSummary && { gateFailures: [...(ctx.state.gateFailures ?? []), gateSummary] }),
     ...(attempt >= 3 && { outcome: "fix_failed" as const }),
   }, attempt);
 }

@@ -2,7 +2,7 @@ import type { CaseContext } from "./case-state.ts";
 import { rejectFix } from "./case-fix.ts";
 import { buildPrBody } from "./pr-body.ts";
 import type { PrBodyOptions } from "./pr-body.ts";
-import { formatFindings, waitForGate } from "./sonar.ts";
+import { formatFindings, summarizeGateFailure, waitForGate } from "./sonar.ts";
 import type { GatePass, GateResult } from "./sonar.ts";
 
 const pending: GateResult = { status: "unavailable", reason: "Awaiting analysis for this commit." };
@@ -69,12 +69,18 @@ export function gateSteps(ctx: CaseContext) {
       const checked = await gate(ctx);
       options.signal?.throwIfAborted();
       if (checked.status === "passed") proof = checked;
-      return { status: checked.status, findings: formatFindings(checked) };
+      return { status: checked.status, findings: formatFindings(checked),
+        summary: checked.status === "failed" ? summarizeGateFailure(checked) : undefined };
     });
-    options.event("gate", `Attempt ${attempt}: ${result.status}.`);
-    if (result.status === "passed") ctx.complete({ gatePassed: true }, attempt);
-    else if (result.status === "failed") rejectFix(ctx, attempt, result.findings);
-    else ctx.complete({ outcome: "gate_unavailable", reason: result.findings }, attempt);
+    if (result.status === "failed") {
+      const summary = result.summary ?? result.findings.split("\n")[1]?.replace(/^- /, "") ?? "no condition details";
+      options.event("gate", `Attempt ${attempt}: failed. Gate failed: ${summary}`);
+      rejectFix(ctx, attempt, result.findings, summary);
+    } else {
+      options.event("gate", `Attempt ${attempt}: ${result.status}.`);
+      if (result.status === "passed") ctx.complete({ gatePassed: true }, attempt);
+      else ctx.complete({ outcome: "gate_unavailable", reason: result.findings }, attempt);
+    }
   }
 
   async function finish(): Promise<void> {
@@ -89,7 +95,8 @@ export function gateSteps(ctx: CaseContext) {
     await ctx.once("ready", async () => {
       const result = proof ?? await gate(ctx);
       options.signal?.throwIfAborted();
-      if (!proof) options.event("gate", `Gate recheck: ${result.status}.`);
+      if (result.status === "failed") options.event("gate", `Gate failed on recheck: ${summarizeGateFailure(result)}`);
+      else if (!proof) options.event("gate", `Gate recheck: ${result.status}.`);
       if (result.status !== "passed") return { status: result.status, findings: formatFindings(result) };
       const publisher = options.publisher!;
       const pr = state.pr!;

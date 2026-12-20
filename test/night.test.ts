@@ -70,6 +70,10 @@ for (const [mode, publish, outcome] of scenarios) {
       assert.match(report, /among 3 commits/);
       assert.match(report, /Blue commits were still suspects/);
       assert.match(report, /https:\/\/github.com\/crew\/fixture\/pull\/2/);
+      assert.match(report, /SonarQube found duplicated lines 5\.9% \(limit 3%\), library_test\.go 730-760\. Tirion fixed it/);
+      const markdown = await readFile(join(f.root, "runs", night!, "report.md"), "utf8");
+      assert.match(markdown, /SonarQube found duplicated lines.*Tirion fixed it/);
+      assert.match(state.attempts[0] ?? "", /library_test\.go lines 730-760 duplicate lines 700-730 of the same file \(test file\)/);
       assert.equal(await readFile(join(f.root, "reporter-calls"), "utf8"), "one\n");
       assert.equal(state.history?.kind, "culprit");
       assert.equal(state.history.sha, f.culprit);
@@ -82,6 +86,7 @@ for (const [mode, publish, outcome] of scenarios) {
       assert.equal(pr.title, "sample-1000: Wrong answer");
       const log = await nightLog(f.root);
       assert.match(log, /release v1\.0\.0 good/);
+      assert.match(log, /Gate failed: duplicated lines 5\.9% \(limit 3%\), library_test\.go 730-760/);
       assert.ok(log.includes(`bisect step 1, 2 commits left, ${f.culprit.slice(0, 7)} bug`));
     }
     if (mode === "limit") {

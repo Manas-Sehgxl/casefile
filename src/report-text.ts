@@ -19,7 +19,7 @@ function caseText(row: ReportCase, mixedModels?: boolean): string {
   return [`### ${md(row.id)}${row.title ? ` · ${md(row.title)}` : ""}`, md(row.status),
     mixedModels ? md(`Model: ${modelLabel(row.model)}`) : "",
     row.titleRefused ? md(`Reporter: ${refusalMessage(row.model)}`) : "",
-    row.reason ? `> ${paragraph(row.reason)}` : "", md(row.historyStatus), row.pr ? `[Pull request](${row.pr.url})` : "",
+    row.reason ? `> ${paragraph(row.reason)}` : "", md(row.fixedGateFinding ?? ""), md(row.historyStatus), row.pr ? `[Pull request](${row.pr.url})` : "",
     row.outcome === "fixed" && row.failure ? code(row.failure.line) : "",
   ].filter(Boolean).join("\n\n");
 }
