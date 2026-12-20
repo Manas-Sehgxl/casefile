@@ -36,14 +36,17 @@ function onlyNight(config: NightConfig): string {
 test("demo resumes the real night after SIGKILL in every stage and resets to the same history", { timeout: 55_000 }, (t) => {
   const state = mkdtempSync(join(tmpdir(), "casefile-demo-"));
   const cwd = process.cwd();
-  process.chdir(state);
-  t.after(() => { process.chdir(cwd); rmSync(state, { recursive: true, force: true }); });
-  const configPath = join(state, "work", "config.json");
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  const loadConfig = () => {
+    process.chdir(join(state, "work"));
+    try { return loadNightConfig("config.json"); }
+    finally { process.chdir(cwd); }
+  };
   for (const stage of ["read", "reproduce", "challenge", "history", "fix", "verify", "gate", "finish", "report"]) {
     const output = run(state, stage);
     if (stage === "fix") assert.match(output, /Carrying on from bisect step 4\. Steps 1 to 3 are not repeated\./);
   }
-  const config = loadNightConfig(configPath);
+  const config = loadConfig();
   const completed = run(state);
   assert.match(completed, /demo-1 gate-2: 1/);
   const night = onlyNight(config);
@@ -57,7 +60,7 @@ test("demo resumes the real night after SIGKILL in every stage and resets to the
   assert.equal(onlyNight(config), night);
 
   run(state, "reset");
-  const reset = loadNightConfig(configPath);
+  const reset = loadConfig();
   assert.equal(reset.targets[0]?.headSha, config.targets[0]?.headSha);
   assert.doesNotMatch(readFileSync(join(onlyNight(reset), "night.log"), "utf8"), /Process stopped at/);
 });

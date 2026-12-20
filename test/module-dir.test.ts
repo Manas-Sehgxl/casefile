@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -36,7 +36,7 @@ test("prepares and checks a subfolder module with a sibling replacement", async 
   cfg.targets[0] = { ...cfg.targets[0]!, moduleDir: "go", headSha: culprit };
   await writeFile(config, JSON.stringify(cfg));
   const run = (entry: string, ...args: string[]) => exec(process.execPath, [script(entry), ...args], { cwd: root, signal: t.signal });
-  const prepare = () => run("../src/night.ts", "prepare", "--config", config);
+  const prepare = () => run("../src/night.ts", "prepare", "--config", basename(config));
   const calls = async () => (await readFile(join(root, "calls"), "utf8")).trim().split("\n");
   assert.match((await prepare()).stdout, /3 distinct module pairs; 0 already downloaded/);
   assert.deepEqual((await calls()).filter((call) => call.startsWith("sibling:")).sort(), ["sibling:first", "sibling:head", "sibling:interior"]);

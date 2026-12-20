@@ -7,6 +7,7 @@ import { missing, readJson } from "../src/durable.ts";
 import { checkPath } from "../src/history-git.ts";
 import { runNight } from "../src/night.ts";
 import { loadNightConfig } from "../src/night-config.ts";
+import type { NightConfig } from "../src/night-config.ts";
 import { lockNight } from "../src/night-lock.ts";
 import { pathWithin } from "../src/night-paths.ts";
 import { resolveProgram } from "../src/programs.ts";
@@ -75,6 +76,13 @@ function offline(root: string, go?: string): () => void {
   };
 }
 
+function loadDemoConfig(root: string): NightConfig {
+  const cwd = process.cwd();
+  process.chdir(root);
+  try { return loadNightConfig("config.json"); }
+  finally { process.chdir(cwd); }
+}
+
 export async function runDemo(state: string, options: DemoOptions = {}): Promise<boolean> {
   if (options.killAt !== undefined && !stages.some((step) => step === options.killAt)) throw new Error(`Expected --kill-at ${stages.join("|")}.`);
   checkPath(state);
@@ -96,7 +104,7 @@ export async function runDemo(state: string, options: DemoOptions = {}): Promise
         rmSync(root, { recursive: true, force: true });
         setupDemo(root);
       }
-      const config = loadNightConfig(configPath);
+      const config = loadDemoConfig(root);
       for (const [actual, name] of [[config.stateDir, "night"], [config.runsDir, "runs"]] as const) {
         if (actual !== pathWithin(root, name)) throw new Error("Demo night and report paths must stay under demo state.");
         regularDirectory(actual);

@@ -38,7 +38,7 @@ Casefile runs the tests and checks history itself. It tests the reproduction thr
 
 1. Use Node.js 22.18 or newer on a POSIX system. Install Git, the GitHub CLI (`gh`), `tar`, Podman, and Tirion. Sign in to GitHub with `gh` and to a working model provider in Tirion. Casefile does not load `.env`.
 2. Run `npm ci` once. Load `docker.io/library/golang:1.26` into Podman before running Casefile. Casefile does not pull the image for you.
-3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. The regular `.json` config file must be inside the current working directory after resolving symlinks. Relative paths use the config file’s real location; `stateDir` and `runsDir` must be subdirectories of its directory after resolving symlinks, while each target’s repository and report directory must already exist but may be elsewhere. Keep the repository and its history available for the whole night.
+3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. `--config` accepts only a plain file name in the current working directory: letters, digits, dots, underscores, and hyphens, ending in `.json` (no directory components). It must resolve to a regular `.json` file inside that directory. Relative paths use the real current working directory, not the location of a symlink’s target; `stateDir` and `runsDir` must be subdirectories of the working directory after resolving symlinks, while each target’s repository and report directory must already exist but may be elsewhere. Keep the repository and its history available for the whole night.
 4. Put one JSON file per report in its target's report directory. For example:
 
    ```json
@@ -101,7 +101,7 @@ CASEFILE_ANSWERS=/path/to/answers.json npm run score -- prepare --config casefil
 CASEFILE_ANSWERS=/path/to/answers.json npm run score -- --night <id>
 ```
 
-Use `--config FILE` if the night used a different config path. `CASEFILE_ANSWERS` is the only way to supply an answers file. It must be a regular `.json` file and may be outside the working directory. The answers are a JSON array, for example:
+Use `--config NAME` if the night used a different config file name in the current working directory. `CASEFILE_ANSWERS` is the only way to supply an answers file. It must be a regular `.json` file and may be outside the working directory. The answers are a JSON array, for example:
 
 ```json
 [

@@ -1,6 +1,6 @@
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { readText } from "./durable.ts";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { checkPath, checkSha } from "./history-git.ts";
 import { caseIdPattern, confinedDirectory, pathWithin, resolveNightConfigPath } from "./night-paths.ts";
 import { readModelChoice } from "./model-choice.ts";
@@ -85,9 +85,10 @@ interface ConfigDocument {
 function readConfig(path: string): ConfigDocument;
 function readConfig(path?: string): ConfigDocument | undefined;
 function readConfig(path?: string): ConfigDocument | undefined {
+  const root = realpathSync.native(process.cwd());
   const config = resolveNightConfigPath(path);
   if (config === undefined) return;
-  return { root: dirname(config), row: object(JSON.parse(readText(config))) };
+  return { root, row: object(JSON.parse(readText(config))) };
 }
 
 export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir" | "runsDir"> {

@@ -82,12 +82,12 @@ function setup(t: TestContext, moduleDir = ".") {
   const cwd = join(root, "night");
   const nightDir = join(cwd, "runs", night);
   const stateDir = join(cwd, "state");
-  const config = join(cwd, "config.json");
+  const config = "config.json";
   const answersFile = join(root, "answers.json");
   const work = join(repo, moduleDir);
   mkdirSync(join(work, "lib"), { recursive: true });
   mkdirSync(nightDir, { recursive: true });
-  writeFileSync(config, JSON.stringify({ stateDir: "state", runsDir: "runs", targets: [{ name: "expr", moduleDir }] }));
+  writeFileSync(join(cwd, config), JSON.stringify({ stateDir: "state", runsDir: "runs", targets: [{ name: "expr", moduleDir }] }));
   if (moduleDir !== ".") {
     mkdirSync(join(repo, "sibling"));
     writeFileSync(join(repo, "sibling", "go.mod"), "module example.org/sibling\n");
