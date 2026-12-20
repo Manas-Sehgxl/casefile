@@ -1,0 +1,760 @@
+19:21:27  night           night      work    Publishing enabled.
+19:21:27  night           night      work    kong: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+19:21:27  night           night      work    kong: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+19:21:27  night           night      work    kong: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+19:21:27  expr-689        read       work    Started.
+19:21:33  expr-689        read       work    Model read: 4766 input, 127 output (0 reasoning).
+19:21:33  expr-689        reproduce  work    Started.
+19:22:14  expr-689        reproduce  work    Model reproduce-1: 119227 input, 1230 output (186 reasoning).
+19:22:16  expr-689        reproduce  work    Attempt 1: bug in all three runs.
+19:22:16  expr-689        challenge  work    Started.
+19:22:20  expr-689        challenge  work    Model challenge-1: 7646 input, 72 output (0 reasoning).
+19:22:20  expr-689        challenge  work    same_bug
+19:22:20  expr-689        history    work    Started.
+19:22:20  expr-689        history    work    head 62e68c0 bug
+19:22:22  expr-689        history    work    release v1.17.8 bug
+19:22:22  expr-689        history    work    release v1.17.7 bug
+19:22:22  expr-689        history    work    release v1.17.6 bug
+19:22:24  expr-689        history    work    release v1.17.5 bug
+19:22:24  expr-689        history    work    release v1.17.4 bug
+19:22:24  expr-689        history    work    release v1.17.3 bug
+19:22:26  expr-689        history    work    release v1.17.2 bug
+19:22:26  expr-689        history    work    release v1.17.1 bug
+19:22:26  expr-689        history    work    release v1.17.0 bug
+19:22:27  expr-689        history    work    release v1.16.9 bug
+19:22:28  expr-689        history    work    release v1.16.8 bug
+19:22:28  expr-689        history    work    release v1.16.7 bug
+19:22:29  expr-689        history    work    release v1.16.6 bug
+19:22:29  expr-689        history    work    release v1.16.5 bug
+19:22:30  expr-689        history    work    release v1.16.4 bug
+19:22:31  expr-689        history    work    release v1.16.3 bug
+19:22:31  expr-689        history    work    release v1.16.2 bug
+19:22:32  expr-689        history    work    release v1.16.1 bug
+19:22:34  expr-689        history    work    release v1.16.0 bug
+19:22:34  expr-689        history    work    release v1.15.8 bug
+19:22:34  expr-689        history    work    release v1.15.7 bug
+19:22:36  expr-689        history    work    release v1.15.6 bug
+19:22:36  expr-689        history    work    release v1.15.5 bug
+19:22:36  expr-689        history    work    release v1.15.4 bug
+19:22:39  expr-689        history    work    release v1.15.3 bug
+19:22:39  expr-689        history    work    release v1.15.2 bug
+19:22:39  expr-689        history    work    release v1.15.1 bug
+19:22:40  expr-689        history    work    release v1.15.0 bug
+19:22:41  expr-689        history    work    release v1.14.3 bug
+19:22:41  expr-689        history    work    release v1.14.2 bug
+19:22:42  expr-689        history    work    release v1.14.1 bug
+19:22:43  expr-689        history    work    release v1.14.0 bug
+19:22:43  expr-689        history    work    release v1.13.0 bug
+19:22:45  expr-689        history    work    release v1.12.7 bug
+19:22:45  expr-689        history    work    release v1.12.6 bug
+19:22:45  expr-689        history    work    release v1.12.5 bug
+19:22:46  expr-689        history    work    release v1.12.4 bug
+19:22:46  expr-689        history    work    release v1.12.3 bug
+19:22:47  expr-689        history    work    release v1.12.2 bug
+19:22:48  expr-689        history    work    release v1.12.1 bug
+19:22:49  expr-689        history    work    release v1.12.0 bug
+19:22:49  expr-689        history    work    release v1.11.1 bug
+19:22:50  expr-689        history    work    release v1.11.0 bug
+19:22:50  expr-689        history    work    release v1.10.5 bug
+19:22:50  expr-689        history    work    release v1.10.4 bug
+19:22:51  expr-689        history    work    release v1.10.3 bug
+19:22:51  expr-689        history    work    release v1.10.2 bug
+19:22:51  expr-689        history    work    release v1.10.1 bug
+19:22:52  expr-689        history    work    release v1.10.0 bug
+19:22:53  expr-689        history    work    release v1.9.0 untestable
+19:22:53  expr-689        history    work    release v1.8.9 untestable
+19:22:53  expr-689        history    work    release v1.8.8 untestable
+19:23:10  expr-689        history    work    50 more releases untestable.
+19:23:10  expr-689        fix        work    Started.
+19:25:37  expr-689        fix        work    Model fix-1: 435417 input, 5169 output (1721 reasoning).
+19:25:37  expr-689        fix        work    Attempt 1: candidate built.
+19:25:37  expr-689        verify     work    Started.
+19:26:05  expr-689        verify     work    Attempt 1: passed.
+19:26:05  expr-689        gate       work    Started.
+19:26:11  expr-689        gate       waiting Waiting for the quality gate.
+19:26:39  expr-689        gate       work    Attempt 1: passed.
+19:26:39  expr-689        finish     work    Started.
+19:26:43  expr-689        finish     work    Outcome: fixed. Tokens: 567056 input, 6598 output (1907 reasoning).
+19:26:43  kong-454        read       work    Started.
+19:26:49  kong-454        read       work    Model read: 6301 input, 183 output (0 reasoning).
+19:26:49  kong-454        reproduce  work    Started.
+19:27:09  kong-454        reproduce  work    Case stopped in reproduce: The model provider refused the request.
+19:27:09  kong-454        reproduce  work    Outcome: error. Tokens: 6301 input, 183 output (0 reasoning).
+19:27:09  prometheus-1810 read       work    Started.
+19:27:13  prometheus-1810 read       work    Model read: 4336 input, 122 output (0 reasoning).
+19:27:14  prometheus-1810 read       work    Outcome: cannot_tell. Tokens: 4336 input, 122 output (0 reasoning).
+19:27:14  kong-536        read       work    Started.
+19:27:19  kong-536        read       work    Model read: 4670 input, 163 output (0 reasoning).
+19:27:19  kong-536        reproduce  work    Started.
+19:27:58  kong-536        reproduce  work    Model reproduce-1: 86054 input, 1222 output (141 reasoning).
+19:28:00  kong-536        reproduce  work    Attempt 1: bug in all three runs.
+19:28:00  kong-536        challenge  work    Started.
+19:28:05  kong-536        challenge  work    Model challenge-1: 7681 input, 62 output (0 reasoning).
+19:28:05  kong-536        challenge  work    same_bug
+19:28:05  kong-536        history    work    Started.
+19:28:05  kong-536        history    work    head 6a2ac8d bug
+19:28:06  kong-536        history    work    release v1.15.0 bug
+19:28:06  kong-536        history    work    release v1.13.0 bug
+19:28:06  kong-536        history    work    release v1.12.1 bug
+19:28:07  kong-536        history    work    release v1.12.0 bug
+19:28:07  kong-536        history    work    release v1.11.0 bug
+19:28:07  kong-536        history    work    release v1.10.0 bug
+19:28:09  kong-536        history    work    release v1.9.0 bug
+19:28:09  kong-536        history    work    release v1.8.1 bug
+19:28:09  kong-536        history    work    release v1.8.0 bug
+19:28:10  kong-536        history    work    release v1.7.0 bug
+19:28:10  kong-536        history    work    release v1.6.1 untestable
+19:28:10  kong-536        history    work    release v1.6.0 good
+19:28:10  kong-536        history    work    Recorded the bisect range.
+19:28:11  kong-536        history    work    bisect step 1, 15 commits left, cacaace untestable
+19:28:12  kong-536        history    work    bisect step 2, 15 commits left, a32b94b untestable
+19:28:13  kong-536        history    work    bisect step 3, 15 commits left, 47b090f untestable
+19:28:14  kong-536        history    work    bisect step 4, 15 commits left, 3625768 untestable
+19:28:15  kong-536        history    work    bisect step 5, 15 commits left, b811e32 untestable
+19:28:15  kong-536        history    work    bisect step 6, 15 commits left, a14bb20 untestable
+19:28:15  kong-536        history    work    bisect step 7, 15 commits left, 7ca8467 untestable (cached)
+19:28:16  kong-536        history    work    bisect step 8, 15 commits left, 840220c untestable
+19:28:16  kong-536        history    work    bisect step 9, 15 commits left, 8d238c8 untestable
+19:28:17  kong-536        history    work    bisect step 10, 15 commits left, 565ae9b good
+19:28:17  kong-536        history    work    bisect step 11, 13 commits left, 042a325 untestable
+19:28:18  kong-536        history    work    bisect step 12, 13 commits left, 9c08a58 untestable
+19:28:20  kong-536        history    work    bisect step 13, 13 commits left, 4e1757c untestable
+19:28:20  kong-536        fix        work    Started.
+19:31:56  kong-536        fix        work    Model fix-1: 454836 input, 7230 output (2717 reasoning).
+19:31:56  kong-536        fix        work    Attempt 1: candidate built.
+19:31:56  kong-536        verify     work    Started.
+19:31:59  kong-536        verify     work    Attempt 1: passed.
+19:31:59  kong-536        gate       work    Started.
+19:32:05  kong-536        gate       waiting Waiting for the quality gate.
+19:32:33  kong-536        gate       work    Attempt 1: passed.
+19:32:34  kong-536        finish     work    Started.
+19:32:37  kong-536        finish     work    Outcome: fixed. Tokens: 553241 input, 8677 output (2858 reasoning).
+19:32:37  kong-541        read       work    Started.
+19:32:42  kong-541        read       work    Model read: 4562 input, 136 output (0 reasoning).
+19:32:42  kong-541        reproduce  work    Started.
+19:33:28  kong-541        reproduce  work    Model reproduce-1: 99917 input, 1440 output (108 reasoning).
+19:33:29  kong-541        reproduce  work    Attempt 1: bug in all three runs.
+19:33:29  kong-541        challenge  work    Started.
+19:33:33  kong-541        challenge  work    Model challenge-1: 7847 input, 82 output (0 reasoning).
+19:33:33  kong-541        challenge  work    same_bug
+19:33:33  kong-541        history    work    Started.
+19:33:33  kong-541        history    work    head 6a2ac8d bug
+19:33:34  kong-541        history    work    release v1.15.0 bug
+19:33:34  kong-541        history    work    release v1.13.0 bug
+19:33:34  kong-541        history    work    release v1.12.1 bug
+19:33:34  kong-541        history    work    release v1.12.0 bug
+19:33:34  kong-541        history    work    release v1.11.0 bug
+19:33:34  kong-541        history    work    release v1.10.0 bug
+19:33:35  kong-541        history    work    release v1.9.0 bug
+19:33:35  kong-541        history    work    release v1.8.1 bug
+19:33:35  kong-541        history    work    release v1.8.0 bug
+19:33:35  kong-541        history    work    release v1.7.0 bug
+19:33:35  kong-541        history    work    release v1.6.1 bug
+19:33:35  kong-541        history    work    release v1.6.0 bug
+19:33:37  kong-541        history    work    release v1.5.1 bug
+19:33:37  kong-541        history    work    release v1.5.0 bug
+19:33:37  kong-541        history    work    release v1.4.0 bug
+19:33:38  kong-541        history    work    release v1.3.0 bug
+19:33:38  kong-541        history    work    release v1.2.1 bug
+19:33:38  kong-541        history    work    release v1.2.0 bug
+19:33:39  kong-541        history    work    release v1.1.0 bug
+19:33:39  kong-541        history    work    release v1.0.0 bug
+19:33:39  kong-541        history    work    release v0.9.0 bug
+19:33:41  kong-541        history    work    release v0.8.1 bug
+19:33:41  kong-541        history    work    release v0.8.0 bug
+19:33:41  kong-541        history    work    release v0.7.1 bug
+19:33:42  kong-541        history    work    release v0.7.0 bug
+19:33:42  kong-541        history    work    release v0.6.1 bug
+19:33:42  kong-541        history    work    release v0.6.0 bug
+19:33:43  kong-541        history    work    release v0.5.0 bug
+19:33:43  kong-541        history    work    release v0.4.1 bug
+19:33:43  kong-541        history    work    release v0.4.0 bug
+19:33:45  kong-541        history    work    release v0.3.0 bug
+19:33:45  kong-541        history    work    release v0.2.22 bug
+19:33:45  kong-541        history    work    release v0.2.21 bug
+19:33:46  kong-541        history    work    release v0.2.20 bug
+19:33:46  kong-541        history    work    release v0.2.19 bug
+19:33:46  kong-541        history    work    release v0.2.18 bug
+19:33:48  kong-541        history    work    release v0.2.17 untestable
+19:33:48  kong-541        history    work    release v0.2.16 untestable
+19:33:48  kong-541        history    work    release v0.2.15 untestable
+19:34:01  kong-541        history    work    31 more releases untestable.
+19:34:01  kong-541        fix        work    Started.
+19:34:45  kong-541        fix        work    Model fix-1: 166700 input, 1142 output (73 reasoning).
+19:34:45  kong-541        fix        work    Attempt 1: candidate built.
+19:34:45  kong-541        verify     work    Started.
+19:34:48  kong-541        verify     work    Attempt 1: passed.
+19:34:48  kong-541        gate       work    Started.
+19:34:54  kong-541        gate       waiting Waiting for the quality gate.
+19:35:13  kong-541        gate       work    Attempt 1: passed.
+19:35:13  kong-541        finish     work    Started.
+19:35:17  kong-541        finish     work    Outcome: fixed. Tokens: 279026 input, 2800 output (181 reasoning).
+19:35:17  expr-809        read       work    Started.
+19:35:25  expr-809        read       work    Model read: 5306 input, 218 output (0 reasoning).
+19:35:25  expr-809        reproduce  work    Started.
+19:36:08  expr-809        reproduce  work    Model reproduce-1: 125351 input, 1268 output (103 reasoning).
+19:36:09  expr-809        reproduce  work    Attempt 1: bug in all three runs.
+19:36:09  expr-809        challenge  work    Started.
+19:36:13  expr-809        challenge  work    Model challenge-1: 8296 input, 76 output (0 reasoning).
+19:36:13  expr-809        challenge  work    same_bug
+19:36:13  expr-809        history    work    Started.
+19:36:13  expr-809        history    work    head 62e68c0 bug
+19:36:14  expr-809        history    work    release v1.17.8 bug
+19:36:14  expr-809        history    work    release v1.17.7 bug
+19:36:14  expr-809        history    work    release v1.17.6 bug
+19:36:14  expr-809        history    work    release v1.17.5 bug
+19:36:14  expr-809        history    work    release v1.17.4 bug
+19:36:15  expr-809        history    work    release v1.17.3 bug
+19:36:15  expr-809        history    work    release v1.17.2 bug
+19:36:15  expr-809        history    work    release v1.17.1 bug
+19:36:15  expr-809        history    work    release v1.17.0 bug
+19:36:16  expr-809        history    work    release v1.16.9 bug
+19:36:16  expr-809        history    work    release v1.16.8 bug
+19:36:16  expr-809        history    work    release v1.16.7 bug
+19:36:16  expr-809        history    work    release v1.16.6 bug
+19:36:16  expr-809        history    work    release v1.16.5 bug
+19:36:16  expr-809        history    work    release v1.16.4 bug
+19:36:17  expr-809        history    work    release v1.16.3 bug
+19:36:17  expr-809        history    work    release v1.16.2 bug
+19:36:17  expr-809        history    work    release v1.16.1 bug
+19:36:17  expr-809        history    work    release v1.16.0 bug
+19:36:17  expr-809        history    work    release v1.15.8 bug
+19:36:17  expr-809        history    work    release v1.15.7 bug
+19:36:18  expr-809        history    work    release v1.15.6 bug
+19:36:18  expr-809        history    work    release v1.15.5 bug
+19:36:18  expr-809        history    work    release v1.15.4 bug
+19:36:19  expr-809        history    work    release v1.15.3 bug
+19:36:19  expr-809        history    work    release v1.15.2 bug
+19:36:19  expr-809        history    work    release v1.15.1 bug
+19:36:19  expr-809        history    work    release v1.15.0 bug
+19:36:19  expr-809        history    work    release v1.14.3 untestable
+19:36:19  expr-809        history    work    release v1.14.2 untestable
+19:36:20  expr-809        history    work    release v1.14.1 untestable
+19:36:27  expr-809        history    work    71 more releases untestable.
+19:36:27  expr-809        fix        work    Started.
+19:37:34  expr-809        fix        work    Model fix-1: 223100 input, 1543 output (119 reasoning).
+19:37:35  expr-809        fix        work    Attempt 1: candidate built.
+19:37:35  expr-809        verify     work    Started.
+19:37:59  expr-809        verify     work    Attempt 1: passed.
+19:38:00  expr-809        gate       work    Started.
+19:38:06  expr-809        gate       waiting Waiting for the quality gate.
+19:38:34  expr-809        gate       work    Attempt 1: passed.
+19:38:34  expr-809        finish     work    Started.
+19:38:38  expr-809        finish     work    Outcome: fixed. Tokens: 362053 input, 3105 output (222 reasoning).
+19:38:38  expr-825        read       work    Started.
+19:38:44  expr-825        read       work    Model read: 5258 input, 183 output (0 reasoning).
+19:38:44  expr-825        reproduce  work    Started.
+19:39:08  expr-825        reproduce  work    Case stopped in reproduce: The model provider refused the request.
+19:39:08  expr-825        reproduce  work    Outcome: error. Tokens: 5258 input, 183 output (0 reasoning).
+19:39:08  expr-841        read       work    Started.
+19:39:13  expr-841        read       work    Model read: 4532 input, 143 output (0 reasoning).
+19:39:13  expr-841        reproduce  work    Started.
+19:39:56  expr-841        reproduce  work    Model reproduce-1: 89185 input, 1297 output (308 reasoning).
+19:39:57  expr-841        reproduce  work    Attempt 1: bug in all three runs.
+19:39:57  expr-841        challenge  work    Started.
+19:40:01  expr-841        challenge  work    Model challenge-1: 7340 input, 62 output (0 reasoning).
+19:40:01  expr-841        challenge  work    same_bug
+19:40:01  expr-841        history    work    Started.
+19:40:01  expr-841        history    work    head 62e68c0 bug
+19:40:02  expr-841        history    work    release v1.17.8 bug
+19:40:02  expr-841        history    work    release v1.17.7 good
+19:40:02  expr-841        history    work    Recorded the bisect range.
+19:40:03  expr-841        history    work    bisect step 1, 28 commits left, a9ac10f good
+19:40:04  expr-841        history    work    bisect step 2, 14 commits left, f0176e7 good
+19:40:05  expr-841        history    work    bisect step 3, 7 commits left, 552eb1b bug
+19:40:05  expr-841        history    work    bisect step 4, 3 commits left, 391930f good
+19:40:05  expr-841        history    work    bisect step 5, 2 commits left, 75a31bc good
+19:40:05  expr-841        fix        work    Started.
+19:41:59  expr-841        fix        work    Model fix-1: 426738 input, 3078 output (309 reasoning).
+19:41:59  expr-841        fix        work    Attempt 1: candidate built.
+19:41:59  expr-841        verify     work    Started.
+19:42:20  expr-841        verify     work    Attempt 1: passed.
+19:42:20  expr-841        gate       work    Started.
+19:42:26  expr-841        gate       waiting Waiting for the quality gate.
+19:43:03  expr-841        gate       work    Attempt 1: passed.
+19:43:03  expr-841        finish     work    Started.
+19:43:07  expr-841        finish     work    Outcome: fixed. Tokens: 527795 input, 4580 output (617 reasoning). Culprit: 552eb1baa42c6d65a9de22f65b2922fdc145541f.
+19:43:07  kong-554        read       work    Started.
+19:43:11  kong-554        read       work    Model read: 4333 input, 103 output (0 reasoning).
+19:43:11  kong-554        reproduce  work    Started.
+19:43:27  kong-554        reproduce  work    Case stopped in reproduce: The model provider refused the request.
+19:43:27  kong-554        reproduce  work    Outcome: error. Tokens: 4333 input, 103 output (0 reasoning).
+19:43:27  kong-561        read       work    Started.
+19:43:35  kong-561        read       work    Model read: 4610 input, 229 output (0 reasoning).
+19:43:35  kong-561        reproduce  work    Started.
+19:44:22  kong-561        reproduce  work    Case stopped in reproduce: The model provider refused the request.
+19:44:22  kong-561        reproduce  work    Outcome: error. Tokens: 4610 input, 229 output (0 reasoning).
+19:44:22  expr-941        read       work    Started.
+19:44:26  expr-941        read       work    Model read: 4355 input, 87 output (0 reasoning).
+19:44:26  expr-941        read       work    Outcome: cannot_tell. Tokens: 4355 input, 87 output (0 reasoning).
+19:44:26  kong-589        read       work    Started.
+19:44:31  kong-589        read       work    Model read: 4313 input, 111 output (0 reasoning).
+19:44:31  kong-589        reproduce  work    Started.
+19:45:26  kong-589        reproduce  work    Model reproduce-1: 143289 input, 1518 output (180 reasoning).
+19:45:27  kong-589        reproduce  work    Attempt 1: bug in all three runs.
+19:45:27  kong-589        challenge  work    Started.
+19:45:31  kong-589        challenge  work    Model challenge-1: 7556 input, 72 output (0 reasoning).
+19:45:31  kong-589        challenge  work    same_bug
+19:45:31  kong-589        history    work    Started.
+19:45:31  kong-589        history    work    head 6a2ac8d bug
+19:45:32  kong-589        history    work    release v1.15.0 bug
+19:45:32  kong-589        history    work    release v1.13.0 bug
+19:45:32  kong-589        history    work    release v1.12.1 bug
+19:45:32  kong-589        history    work    release v1.12.0 bug
+19:45:32  kong-589        history    work    release v1.11.0 bug
+19:45:32  kong-589        history    work    release v1.10.0 bug
+19:45:33  kong-589        history    work    release v1.9.0 bug
+19:45:33  kong-589        history    work    release v1.8.1 bug
+19:45:33  kong-589        history    work    release v1.8.0 bug
+19:45:34  kong-589        history    work    release v1.7.0 bug
+19:45:34  kong-589        history    work    release v1.6.1 bug
+19:45:34  kong-589        history    work    release v1.6.0 bug
+19:45:34  kong-589        history    work    release v1.5.1 bug
+19:45:34  kong-589        history    work    release v1.5.0 bug
+19:45:34  kong-589        history    work    release v1.4.0 bug
+19:45:35  kong-589        history    work    release v1.3.0 bug
+19:45:35  kong-589        history    work    release v1.2.1 bug
+19:45:35  kong-589        history    work    release v1.2.0 bug
+19:45:36  kong-589        history    work    release v1.1.0 bug
+19:45:36  kong-589        history    work    release v1.0.0 bug
+19:45:36  kong-589        history    work    release v0.9.0 bug
+19:45:36  kong-589        history    work    release v0.8.1 untestable
+19:45:36  kong-589        history    work    release v0.8.0 untestable
+19:45:36  kong-589        history    work    release v0.7.1 untestable
+19:45:47  kong-589        history    work    46 more releases untestable.
+19:45:47  kong-589        fix        work    Started.
+19:47:25  kong-589        fix        work    Model fix-1: 275733 input, 3198 output (681 reasoning).
+19:47:25  kong-589        fix        work    Attempt 1: candidate built.
+19:47:25  kong-589        verify     work    Started.
+19:47:28  kong-589        verify     work    Attempt 1: passed.
+19:47:28  kong-589        gate       work    Started.
+19:47:34  kong-589        gate       waiting Waiting for the quality gate.
+19:48:03  kong-589        gate       work    Attempt 1: passed.
+19:48:03  kong-589        finish     work    Started.
+19:48:08  kong-589        finish     work    Outcome: fixed. Tokens: 430891 input, 4899 output (861 reasoning).
+19:48:08  kong-636        read       work    Started.
+19:48:16  kong-636        read       work    Model read: 4486 input, 175 output (0 reasoning).
+19:48:16  kong-636        reproduce  work    Started.
+19:49:09  kong-636        reproduce  work    Model reproduce-1: 119114 input, 1577 output (255 reasoning).
+19:49:10  kong-636        reproduce  work    Attempt 1: bug in all three runs.
+19:49:10  kong-636        challenge  work    Started.
+19:49:14  kong-636        challenge  work    Model challenge-1: 7703 input, 54 output (0 reasoning).
+19:49:14  kong-636        challenge  work    same_bug
+19:49:14  kong-636        history    work    Started.
+19:49:14  kong-636        history    work    head 6a2ac8d bug
+19:49:14  kong-636        history    work    release v1.15.0 good
+19:49:14  kong-636        history    work    Recorded the bisect range.
+19:49:15  kong-636        history    work    bisect step 1, 11 commits left, 974c7fb bug
+19:49:16  kong-636        history    work    bisect step 2, 5 commits left, 1159b8a good
+19:49:16  kong-636        history    work    bisect step 3, 3 commits left, 7ee1766 good
+19:49:17  kong-636        history    work    bisect step 4, 2 commits left, b73962b good
+19:49:17  kong-636        fix        work    Started.
+19:50:00  kong-636        fix        work    Model fix-1: 169102 input, 1154 output (85 reasoning).
+19:50:00  kong-636        fix        work    Attempt 1: Fix changed protected files.
+19:50:00  kong-636        fix        work    Started.
+19:50:56  kong-636        fix        work    Model fix-2: 220355 input, 1369 output (137 reasoning).
+19:50:56  kong-636        fix        work    Attempt 2: candidate built.
+19:50:56  kong-636        verify     work    Started.
+19:50:59  kong-636        verify     work    Attempt 2: passed.
+19:50:59  kong-636        gate       work    Started.
+19:51:06  kong-636        gate       waiting Waiting for the quality gate.
+19:51:24  kong-636        gate       work    Attempt 2: passed.
+19:51:24  kong-636        finish     work    Started.
+19:51:28  kong-636        finish     work    Outcome: fixed. Tokens: 520760 input, 4329 output (477 reasoning). Culprit: 974c7fb35e2e92c7e3b4b32a701d423013ba909c.
+19:51:28  kong-649        read       work    Started.
+19:51:39  kong-649        read       work    Model read: 4494 input, 202 output (34 reasoning).
+19:51:39  kong-649        reproduce  work    Started.
+19:52:13  kong-649        reproduce  work    Case stopped in reproduce: The model provider refused the request.
+19:52:13  kong-649        reproduce  work    Outcome: error. Tokens: 4494 input, 202 output (34 reasoning).
+19:52:13  go-github-4584  read       work    Started.
+19:52:19  go-github-4584  read       work    Model read: 4492 input, 176 output (0 reasoning).
+19:52:19  go-github-4584  reproduce  work    Started.
+19:53:52  go-github-4584  reproduce  work    Case stopped in reproduce: The model provider refused the request.
+19:53:52  go-github-4584  reproduce  work    Outcome: error. Tokens: 4492 input, 176 output (0 reasoning).
+19:53:52  expr-990        read       work    Started.
+19:53:58  expr-990        read       work    Model read: 4461 input, 181 output (0 reasoning).
+19:53:58  expr-990        reproduce  work    Started.
+19:54:50  expr-990        reproduce  work    Model reproduce-1: 116037 input, 1708 output (232 reasoning).
+19:54:51  expr-990        reproduce  work    Attempt 1: bug in all three runs.
+19:54:51  expr-990        challenge  work    Started.
+19:54:55  expr-990        challenge  work    Model challenge-1: 7802 input, 77 output (0 reasoning).
+19:54:55  expr-990        challenge  work    same_bug
+19:54:55  expr-990        history    work    Started.
+19:54:55  expr-990        history    work    head 62e68c0 bug
+19:54:56  expr-990        history    work    release v1.17.8 bug
+19:54:56  expr-990        history    work    release v1.17.7 bug
+19:54:56  expr-990        history    work    release v1.17.6 bug
+19:54:56  expr-990        history    work    release v1.17.5 bug
+19:54:56  expr-990        history    work    release v1.17.4 bug
+19:54:56  expr-990        history    work    release v1.17.3 bug
+19:54:57  expr-990        history    work    release v1.17.2 bug
+19:54:57  expr-990        history    work    release v1.17.1 bug
+19:54:57  expr-990        history    work    release v1.17.0 bug
+19:54:58  expr-990        history    work    release v1.16.9 bug
+19:54:58  expr-990        history    work    release v1.16.8 bug
+19:54:58  expr-990        history    work    release v1.16.7 bug
+19:54:58  expr-990        history    work    release v1.16.6 bug
+19:54:58  expr-990        history    work    release v1.16.5 bug
+19:54:58  expr-990        history    work    release v1.16.4 bug
+19:54:59  expr-990        history    work    release v1.16.3 bug
+19:54:59  expr-990        history    work    release v1.16.2 bug
+19:54:59  expr-990        history    work    release v1.16.1 bug
+19:55:00  expr-990        history    work    release v1.16.0 bug
+19:55:00  expr-990        history    work    release v1.15.8 bug
+19:55:00  expr-990        history    work    release v1.15.7 bug
+19:55:00  expr-990        history    work    release v1.15.6 bug
+19:55:00  expr-990        history    work    release v1.15.5 bug
+19:55:00  expr-990        history    work    release v1.15.4 bug
+19:55:01  expr-990        history    work    release v1.15.3 bug
+19:55:01  expr-990        history    work    release v1.15.2 bug
+19:55:01  expr-990        history    work    release v1.15.1 bug
+19:55:01  expr-990        history    work    release v1.15.0 bug
+19:55:01  expr-990        history    work    release v1.14.3 untestable
+19:55:01  expr-990        history    work    release v1.14.2 untestable
+19:55:02  expr-990        history    work    release v1.14.1 untestable
+19:55:12  expr-990        history    work    71 more releases untestable.
+19:55:12  expr-990        fix        work    Started.
+19:57:11  expr-990        fix        work    Model fix-1: 245510 input, 4041 output (649 reasoning).
+19:57:12  expr-990        fix        work    Attempt 1: candidate built.
+19:57:12  expr-990        verify     work    Started.
+19:57:33  expr-990        verify     work    Attempt 1: passed.
+19:57:33  expr-990        gate       work    Started.
+19:57:39  expr-990        gate       waiting Waiting for the quality gate.
+19:58:07  expr-990        gate       work    Attempt 1: passed.
+19:58:07  expr-990        finish     work    Started.
+19:58:12  expr-990        finish     work    Outcome: fixed. Tokens: 373810 input, 6007 output (881 reasoning).
+19:58:12  prometheus-2155 read       work    Started.
+19:58:21  prometheus-2155 read       work    Model read: 5185 input, 344 output (0 reasoning).
+19:58:21  prometheus-2155 reproduce  work    Started.
+19:59:56  prometheus-2155 reproduce  work    Model reproduce-1: 242549 input, 2502 output (496 reasoning).
+19:59:57  prometheus-2155 reproduce  work    Attempt 1: bug in all three runs.
+19:59:57  prometheus-2155 challenge  work    Started.
+20:00:01  prometheus-2155 challenge  work    Model challenge-1: 9199 input, 86 output (0 reasoning).
+20:00:01  prometheus-2155 challenge  work    same_bug
+20:00:01  prometheus-2155 history    work    Started.
+20:00:01  prometheus-2155 history    work    head 8d488c7 bug
+20:00:10  prometheus-2155 history    work    release v1.24.1 bug
+20:00:10  prometheus-2155 history    work    release v1.24.0 bug
+20:00:10  prometheus-2155 history    work    release v1.24.0-rc.0 bug
+20:00:20  prometheus-2155 history    work    release v1.23.2 bug
+20:00:20  prometheus-2155 history    work    release v1.23.1 bug
+20:00:20  prometheus-2155 history    work    release v1.23.0 bug
+20:00:21  prometheus-2155 history    work    release v1.23.0-rc.1 bug
+20:00:29  prometheus-2155 history    work    release v1.22.0 bug
+20:00:29  prometheus-2155 history    work    release v1.22.0-rc.0 bug
+20:00:40  prometheus-2155 history    work    release v1.21.1 bug
+20:00:40  prometheus-2155 history    work    release v1.21.0 bug
+20:00:40  prometheus-2155 history    work    release v1.21.0-rc.0 bug
+20:00:50  prometheus-2155 history    work    release v1.20.5 bug
+20:00:50  prometheus-2155 history    work    release v1.20.4 bug
+20:00:50  prometheus-2155 history    work    release v1.20.3 bug
+20:00:52  prometheus-2155 history    work    release v1.20.2 bug
+20:00:52  prometheus-2155 history    work    release v1.20.1 bug
+20:00:53  prometheus-2155 history    work    release v1.20.0 bug
+20:01:02  prometheus-2155 history    work    release v1.19.0 bug
+20:01:02  prometheus-2155 history    work    release v1.18.0 bug
+20:01:02  prometheus-2155 history    work    release v1.16.0 bug
+20:01:07  prometheus-2155 history    work    release v1.15.1 bug
+20:01:07  prometheus-2155 history    work    release v1.15.0 bug
+20:01:10  prometheus-2155 history    work    release v1.14.0 bug
+20:01:13  prometheus-2155 history    work    release v1.13.1 bug
+20:01:13  prometheus-2155 history    work    release v1.13.0 bug
+20:01:17  prometheus-2155 history    work    release v1.12.2 bug
+20:01:20  prometheus-2155 history    work    release v1.12.1 bug
+20:01:20  prometheus-2155 history    work    release v1.12.0 bug
+20:01:24  prometheus-2155 history    work    release v1.11.0 bug
+20:01:33  prometheus-2155 history    work    release v1.10.0 bug
+20:01:33  prometheus-2155 history    work    release v1.9.0 bug
+20:01:33  prometheus-2155 history    work    release v1.8.0 bug
+20:01:38  prometheus-2155 history    work    release v1.7.1 bug
+20:01:38  prometheus-2155 history    work    release v1.7.0 bug
+20:01:40  prometheus-2155 history    work    release v1.6.0 bug
+20:01:45  prometheus-2155 history    work    release v1.5.1 bug
+20:01:45  prometheus-2155 history    work    release v1.5.0 bug
+20:01:45  prometheus-2155 history    work    release v1.4.1 bug
+20:01:47  prometheus-2155 history    work    release v1.4.0 bug
+20:01:47  prometheus-2155 history    work    release v1.3.0 bug
+20:01:47  prometheus-2155 history    work    release v1.2.1 bug
+20:01:49  prometheus-2155 history    work    release v1.2.0 bug
+20:01:50  prometheus-2155 history    work    release v1.1.0 bug
+20:01:51  prometheus-2155 history    work    release v1.0.0 bug
+20:01:53  prometheus-2155 history    work    release v0.9.4 bug
+20:01:53  prometheus-2155 history    work    release v0.9.3 bug
+20:01:54  prometheus-2155 history    work    release v0.9.2 bug
+20:01:54  prometheus-2155 history    work    release v0.9.1 untestable
+20:01:54  prometheus-2155 history    work    release v0.9.0 untestable
+20:01:54  prometheus-2155 history    work    release v0.9.0-pre1 untestable
+20:01:55  prometheus-2155 history    work    10 more releases untestable.
+20:01:55  prometheus-2155 fix        work    Started.
+20:05:58  prometheus-2155 fix        work    Model fix-1: 724111 input, 6581 output (1695 reasoning).
+20:05:58  prometheus-2155 fix        work    Attempt 1: candidate built.
+20:05:58  prometheus-2155 verify     work    Started.
+20:06:24  prometheus-2155 verify     work    Attempt 1: passed.
+20:06:25  prometheus-2155 gate       work    Started.
+20:06:31  prometheus-2155 gate       waiting Waiting for the quality gate.
+20:07:08  prometheus-2155 gate       work    Attempt 1: passed.
+20:07:08  prometheus-2155 finish     work    Started.
+20:07:12  prometheus-2155 finish     work    Outcome: fixed. Tokens: 981044 input, 9513 output (2191 reasoning).
+20:07:12  expr-1000       read       work    Started.
+20:07:21  expr-1000       read       work    Model read: 5243 input, 288 output (0 reasoning).
+20:07:21  expr-1000       reproduce  work    Started.
+20:08:07  expr-1000       reproduce  work    Case stopped in reproduce: The model provider refused the request.
+20:08:07  expr-1000       reproduce  work    Outcome: error. Tokens: 5243 input, 288 output (0 reasoning).
+20:08:07  expr-1008       read       work    Started.
+20:08:15  expr-1008       read       work    Model read: 5141 input, 287 output (43 reasoning).
+20:08:15  expr-1008       reproduce  work    Started.
+20:08:34  expr-1008       reproduce  work    Case stopped in reproduce: The model provider refused the request.
+20:08:34  expr-1008       reproduce  work    Outcome: error. Tokens: 5141 input, 287 output (43 reasoning).
+20:08:34  expr-1017       read       work    Started.
+20:08:38  expr-1017       read       work    Model read: 4365 input, 77 output (0 reasoning).
+20:08:38  expr-1017       read       work    Outcome: cannot_tell. Tokens: 4365 input, 77 output (0 reasoning).
+20:08:38  go-github-4758  read       work    Started.
+20:08:43  go-github-4758  read       work    Model read: 4434 input, 138 output (0 reasoning).
+20:08:43  go-github-4758  reproduce  work    Started.
+20:09:19  go-github-4758  reproduce  work    Case stopped in reproduce: The model provider refused the request.
+20:09:19  go-github-4758  reproduce  work    Outcome: error. Tokens: 4434 input, 138 output (0 reasoning).
+20:09:19  prometheus-2273 read       work    Started.
+20:09:27  prometheus-2273 read       work    Model read: 6249 input, 222 output (0 reasoning).
+20:09:27  prometheus-2273 reproduce  work    Started.
+20:10:43  prometheus-2273 reproduce  work    Model reproduce-1: 206136 input, 2022 output (198 reasoning).
+20:10:46  prometheus-2273 reproduce  work    Attempt 1: bug in all three runs.
+20:10:46  prometheus-2273 challenge  work    Started.
+20:10:51  prometheus-2273 challenge  work    Model challenge-1: 9653 input, 82 output (0 reasoning).
+20:10:51  prometheus-2273 challenge  work    same_bug
+20:10:51  prometheus-2273 history    work    Started.
+20:10:51  prometheus-2273 history    work    head 8d488c7 bug
+20:10:52  prometheus-2273 history    work    release v1.24.1 bug
+20:10:52  prometheus-2273 history    work    release v1.24.0 bug
+20:10:52  prometheus-2273 history    work    release v1.24.0-rc.0 bug
+20:10:53  prometheus-2273 history    work    release v1.23.2 untestable
+20:10:53  prometheus-2273 history    work    release v1.23.1 untestable
+20:10:53  prometheus-2273 history    work    release v1.23.0 untestable
+20:11:07  prometheus-2273 history    work    55 more releases untestable.
+20:11:07  prometheus-2273 fix        work    Started.
+20:15:34  prometheus-2273 fix        work    Model fix-1: 641020 input, 5082 output (634 reasoning).
+20:15:34  prometheus-2273 fix        work    Attempt 1: candidate built.
+20:15:34  prometheus-2273 verify     work    Started.
+20:16:27  prometheus-2273 verify     work    Attempt 1: New test failures:
+20:16:27  prometheus-2273 fix        work    Started.
+20:19:41  prometheus-2273 fix        work    Model fix-2: 422595 input, 4019 output (563 reasoning).
+20:19:41  prometheus-2273 fix        work    Attempt 2: candidate built.
+20:19:41  prometheus-2273 verify     work    Started.
+20:20:33  prometheus-2273 verify     work    Attempt 2: New test failures:
+20:20:33  prometheus-2273 fix        work    Started.
+20:25:10  prometheus-2273 fix        work    Model fix-3: 585298 input, 4702 output (964 reasoning).
+20:25:11  prometheus-2273 fix        work    Attempt 3: candidate built.
+20:25:11  prometheus-2273 verify     work    Started.
+20:26:02  prometheus-2273 verify     work    Attempt 3: passed.
+20:26:02  prometheus-2273 gate       work    Started.
+20:26:09  prometheus-2273 gate       waiting Waiting for the quality gate.
+20:26:37  prometheus-2273 gate       work    Attempt 3: passed.
+20:26:37  prometheus-2273 finish     work    Started.
+20:26:41  prometheus-2273 finish     work    Outcome: fixed. Tokens: 1870951 input, 16129 output (2359 reasoning).
+20:26:41  prometheus-2296 read       work    Started.
+20:26:47  prometheus-2296 read       work    Model read: 5654 input, 143 output (0 reasoning).
+20:26:47  prometheus-2296 reproduce  work    Started.
+20:27:43  prometheus-2296 reproduce  work    Model reproduce-1: 152690 input, 1461 output (182 reasoning).
+20:27:46  prometheus-2296 reproduce  work    Attempt 1: bug in all three runs.
+20:27:46  prometheus-2296 challenge  work    Started.
+20:27:51  prometheus-2296 challenge  work    Model challenge-1: 8755 input, 76 output (0 reasoning).
+20:27:51  prometheus-2296 challenge  work    same_bug
+20:27:51  prometheus-2296 history    work    Started.
+20:27:51  prometheus-2296 history    work    head 8d488c7 bug
+20:27:52  prometheus-2296 history    work    release v1.24.1 untestable
+20:27:52  prometheus-2296 history    work    release v1.24.0 untestable
+20:27:52  prometheus-2296 history    work    release v1.24.0-rc.0 untestable
+20:28:17  prometheus-2296 history    work    43 more releases untestable.
+20:28:17  prometheus-2296 history    work    release v0.9.3 bug
+20:28:17  prometheus-2296 history    work    release v0.9.2 bug
+20:28:17  prometheus-2296 history    work    release v0.9.1 untestable
+20:28:17  prometheus-2296 history    work    release v0.9.0 untestable
+20:28:17  prometheus-2296 history    work    release v0.9.0-pre1 untestable
+20:28:18  prometheus-2296 history    work    10 more releases untestable.
+20:28:18  prometheus-2296 fix        work    Started.
+20:30:24  prometheus-2296 fix        work    Model fix-1: 266485 input, 1903 output (86 reasoning).
+20:30:24  prometheus-2296 fix        work    Attempt 1: candidate built.
+20:30:24  prometheus-2296 verify     work    Started.
+20:31:15  prometheus-2296 verify     work    Attempt 1: passed.
+20:31:15  prometheus-2296 gate       work    Started.
+20:31:22  prometheus-2296 gate       waiting Waiting for the quality gate.
+20:31:50  prometheus-2296 gate       work    Attempt 1: passed.
+20:31:50  prometheus-2296 finish     work    Started.
+20:31:54  prometheus-2296 finish     work    Outcome: fixed. Tokens: 433584 input, 3583 output (268 reasoning).
+20:31:54  go-github-4769  read       work    Started.
+20:32:02  go-github-4769  read       work    Model read: 4746 input, 213 output (0 reasoning).
+20:32:02  go-github-4769  reproduce  work    Started.
+20:33:22  go-github-4769  reproduce  work    Model reproduce-1: 165635 input, 1802 output (163 reasoning).
+20:33:34  go-github-4769  reproduce  work    Attempt 1: bug in all three runs.
+20:33:34  go-github-4769  challenge  work    Started.
+20:33:39  go-github-4769  challenge  work    Model challenge-1: 7714 input, 63 output (0 reasoning).
+20:33:39  go-github-4769  challenge  work    same_bug
+20:33:39  go-github-4769  history    work    Started.
+20:33:39  go-github-4769  history    work    head ba4fc9f bug
+20:33:49  go-github-4769  history    work    release v93.0.0 bug
+20:33:49  go-github-4769  history    work    release v92.0.0 bug
+20:33:49  go-github-4769  history    work    release v91.0.0 bug
+20:33:59  go-github-4769  history    work    release v90.0.0 bug
+20:33:59  go-github-4769  history    work    release v89.0.0 bug
+20:33:59  go-github-4769  history    work    release v88.0.0 bug
+20:34:09  go-github-4769  history    work    release v87.0.0 bug
+20:34:09  go-github-4769  history    work    release v86.0.0 bug
+20:34:09  go-github-4769  history    work    release v85.0.0 bug
+20:34:17  go-github-4769  history    work    release v84.0.0 bug
+20:34:17  go-github-4769  history    work    release v83.0.0 bug
+20:34:17  go-github-4769  history    work    release v82.0.0 bug
+20:34:25  go-github-4769  history    work    release v81.0.0 bug
+20:34:25  go-github-4769  history    work    release v80.0.0 bug
+20:34:25  go-github-4769  history    work    release v79.0.0 bug
+20:34:33  go-github-4769  history    work    release v78.0.0 bug
+20:34:33  go-github-4769  history    work    release v77.0.0 bug
+20:34:33  go-github-4769  history    work    release v76.0.0 bug
+20:34:40  go-github-4769  history    work    release v75.0.0 bug
+20:34:40  go-github-4769  history    work    release v74.0.0 bug
+20:34:40  go-github-4769  history    work    release v73.0.0 bug
+20:34:47  go-github-4769  history    work    release v72.0.0 bug
+20:34:47  go-github-4769  history    work    release v71.0.0 bug
+20:34:47  go-github-4769  history    work    release v70.0.0 bug
+20:34:54  go-github-4769  history    work    release v69.2.0 bug
+20:34:54  go-github-4769  history    work    release v69.1.0 bug
+20:34:54  go-github-4769  history    work    release v69.0.0 bug
+20:35:00  go-github-4769  history    work    release v68.0.0 bug
+20:35:00  go-github-4769  history    work    release v67.0.0 bug
+20:35:00  go-github-4769  history    work    release v66.0.0 bug
+20:35:06  go-github-4769  history    work    release v65.0.0 bug
+20:35:06  go-github-4769  history    work    release v64.0.0 bug
+20:35:07  go-github-4769  history    work    release v63.0.0 bug
+20:35:13  go-github-4769  history    work    release v62.0.0 bug
+20:35:13  go-github-4769  history    work    release v61.0.0 bug
+20:35:13  go-github-4769  history    work    release v60.0.0 bug
+20:35:19  go-github-4769  history    work    release v59.0.0 untestable
+20:35:20  go-github-4769  history    work    release v58.0.0 untestable
+20:35:20  go-github-4769  history    work    release v57.0.0 untestable
+20:37:43  go-github-4769  history    work    115 more releases untestable.
+20:37:43  go-github-4769  fix        work    Started.
+20:41:42  go-github-4769  fix        work    Model fix-1: 457148 input, 4210 output (877 reasoning).
+20:41:42  go-github-4769  fix        work    Attempt 1: Fix changed protected files.
+20:41:42  go-github-4769  fix        work    Started.
+20:45:09  go-github-4769  fix        work    Model fix-2: 531647 input, 5522 output (994 reasoning).
+20:45:10  go-github-4769  fix        work    Attempt 2: candidate built.
+20:45:10  go-github-4769  verify     work    Started.
+20:45:56  go-github-4769  verify     work    Attempt 2: passed.
+20:45:56  go-github-4769  gate       work    Started.
+20:46:02  go-github-4769  gate       waiting Waiting for the quality gate.
+20:46:30  go-github-4769  gate       work    Attempt 2: passed.
+20:46:30  go-github-4769  finish     work    Started.
+20:46:34  go-github-4769  finish     work    Outcome: fixed. Tokens: 1166890 input, 11810 output (2034 reasoning).
+20:46:34  go-github-4775  read       work    Started.
+20:46:38  go-github-4775  read       work    Model read: 4641 input, 137 output (0 reasoning).
+20:46:38  go-github-4775  reproduce  work    Started.
+20:47:46  go-github-4775  reproduce  work    Model reproduce-1: 161737 input, 2109 output (122 reasoning).
+20:47:48  go-github-4775  reproduce  work    Attempt 1: bug in all three runs.
+20:47:48  go-github-4775  challenge  work    Started.
+20:47:52  go-github-4775  challenge  work    Model challenge-1: 8284 input, 61 output (0 reasoning).
+20:47:52  go-github-4775  challenge  work    same_bug
+20:47:52  go-github-4775  history    work    Started.
+20:47:52  go-github-4775  history    work    head ba4fc9f bug
+20:47:53  go-github-4775  history    work    release v93.0.0 bug
+20:47:53  go-github-4775  history    work    release v92.0.0 bug
+20:47:53  go-github-4775  history    work    release v91.0.0 bug
+20:47:54  go-github-4775  history    work    release v90.0.0 bug
+20:47:54  go-github-4775  history    work    release v89.0.0 bug
+20:47:54  go-github-4775  history    work    release v88.0.0 bug
+20:47:56  go-github-4775  history    work    release v87.0.0 bug
+20:47:56  go-github-4775  history    work    release v86.0.0 untestable
+20:47:56  go-github-4775  history    work    release v85.0.0 untestable
+20:47:56  go-github-4775  history    work    release v84.0.0 untestable
+20:48:25  go-github-4775  history    work    144 more releases untestable.
+20:48:25  go-github-4775  fix        work    Started.
+20:52:00  go-github-4775  fix        work    Model fix-1: 663640 input, 4526 output (926 reasoning).
+20:52:00  go-github-4775  fix        work    Attempt 1: candidate built.
+20:52:00  go-github-4775  verify     work    Started.
+20:52:38  go-github-4775  verify     work    Attempt 1: passed.
+20:52:38  go-github-4775  gate       work    Started.
+20:52:44  go-github-4775  gate       waiting Waiting for the quality gate.
+20:53:11  go-github-4775  gate       work    Attempt 1: failed.
+20:53:11  go-github-4775  fix        work    Started.
+20:56:55  go-github-4775  fix        work    Model fix-2: 652551 input, 4328 output (846 reasoning).
+20:56:55  go-github-4775  fix        work    Attempt 2: candidate built.
+20:56:55  go-github-4775  verify     work    Started.
+20:57:33  go-github-4775  verify     work    Attempt 2: passed.
+20:57:33  go-github-4775  gate       work    Started.
+20:57:37  go-github-4775  gate       waiting Waiting for the quality gate.
+20:58:04  go-github-4775  gate       work    Attempt 2: failed.
+20:58:04  go-github-4775  fix        work    Started.
+21:01:54  go-github-4775  fix        work    Model fix-3: 347805 input, 3697 output (987 reasoning).
+21:01:55  go-github-4775  fix        work    Attempt 3: candidate built.
+21:01:55  go-github-4775  verify     work    Started.
+21:02:32  go-github-4775  verify     work    Attempt 3: passed.
+21:02:32  go-github-4775  gate       work    Started.
+21:02:36  go-github-4775  gate       waiting Waiting for the quality gate.
+21:03:11  go-github-4775  gate       work    Attempt 3: failed.
+21:03:11  go-github-4775  gate       work    Outcome: fix_failed. Tokens: 1838658 input, 14858 output (2881 reasoning).
+21:03:11  night           night      waiting Backlog empty. Waiting for new reports.
+21:18:11  night           night      waiting Backlog empty. Waiting for new reports.
+21:33:11  night           night      waiting Backlog empty. Waiting for new reports.
+21:48:11  night           night      waiting Backlog empty. Waiting for new reports.
+22:03:11  night           night      waiting Backlog empty. Waiting for new reports.
+22:18:11  night           night      waiting Backlog empty. Waiting for new reports.
+22:33:11  night           night      waiting Backlog empty. Waiting for new reports.
+22:48:11  night           night      waiting Backlog empty. Waiting for new reports.
+23:03:11  night           night      waiting Backlog empty. Waiting for new reports.
+23:18:11  night           night      waiting Backlog empty. Waiting for new reports.
+23:33:11  night           night      waiting Backlog empty. Waiting for new reports.
+23:48:11  night           night      waiting Backlog empty. Waiting for new reports.
+00:03:11  night           night      waiting Backlog empty. Waiting for new reports.
+00:18:11  night           night      waiting Backlog empty. Waiting for new reports.
+00:33:11  night           night      waiting Backlog empty. Waiting for new reports.
+00:48:11  night           night      waiting Backlog empty. Waiting for new reports.
+01:03:11  night           night      waiting Backlog empty. Waiting for new reports.
+01:18:11  night           night      waiting Backlog empty. Waiting for new reports.
+01:33:11  night           night      waiting Backlog empty. Waiting for new reports.
+01:36:27  night           night      work    Preparing the morning report.
+01:36:27  expr-689        finish     work    Reporter started.
+01:36:31  expr-689        finish     work    Model reporter: 5068 input, 20 output (0 reasoning).
+01:36:31  expr-689        finish     work    Reporter saved a title.
+01:36:31  kong-536        finish     work    Reporter started.
+01:36:33  kong-536        finish     work    Model reporter: 5087 input, 20 output (0 reasoning).
+01:36:33  kong-536        finish     work    Reporter saved a title.
+01:36:33  kong-541        finish     work    Reporter started.
+01:36:36  kong-541        finish     work    Model reporter: 5075 input, 21 output (0 reasoning).
+01:36:36  kong-541        finish     work    Reporter saved a title.
+01:36:36  expr-809        finish     work    Reporter started.
+01:36:39  expr-809        finish     work    Model reporter: 5068 input, 27 output (0 reasoning).
+01:36:39  expr-809        finish     work    Reporter saved a title.
+01:36:39  expr-841        finish     work    Reporter started.
+01:36:42  expr-841        finish     work    Model reporter: 5088 input, 24 output (0 reasoning).
+01:36:42  expr-841        finish     work    Reporter saved a title.
+01:36:42  kong-589        finish     work    Reporter started.
+01:36:44  kong-589        finish     work    Model reporter: 5070 input, 19 output (0 reasoning).
+01:36:44  kong-589        finish     work    Reporter saved a title.
+01:36:44  kong-636        finish     work    Reporter started.
+01:36:47  kong-636        finish     work    Model reporter: 5086 input, 22 output (0 reasoning).
+01:36:47  kong-636        finish     work    Reporter saved a title.
+01:36:47  expr-990        finish     work    Reporter started.
+01:36:50  expr-990        finish     work    Model reporter: 5077 input, 25 output (0 reasoning).
+01:36:50  expr-990        finish     work    Reporter saved a title.
+01:36:50  prometheus-2155 finish     work    Reporter started.
+01:36:53  prometheus-2155 finish     work    Model reporter: 5083 input, 23 output (0 reasoning).
+01:36:53  prometheus-2155 finish     work    Reporter saved a title.
+01:36:53  prometheus-2273 finish     work    Reporter started.
+01:36:56  prometheus-2273 finish     work    Model reporter: 5084 input, 21 output (0 reasoning).
+01:36:56  prometheus-2273 finish     work    Reporter saved a title.
+01:36:56  prometheus-2296 finish     work    Reporter started.
+01:36:58  prometheus-2296 finish     work    Model reporter: 5108 input, 26 output (0 reasoning).
+01:36:58  prometheus-2296 finish     work    Reporter saved a title.
+01:36:58  go-github-4769  finish     work    Reporter started.
+01:37:01  go-github-4769  finish     work    Model reporter: 5077 input, 23 output (0 reasoning).
+01:37:01  go-github-4769  finish     work    Reporter saved a title.
+01:37:01  prometheus-1810 finish     work    Reporter started.
+01:37:04  prometheus-1810 finish     work    Model reporter: 5082 input, 23 output (0 reasoning).
+01:37:04  prometheus-1810 finish     work    Reporter saved a title.
+01:37:04  expr-941        finish     work    Reporter started.
+01:37:07  expr-941        finish     work    Model reporter: 5064 input, 23 output (0 reasoning).
+01:37:07  expr-941        finish     work    Reporter saved a title.
+01:37:07  expr-1017       finish     work    Reporter started.
+01:37:10  expr-1017       finish     work    Model reporter: 5071 input, 23 output (0 reasoning).
+01:37:10  expr-1017       finish     work    Reporter saved a title.
+01:37:10  go-github-4775  finish     work    Reporter started.
+01:37:14  go-github-4775  finish     work    Model reporter: 5081 input, 23 output (0 reasoning).
+01:37:14  go-github-4775  finish     work    Reporter saved a title.
+01:37:14  night           night      work    Night complete. Tokens: 10044390 input, 99326 output (17814 reasoning).
