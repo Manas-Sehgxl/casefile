@@ -16,7 +16,7 @@ const counts = ["zero", "one", "two", "three"];
 const count = (n: number) => counts[n] ?? String(n);
 const labels = { situation: "Situation", background: "Background", assessment: "Assessment", recommendation: "Recommendation" } as const;
 
-function endsSentence(text: string): boolean { return /[.!?…]”?$/u.test(text); }
+function endsSentence(text: string): boolean { return /[.!?…][”’"']?$/u.test(text); }
 function sentence(text: string): string { return endsSentence(text) ? text : `${text}.`; }
 
 function stepLabel(step?: Step): string | undefined {
@@ -54,14 +54,23 @@ function history(row: ReportCase): string {
   return row.historyStatus || (row.historyStarted ? "The history search did not record a result." : "The history search was not reached.");
 }
 
+function quoted(value: string): string {
+  return /^[“"‘'][\s\S]+[”"’'][.!?…]?$/u.test(value) ? value : `“${value}”`;
+}
+
 function background(row: ReportCase): string {
   const title = row.plainTitle || row.title;
-  if (!row.expected || !row.actual) {
-    const report = title ? sentence(`Report: “${title}”`) : "The report summary was not recorded.";
-    return `${report} ${history(row)}`;
+  const expected = row.expected?.trim();
+  const actual = row.actual?.trim();
+  const report = title ? sentence(`Report: ${quoted(title)}`) : "The report summary was not recorded.";
+  if (!expected || /^[“"‘']?not stated[.”"’']*$/iu.test(expected)) {
+    const observed = actual ? sentence(`It observed ${quoted(actual)}`) : report;
+    return `The report did not say what should happen. ${observed} ${history(row)}`;
   }
-  const join = endsSentence(row.expected) ? " Instead, it observed" : " but observed";
-  return `${sentence(`The report expected “${row.expected}”${join} “${row.actual}”`)} ${history(row)}`;
+  const expectation = `The report expected ${quoted(expected)}`;
+  if (!actual) return `${report} ${sentence(expectation)} ${history(row)}`;
+  const join = endsSentence(expected) ? " Instead, it observed" : " but observed";
+  return `${sentence(`${expectation}${join} ${quoted(actual)}`)} ${history(row)}`;
 }
 
 const scoreFacts: Record<ScoreResult, string> = {

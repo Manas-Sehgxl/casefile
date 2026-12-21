@@ -4,6 +4,28 @@ const hour = 3_600_000;
 const minute = 60_000;
 const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const zone = clock.resolvedOptions().timeZone;
+const longDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
+const shortDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "short" });
+const zonedClock = new Intl.DateTimeFormat(/^Asia\/(Kolkata|Calcutta)$/.test(zone) ? "en-IN" : "en-US", { timeZoneName: "short" });
+
+export function reportDates(time: number): { long: string; short: string } {
+  return { long: longDate.format(time), short: shortDate.format(time).replaceAll("/", ".") };
+}
+
+export function reportDateTime(value: string): string {
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return "at an unrecorded time";
+  const name = zonedClock.formatToParts(time).find(({ type }) => type === "timeZoneName")?.value;
+  return `${reportDates(time).long}, ${clock.format(time)} ${name ?? zone}`;
+}
+
+export function reportSupervisorLine(at: string, message: string): string {
+  const local = message.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})\b/gu, (stamp) => {
+    const time = Date.parse(stamp);
+    return Number.isFinite(time) ? clock.format(time) : stamp;
+  });
+  return `${clock.format(Date.parse(at))} · ${local}`;
+}
 
 export function duration(ms: number): string {
   if (ms > 0 && ms < 1000) return "less than 1 s";
@@ -21,6 +43,7 @@ export interface ReportTimeline {
   ticks: Position[];
   cases: Map<string, Bar[]>;
   idle: Bar[];
+  finalBacklog?: { range: string; restarted: boolean };
   marks: (Position & { kind: "stop" | "restart" })[];
   work: number;
   waiting: number;
@@ -40,23 +63,37 @@ function addSpan(spans: Span[], span: Span): void {
   else spans.push(span);
 }
 
-function spansOf(events: readonly RunEvent[]): Span[] {
+function caseWork(event: RunEvent, mode: Mode, reporting: boolean): string | undefined {
+  if (mode !== "work" || reporting || event.step === "finish" && event.message?.startsWith("Reporter")) return;
+  if (event.message?.startsWith("Outcome: ")) return;
+  return event.caseId;
+}
+
+function spansOf(events: readonly RunEvent[]): { spans: Span[]; backlogWait: Span[]; backlogStart?: number } {
   const spans: Span[] = [];
+  const backlogWait: Span[] = [];
   let activity = events[0];
+  let reporting = false;
+  let backlogStart: number | undefined;
   for (let i = 1; activity && i < events.length; i++) {
     const a = events[i - 1]!;
     const b = events[i]!;
     if (a.kind !== "sleep") activity = a;
+    if (a.kind === "reporting" || a.kind === "title") reporting = true;
     const start = Date.parse(a.at);
+    if (!reporting && a.caseId) backlogStart = undefined;
+    if (a.kind !== "sleep" && !a.caseId && a.step === "night" && a.activity === "waiting") backlogStart ??= start;
     const end = Date.parse(b.at);
     const mode = modeBetween(activity, b);
-    const caseId = mode === "work" && activity.kind !== "title" ? activity.caseId : undefined;
+    const caseId = caseWork(activity, mode, reporting);
     const sleepMs = b.kind === "sleep" && Number.isFinite(b.sleepMs) ? Math.max(0, b.sleepMs!) : 0;
     const asleep = Math.max(start, end - sleepMs);
     addSpan(spans, { start, end: asleep, mode, caseId });
     addSpan(spans, { start: asleep, end, mode: "sleep" });
+    // The band shows backlog availability, not the accounting of waiting time.
+    if (backlogStart !== undefined && mode !== "gap") addSpan(backlogWait, { start, end, mode: "waiting" });
   }
-  return spans;
+  return { spans, backlogWait, backlogStart };
 }
 
 function axis(start: number, end: number, position: (time: number) => number): Position[] {
@@ -86,24 +123,38 @@ function markers(events: readonly RunEvent[], position: (time: number) => number
   });
 }
 
-export function buildTimeline(events: readonly RunEvent[]): ReportTimeline {
-  const spans = spansOf(events);
+interface SupervisorEntry { at: string; message: string }
+
+function crashMarks(entries: readonly SupervisorEntry[], start: number, end: number, position: (time: number) => number): ReportTimeline["marks"] {
+  return entries.flatMap(({ at, message }) => {
+    const time = Date.parse(at);
+    if (!(time >= start && time <= end) || !/^The night (?:was stopped with |exited with code [1-9])/u.test(message)) return [];
+    return [{ left: position(time), kind: "stop", label: reportSupervisorLine(at, message) }];
+  });
+}
+
+export function buildTimeline(events: readonly RunEvent[], supervisor: readonly SupervisorEntry[] = []): ReportTimeline {
+  const { spans, backlogWait, backlogStart } = spansOf(events);
   const times = events.map(({ at }) => Date.parse(at));
   const start = times.reduce((a, b) => Math.min(a, b), Infinity);
   const end = times.reduce((a, b) => Math.max(a, b), -Infinity);
   const position = (time: number) => (time - start) / Math.max(1, end - start) * 100;
   const totals = { work: 0, waiting: 0, gap: 0, sleep: 0 };
   const cases = new Map<string, Bar[]>();
-  const idle: Bar[] = [];
+  const bar = ({ start, end }: Span): Bar => ({ left: position(start), width: position(end) - position(start),
+    label: `${clock.format(start)}–${clock.format(end)} (${duration(end - start)})` });
   for (const span of spans) {
     totals[span.mode] += span.end - span.start;
-    const bar = { left: position(span.start), width: position(span.end) - position(span.start),
-      label: `${clock.format(span.start)}–${clock.format(span.end)} (${duration(span.end - span.start)})` };
-    if (span.mode === "waiting") idle.push(bar);
     if (!span.caseId) continue;
     const bars = cases.get(span.caseId) ?? [];
-    bars.push(bar);
+    bars.push(bar(span));
     cases.set(span.caseId, bars);
   }
-  return { zone, ticks: times.length ? axis(start, end, position) : [], cases, idle, marks: markers(events, position), ...totals };
+  const marks = [...crashMarks(supervisor, start, end, position), ...markers(events, position)]
+    .sort((a, b) => a.left - b.left);
+  const finalBacklog = backlogStart !== undefined && backlogWait.at(-1)?.end === end ? {
+    range: `${clock.format(backlogStart)}–${clock.format(end)}`,
+    restarted: marks.some(({ kind, left }) => kind === "restart" && left > position(backlogStart)),
+  } : undefined;
+  return { zone, ticks: times.length ? axis(start, end, position) : [], cases, idle: backlogWait.map(bar), finalBacklog, marks, ...totals };
 }

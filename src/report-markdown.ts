@@ -3,8 +3,9 @@ const autolinks = [
   /(?<!\w)(?:https?:\/\/|www\.)[a-z0-9][^\s`<>\[\]()|&\\]*/,
   /(?<![\w.+-])[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z0-9]+/,
   /(?<![\w@])@[a-z0-9][\w-]*(?:\/[a-z0-9][\w-]*)?/,
+  /\b(?:[a-z_][\w]*\.)+[a-z_][\w]*\*\(\)/,
 ].map((pattern) => pattern.source).join("|");
-const punctuation = /[&<>\[\]`|\\]|\*+|_+|~+/;
+const punctuation = /&(?=(?:[a-z][a-z\d]*|#[a-z\d]+);)|[<>\[\]`|\\]|\*+|_+|~+/;
 const inlineSyntax = new RegExp(`(${autolinks})|${punctuation.source}`, "giu");
 const blockStartPattern = /^(?:#{1,6}|[-+*]|\d{1,9}[.)])(?=\s|$)/u;
 
@@ -50,15 +51,45 @@ function escapeDelimiter(run: string, before: string, after: string): string {
   return [...run].map((char) => `\\${char}`).join("");
 }
 
-function inline(line: string, cell: boolean): string {
-  return line.replace(inlineSyntax, (match: string, autolink: string | undefined, start: number) => {
-    // Code spans keep bare URLs, addresses, and mentions from becoming links.
-    if (autolink) return `\`${autolink}\``;
+function escapeInlineText(line: string, cell: boolean, from: number, to = line.length): string {
+  return line.slice(from, to).replace(inlineSyntax, (match: string, literal: string | undefined, index: number) => {
+    const start = from + index;
+    // Code spans also keep bare URLs, addresses, and mentions from becoming links.
+    if (literal) return `\`${literal}\``;
     if (match === "|") return cell ? "\\|" : match;
     if (Object.hasOwn(entities, match)) return entities[match]!;
     if (/^[*_~]/u.test(match)) return escapeDelimiter(match, line.charAt(start - 1), line.charAt(start + match.length));
     return `\\${match}`;
   });
+}
+
+function inline(line: string, cell: boolean): string {
+  const ticks = [...line.matchAll(/`+/gu)];
+  const nextByLength = new Map<number, number>();
+  const partners: (number | undefined)[] = [];
+  for (let i = ticks.length - 1; i >= 0; i--) {
+    const width = ticks[i]![0].length;
+    partners[i] = nextByLength.get(width);
+    nextByLength.set(width, i);
+  }
+  const pieces: string[] = [];
+  let offset = 0;
+  for (let i = 0; i < ticks.length; i++) {
+    const next = partners[i];
+    if (next === undefined) continue;
+    const start = ticks[i]!.index;
+    const end = ticks[next]!.index + ticks[next]![0].length;
+    const span = line.slice(start, end);
+    // Table parsers split pipes before they recognize inline code.
+    if (cell && span.includes("|")) break;
+    pieces.push(escapeInlineText(line, cell, offset, start), span);
+    offset = end;
+    i = next;
+  }
+  pieces.push(escapeInlineText(line, cell, offset));
+  const nonempty = pieces.filter(Boolean);
+  // Separate neighboring spans so their delimiters do not merge into one run.
+  return nonempty.map((piece, index) => nonempty[index - 1]?.endsWith("`") && piece.startsWith("`") ? `&#8203;${piece}` : piece).join("");
 }
 
 function block(line: string): string {
@@ -71,7 +102,7 @@ function block(line: string): string {
 
 export function escapeMarkdown(value: string, context?: "cell" | "heading"): string {
   const lines = value.split(/\r\n?|\n/u).map((line) => line.trimStart());
-  if (context === "cell") return inline(lines.join(" "), true).trim();
-  if (context === "heading") return inline(lines.join(" "), false).replace(/(^|\s)(#+)(?=\s*$)/u, "$1\\$2");
+  if (context === "cell") return lines.map((line) => inline(line, true)).join(" ").trim();
+  if (context === "heading") return lines.map((line) => inline(line, false)).join(" ").replace(/(^|\s)(#+)(?=\s*$)/u, "$1\\$2");
   return lines.map(block).join("\n");
 }
