@@ -41,9 +41,16 @@ function counts(score: Score): string[] {
     count("Crew errors (included above)", score.errors), count("Reports with a hint (included above)", score.hinted)];
 }
 
+function sealNote(score: Score): string {
+  if (!score.sealed || !score.sealed.verified) return "This night was not pre-registered.";
+  const { commitment, sealedAt, beforeFirstEvent } = score.sealed;
+  const heading = beforeFirstEvent ? "Rules sealed before the night" : "Seal time not before the first event (or first event time unavailable)";
+  return `${heading}: answer key fingerprint ${commitment.slice(0, 12)} published ${new Date(sealedAt).toLocaleString()}; opened after the night; fingerprint matches.`;
+}
+
 export function renderScoreMarkdown(score: Score, escape: (value: string, context?: "cell") => string): string {
   const tableRow = (row: string[]) => `| ${row.map((value) => escape(value, "cell")).join(" | ")} |`;
-  return ["## How often was the crew right?", counts(score).map((line) => `- ${escape(line)}`).join("\n"),
+  return ["## How often was the crew right?", escape(sealNote(score)), counts(score).map((line) => `- ${escape(line)}`).join("\n"),
     [tableRow(columns), `|${" --- |".repeat(columns.length)}`, ...score.cases.map((row) => tableRow(cells(row)))].join("\n"),
     escape(caveats)].join("\n\n");
 }
@@ -51,6 +58,7 @@ export function renderScoreMarkdown(score: Score, escape: (value: string, contex
 export function renderScoreHtml(score: Score, escape: (value: string) => string): string {
   const row = (tag: "th" | "td", values: string[]) => `<tr>${values.map((value) => `<${tag}>${escape(value)}</${tag}>`).join("")}</tr>`;
   return `<section class="pad rule" aria-labelledby="score"><h2 id="score">How often was the crew right?</h2>
+<p>${escape(sealNote(score))}</p>
 <ul>${counts(score).map((line) => `<li>${escape(line)}</li>`).join("")}</ul>
 <div class="score-table"><table><thead>${row("th", columns)}</thead><tbody>${score.cases.map((entry) => row("td", cells(entry))).join("")}</tbody></table></div>
 <p>${escape(caveats)}</p></section>`;

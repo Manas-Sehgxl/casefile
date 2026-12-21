@@ -28,9 +28,13 @@ export function writeJson(path: string, value: unknown): void {
   durableWrite(path, `${JSON.stringify(value)}\n`);
 }
 
-export function readText(path: string): string {
+export function readBytes(path: string): Buffer {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-  try { return readFileSync(fd, "utf8"); } finally { closeSync(fd); }
+  try { return readFileSync(fd); } finally { closeSync(fd); }
+}
+
+export function readText(path: string): string {
+  return readBytes(path).toString("utf8");
 }
 
 // State files are private to this process. Their version is checked at the night boundary.
