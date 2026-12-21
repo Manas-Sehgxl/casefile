@@ -75,10 +75,10 @@ test("SIGKILL of the inhibitor owner closes the pipe and releases the inhibitor"
 test("warns once when no inhibitor is available", linux, async (t) => {
   const dir = await tempDir(t);
   const warnings: string[] = [];
-  const release = await holdSleepInhibitor(join(dir, "missing"), (message) => warnings.push(message));
+  const release = await holdSleepInhibitor(join(dir, "missing"), (message) => warnings.push(message), "sample");
   release();
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0]!, /Could not inhibit sleep and idle/);
+  assert.match(warnings[0]!, /^sample: Could not inhibit sleep and idle/);
 });
 
 test("warns once when the inhibitor is only on a relative PATH entry", linux, async (t) => {
@@ -89,7 +89,7 @@ test("warns once when the inhibitor is only on a relative PATH entry", linux, as
   const release = await holdSleepInhibitor(undefined, (message) => warnings.push(message));
   release();
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0]!, /Could not inhibit sleep and idle/);
+  assert.match(warnings[0]!, /^casefile: Could not inhibit sleep and idle/);
 });
 
 test("battery warning uses discharging batteries and tolerates missing or invalid files", async (t) => {
@@ -102,7 +102,7 @@ test("battery warning uses discharging batteries and tolerates missing or invali
   assert.equal(batteryWarning(dir), undefined);
   await writeFile(join(battery, "status"), "Discharging\n");
   await writeFile(join(battery, "capacity"), "150\n");
-  assert.match(batteryWarning(dir) ?? "", /charge unavailable/);
+  assert.match(batteryWarning(dir) ?? "", /^casefile: Running on battery \(charge unavailable\)/);
   await writeFile(join(battery, "capacity"), "43\n");
-  assert.match(batteryWarning(dir) ?? "", /43% charge/);
+  assert.match(batteryWarning(dir, "sample") ?? "", /^sample: Running on battery \(43% charge\)/);
 });

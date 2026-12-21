@@ -12,6 +12,7 @@
     "hello": "node src/hello.ts",
     "history": "node src/cli-history.ts",
     "night": "node src/night.ts",
+    "supervise": "node src/supervise.ts",
     "demo": "node demo/main.ts",
     "prepare-night": "node src/night.ts prepare",
     "status": "node src/night.ts status",

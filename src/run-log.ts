@@ -19,7 +19,7 @@ export interface RunEvent extends CaseEventDetails {
   activity: "work" | "waiting";
   message: string;
   call?: { id: string; usage: TirionUsage };
-  kind?: "start" | "restart" | "stop" | "reporting" | "complete" | "title" | "sleep";
+  kind?: "start" | "restart" | "resume" | "stop" | "reporting" | "complete" | "title" | "sleep";
   sleepMs?: number;
   title?: string;
   titleRefused?: boolean;

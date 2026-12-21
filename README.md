@@ -77,6 +77,18 @@ If the process stops, use the same command and config. Keep `stateDir` and `runs
 
 Casefile does not merge pull requests. It writes only to the GitHub destination you configure when publishing. Do not configure the upstream repository as that destination. Local runs do not fetch upstream history. Go checks cannot download modules during the night; prepare them ahead of time.
 
+## Leave it running under the supervisor
+
+```sh
+npm run supervise -- --config night.json [--crash-test-after 3h]
+```
+
+After a crash or failed exit, the supervisor restarts the night from its saved checkpoints. It waits 5 seconds, then 30 seconds, then 2 minutes before each later attempt. It allows at most five restarts in a row. A run longer than 30 minutes resets the count. A clean exit ends supervision.
+
+Add `--crash-test-after 3h` for a pull-the-plug test. The supervisor sends one planned `SIGKILL` to the night’s process group, then restarts the night. Work that was in flight may run again.
+
+The supervisor writes `supervisor.log` in the run folder. The morning report’s “Supervisor and night restarts” section shows planned kills, exits, and restarts alongside the night’s own resume messages.
+
 ## Morning report
 
 A finished night writes `report.html`, `report.md`, and `report-message.txt` beside its event journal. Open the HTML locally. It does not load scripts or fonts from the web. The Reporter supplies optional case titles; the saved case and journal supply the facts.
