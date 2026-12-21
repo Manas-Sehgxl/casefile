@@ -1,149 +1,144 @@
-# casefile
+# Casefile
 
-Casefile investigates ordinary Go library bugs in frozen local copies. It tries to write a failing test, find the commit that introduced the bug, and verify a fix. A publishing run can open a draft pull request and mark it ready after the SonarQube Cloud gate passes. Some reports do not yield a reproduction, a single culprit, or a verified fix.
+**Give it last night's bug reports. Wake up to a test that proves each bug, the commit that caused it, and a fix that is ready for your review.**
 
-Built with Tirion. Claude Code helped to plan, direct and review the work.
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Manas-Sehgxl_casefile&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Manas-Sehgxl_casefile)
+
+Casefile is an overnight crew for Go libraries. [Omega](https://www.npmjs.com/package/@future-agi/omega-core) runs the crew, Tirion writes the tests and the fixes, and SonarQube decides whether a fix may leave draft. When the maintainers' own fix is known, Casefile scores itself against it and prints the misses beside the hits.
+
+![The morning report: 14 bugs fixed, with the score for each](assets/readme/poster.png)
+
+## Check it in five minutes
+
+| Question | Where to look |
+|---|---|
+| Does it survive a pulled plug? | Run `npm ci && npm run demo -- --reset --kill-at history`, then `npm run demo -- --fast`. No account, key or model needed. |
+| Did it run for 6 hours alone? | [Night 1](runs/2026-12-20-first-night/README.md), 6 h 15 min. [Night 2](runs/2026-12-21-second-night/README.md), 6 h 16 min with a planned `SIGKILL`. |
+| What do you read in the morning? | [`report.md`](runs/2026-12-21-second-night/report.md), or download [`report.html`](runs/2026-12-21-second-night/report.html) |
+| Did SonarQube change a fix? | [One bug, two attempts](#one-bug-two-attempts) |
+| Was the answer key fixed before the results? | [The sealed third night](preregistration/README.md) |
+
+## How a case moves
+
+```mermaid
+flowchart LR
+  R[Bug report] --> A[Reader]
+  A --> B[Reproducer<br/>Tirion]
+  B --> C[Skeptic]
+  C --> D[Bisector<br/>plain code]
+  D --> E[Fixer<br/>Tirion]
+  E --> F[Local checks]
+  F --> G{SonarQube gate}
+  G -- fails: exact lines --> E
+  G -- passes --> H[PR ready for review]
+  A -. too vague .-> X[Declined, with a reason]
+  C -. wrong bug .-> B
+```
+
+| Role | Job | Why you can trust it |
+|---|---|---|
+| Reader | Finds the expected and the actual behaviour | May decline a report that is too vague |
+| Reproducer (Tirion) | Writes one failing test | The test must fail 3 times out of 3 |
+| Skeptic | Compares the test with the report | Sends back a test for a different bug |
+| Bisector | Finds the commit that broke it | Plain code, no model. Can answer "it was always broken" |
+| Fixer (Tirion) | Fixes the cause | May not change existing tests |
+| Gate (SonarQube) | Passes or rejects the pull request | A rejected fix goes back with file and line numbers, 3 attempts at most |
+| Reporter | Writes the morning handover | The facts come from the log, not from a model |
+
+Casefile never merges anything. It writes only to the practice copy you configure.
+
+## How well did it do?
+
+25 real bug reports from expr, kong, Google's go-github and Prometheus client_golang, each frozen before the maintainers fixed it. "Match" means the maintainers' test passes on our fix **and** our test passes on theirs.
+
+| | Night 1 | Night 2 |
+|---|---:|---:|
+| **Fixed, past the SonarQube gate** | **12** | **14** |
+| · match the maintainers' fix | 4 | 6 |
+| · fix the reported case, but the maintainers' test asks for more | 4 | 1 |
+| · wrong | 1 | 2 |
+| · could not be compared | 3 | 5 |
+| Declined as too vague | 3 | 3 |
+| Rejected by the gate three times | 1 | 0 |
+| Refused by the model provider | 9 | 8 |
+
+A green gate does not mean a correct fix. In night 2, two fixes passed SonarQube and were still wrong, so the report puts the score beside every fix and says which one to check first.
+
+The two nights used the same reports, and the crew improved in between. The third night fixes that: 18 reports the crew had never seen, picked by a rule, with the answer key [sealed on GitHub before the start](preregistration/README.md).
+
+## Tirion and SonarQube, together
+
+### One bug, two attempts
+
+go-github issue 4775, from the [night 2 log](runs/2026-12-21-second-night/night.log) (times are UTC):
+
+```text
+11:03:26  verify  Attempt 1: passed.
+11:04:01  gate    Attempt 1: failed. Gate failed: duplicated lines 4.4% (limit 3%), github/github-iterators.go 289-315
+11:04:01  fix     Started.
+11:10:28  verify  Attempt 2: passed.
+11:11:16  gate    Attempt 2: passed.
+```
+
+The tests were already green. SonarQube rejected the fix, Tirion got the exact lines back, removed the duplication and passed. On night 1 the same bug failed three times, because the crew only passed on the percentage. [PR #4](https://github.com/Manas-Sehgxl/casefile/pull/4) taught it to pass on the lines.
+
+### The same loop built Casefile
+
+Tirion wrote the crew's source and tests from written briefs. SonarQube checked every pull request, and its findings went back to Tirion: 45 were fixed before their pull request was merged.
+
+| Pull request | What SonarQube found |
+|---|---|
+| [#1 The crew](https://github.com/Manas-Sehgxl/casefile/pull/1) | 24 fixed, 18 of them path traversal (S8707) |
+| [#2 A full night](https://github.com/Manas-Sehgxl/casefile/pull/2) | 2 fixed, one of them a program looked up through `PATH` (S4036) |
+| [#5 Go modules in a subfolder](https://github.com/Manas-Sehgxl/casefile/pull/5) | 2 path traversal findings, found twice before the fix held |
+| [#9 Readable report](https://github.com/Manas-Sehgxl/casefile/pull/9) | 1 slow regular expression (S8786) |
+| [#10 Sealed answer key](https://github.com/Manas-Sehgxl/casefile/pull/10) | 10 fixed: 6 path traversal, 3 sort order, 1 `PATH` |
+| [#13 New report](https://github.com/Manas-Sehgxl/casefile/pull/13) | 5 fixed, two of them keyboard accessibility |
+| [#14 Scorer](https://github.com/Manas-Sehgxl/casefile/pull/14) | 1 sort order (S2871) |
+
+One slipped through. PR #6 was merged while its gate was failing (S7039, a loose content security policy). `main` was red until [PR #7](https://github.com/Manas-Sehgxl/casefile/pull/7) fixed it. Since then nothing has been merged without a green gate.
+
+## What Omega does here
+
+- **The case is an Omega workflow.** Every step in [`case-workflow.ts`](src/case-workflow.ts) is saved before the next one starts. After a crash, `AgentWorkflowRunner.resume` carries on from the saved step.
+- **The Reader and the Skeptic are Omega agents.** They reach the model through a [Tirion provider](src/tirion-model.ts) written for Omega.
+- **The Reproducer and the Fixer are Omega subagents.** Omega's `SubagentSupervisor` starts Tirion in its own sandboxed folder, with a time limit, and stores the session ([`model-launch.ts`](src/model-launch.ts)).
+- **A model call is never paid for twice if its answer was saved.** The crew looks for the saved answer before it asks again.
 
 ## Pull the plug yourself
 
-On Linux with Node.js 22.18+, Git, `tar`, and `flock`, run `npm ci` once and then:
+You need Linux, Node.js 22.18+, Git, `tar` and `flock`.
 
 ```sh
-npm run demo
+npm ci
+npm run demo -- --reset --kill-at history   # kills itself after bisect step 3
+npm run demo -- --fast                      # carries on from step 4
 ```
 
-No account, model, key, or container is needed. The real night workflow works through three reports against a tiny Go library with 40 commits and six tags. It uses recorded agent answers and gate responses, and a local bare Git remote with a local pull-request registry. If Go is installed, it runs the library's checks locally with downloads disabled; otherwise, it uses recorded results. The startup banner tells you which edges are in use.
+The demo runs the real workflow on a tiny Go library with 40 commits. The agent answers and the gate responses are recordings, and the banner says so. You can also run `npm run demo` and press Ctrl+C whenever you like.
 
-The pauses give you about 90 seconds to stop it. Press Ctrl+C, close the terminal, or kill the Node process and run `npm run demo` again. Completed work stays in `demo/.state`; work interrupted before its result was saved can run again. For a hands-free test:
+## Would you leave it running?
 
-```sh
-npm run demo -- --reset --kill-at history
-npm run demo -- --fast
-```
+- **It can say no.** It declined 3 vague reports each night instead of guessing.
+- **It stops at a draft.** Only a green gate marks a pull request ready, and a person merges it.
+- **It tells you what went wrong.** Refusals, failed fixes, crashes and waiting time all have a place in the report.
+- **It hands over like a hospital ward.** Every case ends with a short SBAR note: situation, background, assessment, recommendation.
 
-The first command kills itself after saving bisect step 3. The second should say it is carrying on from step 4 without repeating steps 1–3. `--fast` skips pauses, and `--reset` clears only the demo. The final check lists durable step counts, the two local pull requests, and the report path. A failed check exits with status 1.
+![The handover in the morning report](assets/readme/needs.png)
 
-## The crew
+## Known limits
 
-| Agent | Job | Time limit per call |
-| --- | --- | --- |
-| Reader | Finds the expected and actual behavior in a report. | `askMs`, 3 minutes by default |
-| Reproducer | Writes a test that fails for the reported behavior. | `workMs`, 15 minutes by default |
-| Skeptic | Checks that the test matches the report. | `askMs` |
-| Fixer | Tries to fix the cause without weakening existing tests. | `workMs` |
+- OpenAI's filter refused 9 and 8 of the 25 ordinary bug reports. Casefile records a refusal and moves on. It does not retry with other words or switch models.
+- A handful of Go libraries is a small sample.
+- The crew works offline because its instructions say so. Its Go checks have no network at all, but the model process itself does.
+- Most of each long night was waiting. The work took about an hour and a half, and the crew then watched for new reports.
 
-Casefile runs the tests and checks history itself. It tests the reproduction three times at the frozen head. It checks a candidate with the reproduction, then compares `go vet` findings and test failures against the baseline. Existing findings don’t reject a fix; an additional occurrence does.
+## Run it on your own library
 
-## Prepare a night
+See the [manual](docs/manual.md) for setup, the supervisor, scoring and sealing. To work on Casefile itself: `npm run typecheck` and `npm test`. The tests make no network or model calls.
 
-1. Use Node.js 22.18 or newer on a POSIX system. Install Git, the GitHub CLI (`gh`), `tar`, Podman, and Tirion. Sign in to GitHub with `gh` and to a working model provider in Tirion. Casefile does not load `.env`.
-2. Run `npm ci` once. Load `docker.io/library/golang:1.26` into Podman before running Casefile. Casefile does not pull the image for you.
-3. Copy `casefile.config.example.json` to `casefile.config.json`. Set each target's local repository path, full head commit SHA, and report directory. `--config` accepts only a plain file name in the current working directory: letters, digits, dots, underscores, and hyphens, ending in `.json` (no directory components). It must resolve to a regular `.json` file inside that directory. Relative paths use the real current working directory, not the location of a symlink’s target; `stateDir` and `runsDir` must be subdirectories of the working directory after resolving symlinks, while each target’s repository and report directory must already exist but may be elsewhere. Keep the repository and its history available for the whole night.
-4. Put one JSON file per report in its target's report directory. For example:
+## Who built it
 
-   ```json
-   { "number": 123, "title": "Option has no effect", "body": "Expected one but got zero after enabling the option.", "createdAt": "2026-01-01T00:00:00Z" }
-   ```
+Built by Manas for the WeMakeDevs Night Shift hackathon, December 2026. Tirion wrote the source and the tests. Claude Code helped to plan, wrote the briefs for Tirion, reviewed the work, and drafted this README and the film.
 
-5. Prepare the Go module cache and the baseline. This downloads distinct root `go.mod`/`go.sum` pairs from the frozen head, reachable release tags, and first-parent history between the newest 12 releases and the head. The baseline runs offline. Failed historical downloads are reported and retried on the next preparation; successful pairs are reused.
-
-   ```sh
-   npm run prepare-night -- --config casefile.config.json
-   ```
-
-## Run a night
-
-```sh
-npm run night -- --config casefile.config.json
-npm run status -- --config casefile.config.json
-```
-
-By default the crew uses the model Tirion is set to. You can choose another one for a whole night or for single reports: see [Choose models for a night](design/night-models.md). The crew never changes models after a refusal.
-
-`npm run night` does not install packages. The crew takes the oldest pending report first. Set `minHours` to keep the night open for new report files after the backlog clears. Only time when the night is running counts; computer sleep and time between runs do not count. On Linux, `npm run night` tries to inhibit sleep and idle with `systemd-inhibit` and warns if it cannot, or if the machine starts on battery. If the computer does sleep, waits recheck their deadlines on wake and the morning report lists sleep separately. A dry run (`publish: false`) does not push, open a pull request, or check the gate. A fix that passes local checks in a dry run ends as `fix_unchecked`, not `fixed`.
-
-For a publishing run, set `publish: true` before starting. Set `githubRepo` to your own fork or mirror, not the upstream repository. Sign in with `gh` and give that account permission to push and manage pull requests in the configured repository. Set `sonarProjectKey` to the SonarQube Cloud project that analyzes its pull requests. Set `SONAR_TOKEN` if the project needs it. Before starting a new night, Casefile uses `gh` and SonarQube Cloud to verify each configured GitHub fork or mirror and SonarQube project, even in a dry run. For a plain copy (not a fork), set the local clone’s `origin` to the copy and its `upstream` remote to the original GitHub repository. Casefile uses `upstream` to identify the original; it does not fetch anything from it. A publishing run also checks for a SonarQube app suite on the default branch. A missing or unverified suite is a warning, not a blocker. Podman runs the night's Go checks without network access.
-
-## Logs and restarts
-
-Each night writes `night.log` and `events.jsonl` in a timestamped directory under `runsDir`. The log names the case, step, activity, and outcome. It records model token counts when available. The human log summarizes runs of untestable releases after the first three and logs gate waits once a minute after the initial wait message. The journal keeps individual release results and gate activity transitions for the report’s timing. For example:
-
-```text
-00:00:00  sample-123      read       work    Started.
-00:00:00  sample-123      finish     work    Outcome: fix_unchecked. Tokens: 12 input, 8 output (0 reasoning).
-```
-
-If the process stops, use the same command and config. Keep `stateDir` and `runsDir`. Casefile resumes the active case from its saved checkpoint and reuses saved results. Work that was in flight or whose result was not saved can run again. An infrastructure error gets one retry after the other pending reports. A provider refusal ends that case as `error`, without a retry. The night continues.
-
-Casefile does not merge pull requests. It writes only to the GitHub destination you configure when publishing. Do not configure the upstream repository as that destination. Local runs do not fetch upstream history. Go checks cannot download modules during the night; prepare them ahead of time.
-
-## Leave it running under the supervisor
-
-```sh
-npm run supervise -- --config night.json [--crash-test-after 3h]
-```
-
-After a crash or failed exit, the supervisor restarts the night from its saved checkpoints. It waits 5 seconds, then 30 seconds, then 2 minutes before each later attempt. It allows at most five restarts in a row. A run longer than 30 minutes resets the count. A clean exit ends supervision.
-
-Add `--crash-test-after 3h` for a pull-the-plug test. The supervisor sends one planned `SIGKILL` to the night’s process group, then restarts the night. Work that was in flight may run again.
-
-The supervisor writes `supervisor.log` in the run folder. The morning report’s “Supervisor and night restarts” section shows planned kills, exits, and restarts alongside the night’s own resume messages.
-
-## Morning report
-
-A finished night writes `report.html`, `report.md`, and `report-message.txt` beside its event journal. Open the HTML locally. It does not load scripts or fonts from the web. The Reporter supplies optional case titles; the saved case and journal supply the facts.
-
-```sh
-npm run report -- <night>
-npm run report -- <night> --config casefile.config.json
-```
-
-Use the timestamped directory name for `<night>`. Keep the event journal and `stateDir/cases`; the rebuild reads them without Git, the model, or network access. Older journals may lack the original bisect range or stop markers. The report identifies missing evidence instead of estimating it from log messages. If no older release was testable, it reports `history_unknown` rather than treating the bug as always broken.
-
-The HTML uses the clock and time zone of the computer that builds it. Commit links use the target’s configured GitHub repository. To preview a six-case night and a twenty-five-case night offline, run `node scripts/render-fixtures.ts` and open the printed file URLs. The Latin-subset fonts and their SIL Open Font License texts are in `assets/fonts/`.
-
-To post the short message, set `CASEFILE_REPORT_WEBHOOK_URL` to a Slack or Discord webhook and add `--send`. Mentions are disabled. The night never posts automatically.
-
-## Score a finished night
-
-After the official night is complete, supply a separate JSON answer file kept outside the repository and Go cache. The crew does not read the answer file.
-
-```sh
-CASEFILE_ANSWERS=/path/to/answers.json npm run score -- prepare --config casefile.config.json
-CASEFILE_ANSWERS=/path/to/answers.json npm run score -- --night <id>
-```
-
-Use `--config NAME` if the night used a different config file name in the current working directory. `CASEFILE_ANSWERS` is the only way to supply an answers file. It must be a regular `.json` file and may be outside the working directory. The answers are a JSON array, for example:
-
-```json
-[
-  { "case": "expr-841", "answerable": true, "repoDir": "/path/to/a/full/clone", "fixSha": "0123456789abcdef0123456789abcdef01234567", "testFiles": ["builtin/builtin_test.go"], "note": "" },
-  { "case": "expr-1017", "answerable": false }
-]
-```
-
-The scorer counts the distinct cases in the completed night’s event journal. It compares the named test files against the maintainer commit’s first parent and runs the new or changed `Test` functions on a clean copy of the crew’s saved fix, using the maintainer versions of the listed files. It runs the saved crew reproduction separately on the maintainer fix and on the crew fix. The scorer only gives credit for declining when the crew ended with `cannot_tell`. Reports can set `"hint": true` to mark that they themselves suggested a fix.
-
-`score prepare` downloads the modules required by the maintainer fix commits into the night's shared Go cache. Use the same config for preparation and scoring. The score checks run in Podman with networking disabled and that cache mounted read-only. Missing dependencies or incompatible tests can prevent a comparison. If the crew fix already failed the maintainer tests, missing checks are noted rather than changing the decision to `cannot compare`. If the crew named a culprit, the scorer also checks ancestry and runs the reproduction on that commit’s first parent. Leave `CASEFILE_ANSWERS` unset to run just those history checks.
-
-The score is written to `score.json`, `report.html`, and `report.md` in the night directory. Rebuilding the report does not require the answers file. If scoring is interrupted, rerun the same command to pick up saved checks.
-
-## Sealed before the night
-
-1. Before starting, set `CASEFILE_ANSWERS` and run `npm run seal -- --config night.json --out preregistration`. `--out` takes a plain directory name in the real working directory: letters, digits, dots, underscores, and hyphens, but not `.` or `..`. It cannot be a symbolic link. The seal includes only cases in the backlog, and every case must have an answer. Keep the private file printed by the command beside the answers file. It contains the selected answers and a random nonce (a one-time secret).
-2. Commit and push **only** `preregistration/sealed.json` to GitHub before starting the night. The commit time in the public GitHub history is the evidence that the rules came first, not the timestamp written by the local clock. Keep the report files unchanged and do not add cases to a sealed night.
-3. After the night, copy `preregistration/sealed.json` into the working directory alongside `night.json`. Point `CASEFILE_ANSWERS` at the same answers file and run `npm run score -- --night <id> --config night.json --sealed sealed.json`. The scorer uses the private sealed copy, not the current contents of the answers file. It checks the journal’s case IDs and hashes the report files again before scoring.
-4. Publish `revealed-key.json` from the run folder with the score. With both public files in the npm project's working directory, run `npm run verify-seal -- --sealed sealed.json --revealed revealed-key.json`. To verify from another folder holding both files, run the Casefile `src/verify-seal.ts` entry point by its absolute path using `node` and pass the same flags. Verification does not need the original answers file. Use answers and notes you are comfortable publishing; the reveal includes the selected entries, including their local repository paths.
-
-For both scoring and verification, `--sealed` and `--revealed` accept only plain `.json` file names in the real working directory, using the same characters as `--out`. They must be regular files, not symbolic links.
-
-A handful of bugs makes this a small trial. Sealing shows the scoring key was fixed in advance when the public history supports that timing; it does not make the results representative of other bugs.
-
-## Develop
-
-```sh
-npm run typecheck
-npm test
-```
-
-Tests use temporary directories and fake executables. They make no network or model calls.
+MIT licensed. The practice copies keep the licences of their original projects.
