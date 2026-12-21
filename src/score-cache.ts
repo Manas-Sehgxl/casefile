@@ -21,9 +21,13 @@ function digest(answers: Buffer): string {
   return createHash("sha256").update(answers).digest("hex");
 }
 
+function comparePreparedKeys(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function stampScoreCache(cacheDir: string, answers: Buffer, commits: ReadonlyMap<string, PreparedCommit>): void {
   writeJson(pathWithin(cacheDir, stampFile), {
-    answersSha256: digest(answers), commits: [...commits.keys()].sort().map((key) => commits.get(key)!),
+    answersSha256: digest(answers), commits: [...commits.keys()].sort(comparePreparedKeys).map((key) => commits.get(key)!),
   });
 }
 
