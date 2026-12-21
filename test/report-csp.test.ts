@@ -33,5 +33,5 @@ test("the morning report allows only its hashed stylesheet", (t) => {
   const waiting = data.timeline.idle[0];
   assert.ok(waitingClass && waiting);
   assert.ok(css.includes(`.${waitingClass}{left:${waiting.left.toFixed(4)}%;width:${waiting.width.toFixed(4)}%}`));
-  assert.match(html, /class="score-table" role="region"/);
+  assert.ok(html.includes('<div class="score-table" role="region" aria-label="Score table">'));
 });

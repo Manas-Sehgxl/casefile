@@ -74,7 +74,9 @@ function inline(line: string, cell: boolean): string {
   }
   const pieces: string[] = [];
   let offset = 0;
-  for (let i = 0; i < ticks.length; i++) {
+  let index = 0;
+  while (index < ticks.length) {
+    const i = index++;
     const next = partners[i];
     if (next === undefined) continue;
     const start = ticks[i]!.index;
@@ -84,7 +86,7 @@ function inline(line: string, cell: boolean): string {
     if (cell && span.includes("|")) break;
     pieces.push(escapeInlineText(line, cell, offset, start), span);
     offset = end;
-    i = next;
+    index = next + 1;
   }
   pieces.push(escapeInlineText(line, cell, offset));
   const nonempty = pieces.filter(Boolean);

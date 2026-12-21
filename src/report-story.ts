@@ -25,8 +25,11 @@ function chart(evidence: ReportEvidence, ruleClass: RuleClass): string {
 
 function failurePreview(line: string): string {
   if (line.length <= 100) return line;
-  const prefix = line.slice(0, 101).replace(/\s+\S*$/u, "");
-  return prefix.length < 101 && prefix ? `${prefix}…` : "See the full failure below.";
+  const preview = line.slice(0, 101);
+  let end = preview.length;
+  while (end > 0 && preview.charAt(end - 1).trim()) end--;
+  const prefix = preview.slice(0, end).trimEnd();
+  return prefix ? `${prefix}…` : "See the full failure below.";
 }
 
 function failingTest({ failure, source }: ReportCase): string {

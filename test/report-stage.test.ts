@@ -104,6 +104,27 @@ test("score rows sort by verdict and keep diagnostics in one disclosure per case
     "Ancestor of fix: Yes", "Reproduction on culprit’s parent: pass: parent evidence", "Hint: Yes"]) assert.ok(rows[2]!.includes(detail), detail);
 });
 
+test("failure previews preserve whitespace boundaries and keep long hostile output inert", (t) => {
+  const data = fixture(t);
+  const evidence = data.evidence!;
+  const token = "x".repeat(100);
+  const hostile = "bad\u00a0\t" + "x".repeat(100_000) + "<script>alert(1)</script>";
+  const cases = [
+    [token, token],
+    [token + "x", "See the full failure below."],
+    [token + "\u00a0x", `${token}…`],
+    [hostile, "bad…"],
+  ] as const;
+  for (const [line, preview] of cases) {
+    evidence.case.failure = { test: "TestCasefileRepro", line };
+    const story = section(renderReportHtml(data), "evidence");
+    assert.ok(story.includes(`<p class="failure"><code><bdi>${preview}</bdi></code></p>`));
+    assert.equal(story.includes('<pre class="failure">'), line !== preview);
+    assert.doesNotMatch(story, /<script>/u);
+    if (line === hostile) assert.ok(story.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  }
+});
+
 const stamp = (minute: number) => new Date(Date.UTC(2026, 11, 21, 12, minute)).toISOString();
 const time = (minute: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(new Date(stamp(minute)));
 const event = (minute: number, fields: Partial<RunEvent> = {}): RunEvent =>

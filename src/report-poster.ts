@@ -23,7 +23,7 @@ function tally(group: Group, cases: GroupedCase[]): string {
 
 export function renderPoster(data: ReportData, cases: readonly GroupedCase[]): string {
   const grouped = groups.map((group) => ({ group, cases: cases.filter((entry) => entry.group === group) }));
-  const tiles = grouped.flatMap(({ cases }) => cases.map(tile)).join("");
+  const tiles = grouped.flatMap(({ cases }) => cases.map((entry, index) => tile(entry, index))).join("");
   const rows = grouped.map(({ group, cases }) => tally(group, cases)).join("");
   const { work, waiting, gap, sleep } = data.timeline;
   const time = data.date ? `<p class="time">${duration(work + waiting + gap + sleep)} unattended · ${duration(work)} working</p>` : "";

@@ -115,6 +115,6 @@ export function renderScoreHtml(score: Score, escape: (value: string) => string,
   }).sort((a, b) => scoreRank[a.group] - scoreRank[b.group]);
   return `<section class="score" aria-labelledby="score"><h2 id="score">How often was the crew right?</h2>
 <p class="lede">The scorer compares the crew’s work with the maintainers’ fixes after the night.</p><p class="seal">${escape(sealNote(score))}</p>
-<div class="score-table" role="region" aria-label="Score table" tabindex="0"><table><thead><tr>${headings}</tr></thead>${rows.map(({ entry, report, group }) => scoreRow(entry, group, escape, report)).join("")}</table></div>
+<div class="score-table" role="region" aria-label="Score table"><table><thead><tr>${headings}</tr></thead>${rows.map(({ entry, report, group }) => scoreRow(entry, group, escape, report)).join("")}</table></div>
 <ul class="note">${counts(score).map((line) => `<li>${escape(line)}</li>`).join("")}</ul><p class="note">${escape(caveats)}</p></section>`;
 }
