@@ -206,7 +206,7 @@ async function runOpenedNight(config: NightConfig, options: NightOptions, path: 
       message: `Process stopped at or after ${log.last.at} (last recorded event).` });
     if (resumed && state.active) {
       const step = readCase(caseDirectory(config.stateDir, state.active.id))?.step ?? "read";
-      log.event({ caseId: state.active.id, step, activity: "work", message: `Picked up ${state.active.id} again at ${step}.` });
+      log.event({ kind: "resume", caseId: state.active.id, step, activity: "work", message: `Picked up ${state.active.id} again at ${step}.` });
     }
     if (!log.reporting && log.last?.kind !== "complete") {
       log.event({ kind: "start", step: "night", activity: "work", message: config.publish ? "Publishing enabled." : "Dry run: publishing and gate disabled." });
@@ -234,9 +234,10 @@ async function main(): Promise<void> {
     if (positionals[0] === "status") for (const row of status(config)) console.log(`${row.id}  ${row.step}${row.outcome ? `  ${row.outcome}` : ""}`);
     else if (positionals[0] === "prepare") await prepareNight(config, controller.signal);
     else if (!positionals.length) {
-      const warning = batteryWarning();
+      const target = config.targets.map(({ name }) => name).join(", ");
+      const warning = batteryWarning(undefined, target);
       if (warning) console.warn(warning);
-      const release = await holdSleepInhibitor();
+      const release = await holdSleepInhibitor(undefined, undefined, target);
       try { await runNight(config, { signal: controller.signal }); }
       finally { release(); }
     }

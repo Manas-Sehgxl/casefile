@@ -164,6 +164,14 @@ test("night config requires a regular .json file", async (t) => {
   configFileReject("linked.json", /regular \.json config file/);
 });
 
+test("supervision labels the night with known target names", async (t) => {
+  const { name, write } = await setup(t);
+  await write({ targets: [{ name: "sample" }, { name: "other" }, { name: "invalid\n" }] });
+  assert.equal(loadNightDirectories(name).targetLabel, "sample, other");
+  await write({ targets: [] });
+  assert.equal(loadNightDirectories(name).targetLabel, undefined);
+});
+
 test("a config symlink into a subdirectory does not change the root", async (t) => {
   const { base, root, outside, path, write } = await setup(t);
   await write({ stateDir: "alias/state" });
@@ -179,6 +187,6 @@ test("a config symlink into a subdirectory does not change the root", async (t) 
   assert.equal(config.targets[0]?.repoDir, outside);
   assert.equal(config.targets[0]?.reportsDir, outside);
   const directories = { stateDir: join(root, "managed", "state"), runsDir: join(root, "runs") };
-  assert.deepEqual(loadNightDirectories(name), directories);
+  assert.deepEqual(loadNightDirectories(name), { ...directories, targetLabel: "sample" });
   assert.deepEqual(reportDirectories(name), directories);
 });

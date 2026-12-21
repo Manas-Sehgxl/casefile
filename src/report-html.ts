@@ -140,6 +140,7 @@ export function renderReportHtml(data: ReportData): string {
   };
   const evidence = data.evidence ? evidenceSection(data.evidence, ruleClass) : "";
   const nightTimeline = timeline(data, ruleClass);
+  const supervision = data.supervision?.length ? `<section class="rule pad" aria-labelledby="supervision"><h2 id="supervision">Supervisor and night restarts</h2>${paras(data.supervision)}</section>` : "";
   const layout = Array.from(rules, ([declarations, name]) => `.${name}{${declarations}}`).join("\n");
   const style = `${reportFonts()}${reportStyle}${layout}`;
   const hash = createHash("sha256").update(style, "utf8").digest("base64");
@@ -148,7 +149,7 @@ export function renderReportHtml(data: ReportData): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-${hash}'; font-src data:; base-uri 'none'; form-action 'none'">
 <title>${h(data.headline)} · Casefile</title><style>${style}</style></head><body><main>
 <div class="x"><header class="hd"><div class="pad"><h1>${h(data.headline)}</h1></div>${data.date || data.intro.length ? `<div class="pad"><div class="lead">${paras(data.intro)}</div><p class="when">${h(data.date)}</p></div>` : ""}</header></div>
-${evidence}<div class="x">${needs(data.actions)}${nightTimeline}</div>
+${evidence}<div class="x">${needs(data.actions)}${nightTimeline}${supervision}</div>
 ${coldCases(data.cold, data.mixedModels)}<div class="x end">${solvedCases(data.solved, data.mixedModels)}${data.score ? renderScoreHtml(data.score, h) : ""}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
 </main></body></html>\n`;
 }

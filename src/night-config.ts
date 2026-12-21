@@ -59,10 +59,12 @@ function number(value: unknown, label: string, min: number, max: number, integer
   return value;
 }
 
+const targetNamePattern = /^[a-z][a-z0-9-]{0,31}$/;
+
 function target(value: unknown, root: string): Target {
   const row = object(value);
   const name = text(row.name, "target name");
-  if (!/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new Error("Invalid target name.");
+  if (!targetNamePattern.test(name)) throw new Error("Invalid target name.");
   const headSha = text(row.headSha, "head SHA");
   checkSha(headSha);
   const sonarProjectKey = text(row.sonarProjectKey, "Sonar project key");
@@ -91,9 +93,17 @@ function readConfig(path?: string): ConfigDocument | undefined {
   return { root, row: object(JSON.parse(readText(config))) };
 }
 
-export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir" | "runsDir"> {
+function configuredTargetName(value: unknown): string | undefined {
+  if (!value || typeof value !== "object" || !("name" in value)) return;
+  const { name } = value;
+  if (typeof name === "string" && targetNamePattern.exec(name)?.[0] === name) return name;
+}
+
+export function loadNightDirectories(path: string): Pick<NightConfig, "stateDir" | "runsDir"> & { targetLabel?: string } {
   const { root, row } = readConfig(path);
-  return nightDirectories(root, row);
+  const targets: unknown[] = Array.isArray(row.targets) ? row.targets : [];
+  const targetLabel = targets.map(configuredTargetName).filter((name) => name !== undefined).join(", ");
+  return { ...nightDirectories(root, row), ...(targetLabel && { targetLabel }) };
 }
 
 export function loadTargetModuleDirs(path?: string): Map<string, string> {
@@ -102,7 +112,7 @@ export function loadTargetModuleDirs(path?: string): Map<string, string> {
   return new Map(row.targets.map((value: unknown) => {
     const target = object(value);
     const name = text(target.name, "target name");
-    if (/^[a-z][a-z0-9-]{0,31}$/.exec(name)?.[0] !== name) throw new Error("Invalid target name.");
+    if (targetNamePattern.exec(name)?.[0] !== name) throw new Error("Invalid target name.");
     return [name, readModuleDir(target.moduleDir)];
   }));
 }

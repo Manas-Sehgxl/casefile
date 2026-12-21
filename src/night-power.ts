@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { resolveProgram } from "./programs.ts";
 
-const warning = "kong: Could not inhibit sleep and idle. Keep this computer awake while the night runs.";
 // Only the night owns the write end. EOF also releases the inhibitor after SIGKILL.
 const hold = 'process.stdout.write("ready\\n"); process.stdin.resume();';
 
@@ -13,7 +12,8 @@ function inhibitorPath(executable?: string): string | undefined {
   catch { return; }
 }
 
-export async function holdSleepInhibitor(executable?: string, warn = console.warn): Promise<() => void> {
+export async function holdSleepInhibitor(executable?: string, warn = console.warn, target = "casefile"): Promise<() => void> {
+  const warning = `${target}: Could not inhibit sleep and idle. Keep this computer awake while the night runs.`;
   const path = inhibitorPath(executable);
   if (path === undefined) { warn(warning); return () => {}; }
   const child = spawn(path, ["--what=sleep:idle", "--mode=block", "--who=casefile", "--why=Casefile night is running",
@@ -40,7 +40,7 @@ function readSupply(dir: string, field: "type" | "status" | "capacity"): string 
   catch { return; }
 }
 
-export function batteryWarning(root = "/sys/class/power_supply"): string | undefined {
+export function batteryWarning(root = "/sys/class/power_supply", target = "casefile"): string | undefined {
   let entries: string[];
   try { entries = readdirSync(root); } catch { return; }
   const batteries = entries.map((name) => join(root, name))
@@ -48,5 +48,5 @@ export function batteryWarning(root = "/sys/class/power_supply"): string | undef
   if (!batteries.length) return;
   const charge = batteries.map((dir) => readSupply(dir, "capacity") ?? "")
     .filter((value) => /^\d{1,3}$/.test(value) && Number(value) <= 100).map(Number);
-  return `kong: Running on battery (${charge.length ? `${Math.min(...charge)}% charge` : "charge unavailable"}). Plug in before leaving the night running.`;
+  return `${target}: Running on battery (${charge.length ? `${Math.min(...charge)}% charge` : "charge unavailable"}). Plug in before leaving the night running.`;
 }

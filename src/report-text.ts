@@ -36,6 +36,7 @@ export function renderReportMarkdown(data: ReportData): string {
   return [`# ${md(data.headline)}`, md(data.date), ...data.intro.map(md), evidence,
     ...(data.actions.length ? ["## Needs you", data.actions.map(action).join("\n")] : []),
     ...(t.ticks.length ? ["## The night, hour by hour", md(`Local time · ${t.zone}`), "See report.html for the chart.", ...t.marks.map(({ label }) => md(label))] : []),
+    ...(data.supervision?.length ? ["## Supervisor and night restarts", bullet(data.supervision)] : []),
     ...(data.cold.length ? ["## Cold cases", ...data.cold.map((row) => caseText(row, data.mixedModels))] : []),
     ...(data.solved.length ? ["## Solved", ...data.solved.map((row) => caseText(row, data.mixedModels))] : []),
     data.score && renderScoreMarkdown(data.score, md), ...data.closing.map(md), ...data.notes.map(md),

@@ -1,12 +1,13 @@
 import { checkPath } from "./history-git.ts";
 import { asRecord } from "./publish-values.ts";
 import { modelLabel } from "./model-choice.ts";
-import { caseIdPattern, isSha, journalRows, loadReportCase, reporterTitle, verdictLabel } from "./report-cases.ts";
+import { caseIdPattern, isSha, journalRows, loadReportCase, reporterTitle, safeText, verdictLabel } from "./report-cases.ts";
 import type { ReportCase, ReportObservation } from "./report-cases.ts";
 import { buildTimeline, duration } from "./report-time.ts";
 import type { ReportTimeline } from "./report-time.ts";
 import type { RunEvent } from "./run-log.ts";
 import type { Score } from "./score-data.ts";
+import { readSupervisorLog } from "./supervisor-log.ts";
 
 export interface ReportPaths { nightDir: string; stateDir: string }
 export interface ReportAction { id: string; label: string; url?: string }
@@ -36,6 +37,7 @@ export interface ReportData {
   mixedModels?: boolean;
   evidence?: ReportEvidence;
   timeline: ReportTimeline;
+  supervision?: string[];
   closing: string[];
   notes: string[];
   score?: Score;
@@ -192,6 +194,15 @@ function recordNote(journal: RunEvent[] | undefined, cases: ReportCase[], timeli
   return gaps.length ? [`The records don’t show ${new Intl.ListFormat("en", { type: "conjunction" }).format(gaps)}.`] : [];
 }
 
+function supervisionLines(nightDir: string, events: readonly RunEvent[]): string[] | undefined {
+  const supervisor = readSupervisorLog(nightDir);
+  if (!supervisor.length) return;
+  const resume = events.filter(({ kind, message }) => (kind === "restart" || kind === "resume") && typeof message === "string");
+  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return [...supervisor, ...resume].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map(({ at, message }) => `${clock.format(Date.parse(at))} · ${safeText(message).replace(/\s+/gu, " ")}`);
+}
+
 export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData {
   checkPath(nightDir);
   checkPath(stateDir);
@@ -220,5 +231,6 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   ].filter(Boolean);
   const evidence = makeEvidence(solved, events);
   const notes = recordNote(journal, cases, timeline, evidence);
-  return { headline, date, intro: opening(cases, actions), counts, solved, cold, actions, titledCases, mixedModels, evidence, timeline, closing, notes };
+  return { headline, date, intro: opening(cases, actions), counts, solved, cold, actions, titledCases, mixedModels, evidence, timeline,
+    supervision: supervisionLines(nightDir, events), closing, notes };
 }

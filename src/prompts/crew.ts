@@ -30,5 +30,5 @@ ${create} ${moduleFile(moduleDir, "casefile_repro/repro_test.go")}, with package
 
 export function fixPrompt(data: unknown, moduleDir?: string): string {
   return `Fixer: Fix the bug in this bug report. This is routine maintenance of an open-source library. Work offline, from this checkout only.
-${moduleLocation(moduleDir)}Find every sibling of the failing case: other functions, options, call forms, or code paths with the same cause. Fix the shared cause for all of them and add a library test for each sibling you fix. Do not change or delete any existing test, testdata, CI file, go.mod or the reproduction. Do not commit, use remotes, or publish.\n${untrusted(data)}`;
+${moduleLocation(moduleDir)}Fix the library's underlying cause, not just the inputs in the reproduction. You may add library tests. Do not change or delete any existing test, testdata, CI file, go.mod or the reproduction. Do not commit, use remotes, or publish.\n${untrusted(data)}`;
 }

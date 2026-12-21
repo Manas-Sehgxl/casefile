@@ -77,6 +77,7 @@ if (worker) {
     writeFileSync(join(dir, 'casefile_repro/repro_test.go'), 'package casefile_repro\nimport "example.invalid/fixture"\nfunc TestCasefileRepro(t *testing.T) { /* CASEFILE_BUG: symptom */ }\n');
   }
   if (name === 'fix') {
+    assert.ok(prompt.includes("Fix the library's underlying cause, not just the inputs in the reproduction. You may add library tests."));
     writeFileSync(join(dir, 'library.go'), 'package fixture\nconst Bug = false // attempt ' + attempts + '\n');
     if (mode === 'tamper') writeFileSync('library_test.go', 'package fixture\n// disabled\n');
   }
