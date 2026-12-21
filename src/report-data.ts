@@ -61,18 +61,21 @@ function readEvents(dir: string): RunEvent[] | undefined {
 }
 
 function recordedCases(events: readonly RunEvent[], stateDir: string) {
-  const ids = new Map<string, string | undefined>();
+  const byCase = new Map<string, RunEvent[]>();
   const titledCases = new Set<string>();
-  const refusedTitles = new Set<string>();
   for (const event of events) {
     if (!event.caseId) continue;
-    if (!ids.has(event.caseId)) ids.set(event.caseId, undefined);
-    if (event.kind !== "title") continue;
-    titledCases.add(event.caseId);
-    if (event.titleRefused === true) refusedTitles.add(event.caseId);
-    ids.set(event.caseId, reporterTitle(event.title));
+    const rows = byCase.get(event.caseId) ?? [];
+    rows.push(event);
+    byCase.set(event.caseId, rows);
+    if (event.kind === "title") titledCases.add(event.caseId);
   }
-  return { cases: [...ids].map(([id, title]) => ({ ...loadReportCase(stateDir, id, title), titleRefused: refusedTitles.has(id) })), titledCases };
+  const cases = [...byCase].map(([id, rows]) => {
+    const title = rows.findLast(({ kind }) => kind === "title");
+    return { ...loadReportCase(stateDir, id, reporterTitle(title?.title), rows),
+      titleRefused: rows.some(({ kind, titleRefused }) => kind === "title" && titleRefused === true) };
+  });
+  return { cases, titledCases };
 }
 
 function windowFor(window: unknown, positions: ReadonlyMap<string, number>): EvidenceRow["window"] {

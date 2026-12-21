@@ -61,7 +61,7 @@ test("the real sample uses journal evidence, never log messages", () => {
   assert.equal(data.evidence?.case.culprit?.url, "https://github.com/manas-sehgxl/expr-night-shift/commit/552eb1baa42c6d65a9de22f65b2922fdc145541f");
   assert.equal(data.actions[0]?.url, "https://github.com/manas-sehgxl/expr-night-shift/pull/3");
   assert.match(data.closing.join(" "), /456,433 input, 6,103 output, 1,119 reasoning/);
-  assert.match(renderReportMessage(data), /^One bug fixed, one still at large\nNeeds you\n[^\n]+\nCold cases\n[^\n]+\nTotals: 2 reports · 1 fixed · 1 still at large\.\n$/);
+  assert.match(renderReportMessage(data), /^One bug fixed, one still at large\nNeeds you\n[^\n]+\n[^\n]+ recommendation: Review the pull request\.\nCold cases\n[^\n]+\nTotals: 2 reports · 1 fixed · 1 still at large\.\n$/);
 });
 
 test("full night keeps first tie, honest hour slices, actions, and a 300-commit range", (t) => {

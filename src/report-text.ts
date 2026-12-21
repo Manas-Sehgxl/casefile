@@ -4,6 +4,8 @@ import { actionScores, renderScoreMarkdown, unscoredReviewNote } from "./score-v
 import { escapeMarkdown as md } from "./report-markdown.ts";
 import { duration } from "./report-time.ts";
 import { modelLabel, refusalMessage } from "./model-choice.ts";
+import { buildSbar, gateRejected, sbarLines } from "./report-sbar.ts";
+import type { ScoreCase, ScoreResult } from "./score-data.ts";
 
 const paragraph = (value: string): string => md(value.replace(/\s+/g, (space) => /[\r\n]/.test(space) ? "\n" : space)).replaceAll("\n", "\n> ");
 const oneLine = (value: string): string => value.replace(/\s+/gu, " ").trim();
@@ -26,16 +28,18 @@ function code(value: string): string {
   return `${fence}\n${value}\n${fence}`;
 }
 
-function caseText(row: ReportCase, mixedModels?: boolean): string {
+function caseText(row: ReportCase, scores: ReadonlyMap<string, ScoreCase>, mixedModels?: boolean): string {
+  const handover = sbarLines(row, scores.get(row.id)).map(([label, value]) => `- **${label}:** ${md(value)}`).join("\n");
   return [`### ${md(`${row.id}${row.title ? ` · ${row.title}` : ""}`, "heading")}`, md(row.status),
     mixedModels ? md(`Model: ${modelLabel(row.model)}`) : "",
     row.titleRefused ? md(`Reporter: ${refusalMessage(row.model)}`) : "",
     row.reason ? `> ${paragraph(row.reason)}` : "", md(row.fixedGateFinding ?? ""), md(row.historyStatus), row.pr ? `[Pull request](${row.pr.url})` : "",
-    row.outcome === "fixed" && row.failure ? code(row.failure.line) : "",
+    row.outcome === "fixed" && row.failure ? code(row.failure.line) : "", handover,
   ].filter(Boolean).join("\n\n");
 }
 
 export function renderReportMarkdown(data: ReportData): string {
+  const scores = new Map(data.score?.cases.map((row) => [row.case, row]));
   const t = data.timeline;
   const e = data.evidence;
   const evidence = e && [`## ${md(e.heading, "heading")}`, md(e.releases ?? ""),
@@ -48,8 +52,8 @@ export function renderReportMarkdown(data: ReportData): string {
     ...needs(data),
     ...(t.ticks.length ? ["## The night, hour by hour", md(`Local time · ${t.zone}`), "See report.html for the chart.", ...t.marks.map(({ label }) => md(label))] : []),
     ...(data.supervision?.length ? ["## Supervisor and night restarts", bullet(data.supervision)] : []),
-    ...(data.cold.length ? ["## Cold cases", ...data.cold.map((row) => caseText(row, data.mixedModels))] : []),
-    ...(data.solved.length ? ["## Solved", ...data.solved.map((row) => caseText(row, data.mixedModels))] : []),
+    ...(data.cold.length ? ["## Cold cases", ...data.cold.map((row) => caseText(row, scores, data.mixedModels))] : []),
+    ...(data.solved.length ? ["## Solved", ...data.solved.map((row) => caseText(row, scores, data.mixedModels))] : []),
     data.score && renderScoreMarkdown(data.score, md), ...data.closing.map((line) => md(line)), ...data.notes.map((line) => md(line)),
   ].filter(Boolean).join("\n\n") + "\n";
 }
@@ -75,14 +79,35 @@ function messageSection(heading: string, entries: string[], limit: number): stri
   return lines;
 }
 
+function urgency(row: ReportCase, result?: ScoreResult): number {
+  if (result === "wrong") return 0;
+  if (gateRejected(row)) return 1;
+  if (result === "fixes the report, differs from the maintainers") return 2;
+  if (result === "cannot compare") return 3;
+  if (result === "matches") return 4;
+  return row.outcome === "fixed" ? 5 : 6;
+}
+
+function firstRecommendation(data: ReportData): string | undefined {
+  const scores = new Map(data.score?.cases.map((entry) => [entry.case, entry]));
+  const rows = [...data.solved, ...data.cold];
+  const ranked = rows.map((row) => ({ row, rank: urgency(row, scores.get(row.id)?.result) })).sort((a, b) => a.rank - b.rank)[0];
+  const row = ranked && ranked.rank < 6 ? ranked.row : rows.find(({ id }) => id === data.actions[0]?.id) ?? data.cold[0];
+  if (!row) return;
+  const recommendation = md(buildSbar(row, scores.get(row.id)).recommendation);
+  const preview = recommendation.length > 200 ? `${recommendation.slice(0, 199).trimEnd()}…` : recommendation;
+  return `${row.id} recommendation: ${preview}`;
+}
+
 export function renderReportMessage(data: ReportData): string {
   const { total, fixed, cold } = data.counts;
   const needs = messageSection("Needs you", data.actions.map(({ id, url, label }) => `${id}: ${label}${url ? ` — ${url}` : ""}`), 780);
-  const cases = messageSection("Cold cases", data.cold.map(({ id, status }) => `${id}: ${status}`), 500);
+  const recommendation = firstRecommendation(data);
+  const cases = messageSection("Cold cases", data.cold.map(({ id, status }) => `${id}: ${status}`), 500 - (recommendation?.length ?? 0));
   const totals = data.date ? `Totals: ${total} ${total === 1 ? "report" : "reports"}${fixed ? ` · ${fixed} fixed` : ""}${cold ? ` · ${cold} still at large` : ""}.`
     : "Totals are unknown. See the report for details.";
   const sleep = data.timeline.sleep ? [`The computer slept for ${duration(data.timeline.sleep)}.`] : [];
-  return [data.headline, ...needs, ...cases, totals, ...sleep, ""].join("\n");
+  return [data.headline, ...needs, ...(recommendation ? [recommendation] : []), ...cases, totals, ...sleep, ""].join("\n");
 }
 
 function webhook(value: string): { type: "slack" | "discord"; url: URL } {
