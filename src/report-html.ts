@@ -7,6 +7,8 @@ import { duration } from "./report-time.ts";
 import { actionScores, renderScoreHtml, unscoredReviewNote } from "./score-view.ts";
 import type { Outcome } from "./case-state.ts";
 import { modelLabel, refusalMessage } from "./model-choice.ts";
+import { sbarLines } from "./report-sbar.ts";
+import type { ScoreCase } from "./score-data.ts";
 
 const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const h = (value: string | number): string => String(value).replace(/[&<>"']/g, (char) => entities[char]!);
@@ -115,14 +117,18 @@ function modelDetails(row: ReportCase, mixedModels?: boolean): string[] {
     ...(row.titleRefused ? [`Reporter: ${refusalMessage(row.model)}`] : [])];
 }
 
-function coldCases(cases: readonly ReportCase[], mixedModels?: boolean): string {
+function handover(row: ReportCase, scores: ReadonlyMap<string, ScoreCase>): string {
+  return facts(sbarLines(row, scores.get(row.id)).map(([label, value]) => [label, text(value)]), "sbar");
+}
+
+function coldCases(cases: readonly ReportCase[], scores: ReadonlyMap<string, ScoreCase>, mixedModels?: boolean): string {
   if (!cases.length) return "";
   return `${tear("into-dark")}<section class="dark" aria-labelledby="cold"><div class="in side">
 <div><h2 id="cold" class="sr">Cold cases</h2>${coldLettering()}</div><div class="rows">${cases.map((row) => `<article id="${h(row.id)}"><div><small class="meta">${h(row.id)}</small>${row.title ? `<h3>${text(row.title)}</h3>` : ""}</div>
-<div><p><strong>${h(row.status)}</strong></p>${reason(row)}${paras(modelDetails(row, mixedModels))}<p>${h(row.historyStatus)}</p></div></article>`).join("")}</div></div></section>${tear("into-paper")}`;
+<div><p><strong>${h(row.status)}</strong></p>${reason(row)}${paras(modelDetails(row, mixedModels))}<p>${h(row.historyStatus)}</p>${handover(row, scores)}</div></article>`).join("")}</div></div></section>${tear("into-paper")}`;
 }
 
-function solvedCases(cases: readonly ReportCase[], mixedModels?: boolean): string {
+function solvedCases(cases: readonly ReportCase[], scores: ReadonlyMap<string, ScoreCase>, mixedModels?: boolean): string {
   if (!cases.length) return "";
   return `<section class="solved rule" aria-labelledby="solved"><div class="pad"><h2 id="solved">Solved</h2></div>
 ${cases.map((row, i) => `<details id="${h(row.id)}"${i === 0 ? " open" : ""}><summary class="case"><span class="meta">${h(row.id)}</span><strong>${text(row.title)}</strong><span class="meta">${h(row.culprit?.sha.slice(0, 7) ?? "")}</span></summary>
@@ -131,7 +137,7 @@ ${facts([["Fix", h(row.status)],
     ...(row.historyStatus ? [["History", h(row.historyStatus)] as const] : []),
     ...(row.plainTitle && row.plainTitle !== row.title ? [["Report", text(row.plainTitle)] as const] : []),
     ...(row.pr ? [["Pull request", link("Open on GitHub", row.pr.url)] as const] : []),
-  ], "case-facts")}${paras(modelDetails(row, mixedModels))}</details>`).join("")}</section>`;
+  ], "case-facts")}${paras(modelDetails(row, mixedModels))}${handover(row, scores)}</details>`).join("")}</section>`;
 }
 
 export function renderReportHtml(data: ReportData): string {
@@ -143,6 +149,8 @@ export function renderReportHtml(data: ReportData): string {
     rules.set(declarations, name);
     return name;
   };
+  const scores = new Map(data.score?.cases.map((row) => [row.case, row]));
+  const cases = `${coldCases(data.cold, scores, data.mixedModels)}<div class="x end">${solvedCases(data.solved, scores, data.mixedModels)}`;
   const evidence = data.evidence ? evidenceSection(data.evidence, ruleClass) : "";
   const nightTimeline = timeline(data, ruleClass);
   const supervision = data.supervision?.length ? `<section class="rule pad" aria-labelledby="supervision"><h2 id="supervision">Supervisor and night restarts</h2>${paras(data.supervision)}</section>` : "";
@@ -155,6 +163,6 @@ export function renderReportHtml(data: ReportData): string {
 <title>${h(data.headline)} · Casefile</title><style>${style}</style></head><body><main>
 <div class="x"><header class="hd"><div class="pad"><h1>${h(data.headline)}</h1></div>${data.date || data.intro.length ? `<div class="pad"><div class="lead">${paras(data.intro)}</div><p class="when">${h(data.date)}</p></div>` : ""}</header></div>
 ${evidence}<div class="x">${needs(data)}${nightTimeline}${supervision}</div>
-${coldCases(data.cold, data.mixedModels)}<div class="x end">${solvedCases(data.solved, data.mixedModels)}${data.score ? renderScoreHtml(data.score, h) : ""}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
+${cases}${data.score ? renderScoreHtml(data.score, h) : ""}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
 </main></body></html>\n`;
 }

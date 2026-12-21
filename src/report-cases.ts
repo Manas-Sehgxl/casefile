@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { readCase } from "./case-state.ts";
-import type { CaseState, Outcome } from "./case-state.ts";
+import type { CaseState, Outcome, Step } from "./case-state.ts";
+import { reportChecks } from "./report-checks.ts";
+import type { ReportChecks } from "./report-checks.ts";
+import type { RunEvent } from "./run-log.ts";
 import { missing, readText } from "./durable.ts";
 import { caseDirectory, pathWithin } from "./night-paths.ts";
 import { unknownHistory } from "./history.ts";
@@ -56,7 +59,15 @@ export interface ReportCase {
   fixedGateFinding?: string;
   dispute: boolean;
   titleEligible: boolean;
-  pr?: { url: string; open: boolean };
+  pr?: { url: string; open: boolean; number?: number; draft?: boolean };
+  step?: Step;
+  refused?: boolean;
+  readerReason?: string;
+  hadFix?: boolean;
+  checks?: ReportChecks;
+  historyKind?: NonNullable<CaseState["history"]>["kind"];
+  historyStarted?: boolean;
+  expected?: string;
   library: string;
   culprit?: { sha: string; url?: string; subject?: string; date?: string; steps?: number };
   historyStatus: string;
@@ -103,7 +114,7 @@ function pullRequest(pr: CaseState["pr"]): ReportCase["pr"] {
   if (!pr || typeof pr.repo !== "string") return;
   try {
     checkPrNumber(pr.number);
-    return { url: `https://github.com/${repoName(pr.repo)}/pull/${pr.number}`, open: pr.state === "open" };
+    return { url: `https://github.com/${repoName(pr.repo)}/pull/${pr.number}`, open: pr.state === "open", number: pr.number, draft: pr.draft === true };
   } catch { return; }
 }
 
@@ -141,7 +152,7 @@ function fixedGateFinding(state?: CaseState): string | undefined {
   if (findings.length) return `SonarQube found ${findings.join("; then ")}. Tirion fixed it, and the later attempt passed.`;
 }
 
-export function loadReportCase(stateDir: string, id: string, title?: string): ReportCase {
+export function loadReportCase(stateDir: string, id: string, title?: string, events: readonly RunEvent[] = []): ReportCase {
   const dir = caseDirectory(stateDir, id);
   let state: CaseState | undefined;
   try { state = readCase(dir); }
@@ -156,8 +167,11 @@ export function loadReportCase(stateDir: string, id: string, title?: string): Re
     status: outcome && Object.hasOwn(outcomes, outcome) ? outcomes[outcome] : "Outcome unknown.",
     reason: reason?.trim() ? safeText(reason).trim() : undefined, dispute: outcome === "reproduction_disputed",
     titleEligible: state?.errorKind !== "refused", fixedGateFinding: fixedGateFinding(state),
-    pr: pullRequest(state?.pr), culprit: found, historyStatus: historyStatus(state?.history, found),
-    actual: oneLine(state?.reading?.actual), source: source && safeText(source), failure: findFailure(state?.repro?.output),
+    pr: pullRequest(state?.pr), culprit: found, historyStatus: historyStatus(state?.history, found), historyKind: state?.history?.kind,
+    historyStarted: state?.step === "history" || events.some(({ step }) => step === "history"),
+    step: state?.step, refused: state?.errorKind === "refused", readerReason: oneLine(state?.reading?.reason),
+    hadFix: Boolean(state?.candidate || state?.fixChecked), checks: reportChecks(state, events),
+    expected: oneLine(state?.reading?.expected), actual: oneLine(state?.reading?.actual), source: source && safeText(source), failure: findFailure(state?.repro?.output),
     observations: hash ? journalRows(dir, "history.jsonl")?.flatMap((row) => observation(row, hash)) : undefined };
 }
 

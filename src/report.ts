@@ -13,7 +13,7 @@ import type { Score } from "./score-data.ts";
 
 export function writeNightReport(paths: ReportPaths, score?: Score): ReportData {
   const data = readReportData(paths);
-  if (score) data.score = score;
+  data.score = score ?? readJson<Score>(pathWithin(paths.nightDir, "score.json"));
   durableWrite(pathWithin(paths.nightDir, "report.html"), renderReportHtml(data));
   durableWrite(pathWithin(paths.nightDir, "report.md"), renderReportMarkdown(data));
   durableWrite(pathWithin(paths.nightDir, "report-message.txt"), renderReportMessage(data));
@@ -45,7 +45,7 @@ async function main(): Promise<void> {
   if (positionals.length !== 1 || !id || !/^\d{8}T\d{9}Z$/.test(id)) throw new Error("Usage: npm run report -- <night> [--config FILE] [--send]");
   const { runsDir, stateDir } = reportDirectories(values.config);
   const nightDir = pathWithin(runsDir, id);
-  const data = writeNightReport({ nightDir, stateDir }, readJson<Score>(pathWithin(nightDir, "score.json")));
+  const data = writeNightReport({ nightDir, stateDir });
   console.log(`Wrote ${id}/report.html, report.md and report-message.txt.`);
   if (values.send) {
     const url = process.env.CASEFILE_REPORT_WEBHOOK_URL;
