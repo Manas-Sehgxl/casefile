@@ -20,7 +20,7 @@ test("the morning report allows only its hashed stylesheet", (t) => {
   const hash = createHash("sha256").update(css, "utf8").digest("base64");
   const policy = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1];
   assert.equal(policy, `default-src 'none'; style-src 'sha256-${hash}'; font-src data:; base-uri 'none'; form-action 'none'`);
-  assert.doesNotMatch(html, /<[^>]+\sstyle\s*=/i);
+  assert.doesNotMatch(html, /<[^>]+\sstyle\s*=|<script\b/i);
 
   const chartClass = html.match(/class="bi (layout-\d+)"/)?.[1];
   assert.ok(chartClass);
