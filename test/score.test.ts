@@ -169,7 +169,7 @@ test("compares independently, counts every case, and resumes before publishing t
   assert.match(score.cases[7]!.reason!, /repository-relative/);
   assert.match(score.cases[8]!.reason!, /No answer/);
   const markdown = readFileSync(join(f.nightDir, "report.md"), "utf8");
-  assert.match(markdown, /How often was the crew right\?[\s\S]*1 of 9 cases &#40;11&#37;&#41;/);
+  assert.match(markdown, /How often was the crew right\?[\s\S]*1 of 9 cases \(11%\)/);
   assert.match(markdown, /may have seen older code during its training/);
   assert.match(readFileSync(htmlPath, "utf8"), /undefined: NewAPI &lt;script&gt;/);
   assert.doesNotMatch(readFileSync(htmlPath, "utf8"), /NewAPI <script>/);

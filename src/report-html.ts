@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { beetle, coldLettering, reportStyle, tear } from "./report-art.ts";
 import type { ReportCase } from "./report-cases.ts";
-import type { ReportAction, ReportData, ReportEvidence } from "./report-data.ts";
+import type { ReportData, ReportEvidence } from "./report-data.ts";
 import { reportFonts } from "./report-fonts.ts";
 import { duration } from "./report-time.ts";
-import { renderScoreHtml } from "./score-view.ts";
+import { actionScores, renderScoreHtml, unscoredReviewNote } from "./score-view.ts";
 import type { Outcome } from "./case-state.ts";
 import { modelLabel, refusalMessage } from "./model-choice.ts";
 
@@ -68,10 +68,15 @@ function evidenceSection(evidence: ReportEvidence, ruleClass: RuleClass): string
   ], "facts")}</div></div></div></section>`;
 }
 
-function needs(actions: readonly ReportAction[]): string {
+function needs({ actions, score }: ReportData): string {
   if (!actions.length) return "";
-  return `<section class="rule" aria-labelledby="needs"><div class="pad"><h2 id="needs">Needs you</h2></div>
-<ul class="three">${actions.map(({ id, label, url }) => `<li><b>${h(id)}</b><a href="${url ? h(url) : `#${h(id)}`}">${h(label)} <span class="sr">for ${h(id)}</span></a></li>`).join("")}</ul></section>`;
+  const scores = actionScores(score);
+  const rows = actions.map(({ id, label, url }) => {
+    const result = scores.get(id);
+    return `<li><b>${h(id)}</b><a href="${url ? h(url) : `#${h(id)}`}">${h(label)} <span class="sr">for ${h(id)}</span></a>${result ? `<span> · ${h(result)}</span>` : ""}</li>`;
+  });
+  return `<section class="rule" aria-labelledby="needs"><div class="pad"><h2 id="needs">Needs you</h2>${score ? "" : `<p>${h(unscoredReviewNote)}</p>`}</div>
+<ul class="three">${rows.join("")}</ul></section>`;
 }
 
 const outcomes: Record<Outcome, string> = { fixed: "Fixed", fix_failed: "Not fixed", fix_unchecked: "Passed local checks",
@@ -149,7 +154,7 @@ export function renderReportHtml(data: ReportData): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-${hash}'; font-src data:; base-uri 'none'; form-action 'none'">
 <title>${h(data.headline)} · Casefile</title><style>${style}</style></head><body><main>
 <div class="x"><header class="hd"><div class="pad"><h1>${h(data.headline)}</h1></div>${data.date || data.intro.length ? `<div class="pad"><div class="lead">${paras(data.intro)}</div><p class="when">${h(data.date)}</p></div>` : ""}</header></div>
-${evidence}<div class="x">${needs(data.actions)}${nightTimeline}${supervision}</div>
+${evidence}<div class="x">${needs(data)}${nightTimeline}${supervision}</div>
 ${coldCases(data.cold, data.mixedModels)}<div class="x end">${solvedCases(data.solved, data.mixedModels)}${data.score ? renderScoreHtml(data.score, h) : ""}<footer class="pad rule ft">${paras([...data.closing, ...data.notes])}</footer></div>
 </main></body></html>\n`;
 }

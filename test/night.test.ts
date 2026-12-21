@@ -108,7 +108,7 @@ for (const [mode, publish, outcome] of scenarios) {
       assert.equal(events.match(/"phase":"release"/g)?.length, 6);
       assert.match(log, /3 more releases untestable/);
       for (const text of [log, await readFile(join(dir, "report.md"), "utf8"), await readFile(join(f.root, "pr.json"), "utf8")]) {
-        assert.match(text, /History unknown(?::|&#58;).*6 untestable releases/);
+        assert.match(text, /History unknown:.*6 untestable releases/);
       }
     }
   });

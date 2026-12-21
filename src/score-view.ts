@@ -1,9 +1,28 @@
 import { scoreResults } from "./score-data.ts";
-import type { Score, ScoreCase } from "./score-data.ts";
+import type { Score, ScoreCase, ScoreResult } from "./score-data.ts";
 import type { Check } from "./score-checks.ts";
 
 const caveats = "The maintainers’ fixes are public. The crew’s test environment had no network access during the night. Some reports suggested a fix themselves (hint: true). A model may have seen older code during its training.";
 const columns = ["Case", "Result", "A: maintainer tests on crew fix", "B: crew reproduction on maintainer fix", "Crew reproduction on crew fix", "Culprit ancestor of fix", "Reproduction on culprit’s parent", "Hint"];
+
+export const unscoredReviewNote = "These fixes passed the crew's checks. Checks do not prove a fix is what the maintainers would do, so review each one.";
+
+function resultLabel(result: ScoreResult): string {
+  return result === "fixes the report, differs from the maintainers" ? "fixes the reported case; the maintainers' own test asks for more" : result;
+}
+
+function actionReason(row: ScoreCase): string | undefined {
+  if (row.reason || row.result !== "wrong") return row.reason;
+  if (row.b?.kind === "fail") return "the crew's test fails on the maintainers' fix";
+  if (row.a?.kind === "fail") return "the maintainers' tests fail on the crew's fix";
+}
+
+export function actionScores(score?: Score): ReadonlyMap<string, string> {
+  return new Map(score?.cases.map((row) => {
+    const reason = actionReason(row);
+    return [row.case, `scored ${resultLabel(row.result)}${reason ? `: ${reason}` : ""}`];
+  }));
+}
 
 function label(check?: Check): string {
   return check ? `${check.kind}${check.reason ? `: ${check.reason}` : ""}` : "Not checked";
@@ -12,20 +31,20 @@ function label(check?: Check): string {
 function cells(row: ScoreCase): string[] {
   const { culprit } = row;
   const ancestor = culprit?.ancestor === undefined ? culprit?.ancestorReason ?? "Not checked" : culprit.ancestor ? "Yes" : "No";
-  return [row.case, [row.result, row.reason, row.note, row.outcome && `Crew outcome: ${row.outcome}`].filter(Boolean).join(" · "),
+  return [row.case, [resultLabel(row.result), row.reason, row.note, row.outcome && `Crew outcome: ${row.outcome}`].filter(Boolean).join(" · "),
     label(row.a), label(row.b), label(row.crewReproOnFix), ancestor, label(culprit?.reproduction), row.hint ? "Yes" : "No"];
 }
 
 function counts(score: Score): string[] {
   const count = (label: string, n: number) => `${label}: ${n} of ${score.total} cases${score.total ? ` (${Math.floor(100 * n / score.total)}%)` : ""}`;
-  return [`Total: ${score.total} cases`, ...scoreResults.map((result) => count(result, score.counts[result])),
+  return [`Total: ${score.total} cases`, ...scoreResults.map((result) => count(resultLabel(result), score.counts[result])),
     count("Crew errors (included above)", score.errors), count("Reports with a hint (included above)", score.hinted)];
 }
 
-export function renderScoreMarkdown(score: Score, escape: (value: string) => string): string {
-  const tableRow = (row: string[]) => `| ${row.map(escape).join(" | ")} |`;
+export function renderScoreMarkdown(score: Score, escape: (value: string, context?: "cell") => string): string {
+  const tableRow = (row: string[]) => `| ${row.map((value) => escape(value, "cell")).join(" | ")} |`;
   return ["## How often was the crew right?", counts(score).map((line) => `- ${escape(line)}`).join("\n"),
-    [tableRow(columns), tableRow(columns.map(() => "---")), ...score.cases.map((row) => tableRow(cells(row)))].join("\n"),
+    [tableRow(columns), `|${" --- |".repeat(columns.length)}`, ...score.cases.map((row) => tableRow(cells(row)))].join("\n"),
     escape(caveats)].join("\n\n");
 }
 

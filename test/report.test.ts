@@ -158,7 +158,8 @@ test("hostile titles, failure reasons and links stay inert", (t) => {
   assert.doesNotMatch(html, /<script|<img|\u202E|href="javascript:|x{100}/);
   assert.match(html, /&lt;script&gt;alert\(&quot;bad&quot;\)&lt;\/script&gt;/);
   assert.match(html, /&lt;img onerror=bad&gt;/);
-  assert.doesNotMatch(markdown, /<script|\[click\]\(javascript:|\u202E|@everyone/);
+  assert.doesNotMatch(markdown, /<script|\[click\]\(javascript:|\u202E/);
+  assert.match(markdown, /`@everyone`/);
   assert.doesNotMatch(renderReportMessage(data), /@everyone/);
 });
 
