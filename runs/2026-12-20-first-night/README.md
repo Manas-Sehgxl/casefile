@@ -2,7 +2,7 @@
 
 An unedited run of `npm run night` on 25 real bug reports from four Go libraries (expr, kong, go-github and Prometheus client_golang), in public practice copies frozen before the maintainers fixed them.
 
-- **Started:** 00:51 IST. **Ended:** 07:07 IST, after 6 h 15 min. Nobody touched the laptop in between.
+- **Started:** 00:51 IST. **Ended:** 07:07 IST, after 6 h 15 min. The run had no input after it started. The laptop itself was not idle: it was plugged in at about 02:15, and other work went on beside the run.
 - Times in `night.log` are UTC, so 19:21 in the log is 00:51 IST.
 - **Results:** 12 fixed and passed the SonarQube gate, 3 declined for lack of detail, 1 fix rejected by the gate three times, and 9 stopped because the model provider refused the request.
 - **Waiting:** the crew finished the backlog after about 1 h 42 min, then waited for new reports until the end.

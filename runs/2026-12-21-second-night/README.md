@@ -1,9 +1,9 @@
 # Second full night: 21 December 2026
 
-The same 25 bug reports as the first night, run under `npm run supervise` with a planned pull-the-plug test. Nobody touched the laptop.
+The same 25 bug reports as the first night, run under `npm run supervise` with a planned pull-the-plug test. The run had no input after it started. The laptop was in use for other work, including building Casefile itself.
 
 - **Started:** 15:10 IST. **Ended:** 21:26 IST, after 6 h 16 min. Times in `night.log` are UTC, so 09:40 in the log is 15:10 IST.
-- **Pull-the-plug test:** at 18:10 IST the supervisor sent SIGKILL to the whole night. It started the night again 5 seconds later, and the night carried on from its last checkpoint without repeating a finished step. See `supervisor.log`.
+- **Pull-the-plug test:** at 18:10 IST the supervisor sent SIGKILL to the whole night. It started the night again 5 seconds later, and the night carried on without repeating a finished step. The backlog was already empty at that moment, so this shows that the night restarts and keeps its finished work, not that it can pick up a half-done case. See `supervisor.log`.
 - **Results:** 14 fixed and passed the SonarQube gate, 3 declined for lack of detail, and 8 stopped because the model provider refused the request.
 - **SonarQube and Tirion together:** the gate rejected the first go-github-4775 fix for duplicated lines (4.4%, limit 3%, `github/github-iterators.go` lines 289-315). Tirion got those lines back, removed the duplication, and the second attempt passed.
 - **Waiting:** the crew finished the backlog after about 1 h 33 min, then waited for new reports until the end.
