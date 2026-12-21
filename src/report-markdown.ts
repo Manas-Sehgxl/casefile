@@ -6,11 +6,42 @@ const autolinks = [
 ].map((pattern) => pattern.source).join("|");
 const punctuation = /[&<>\[\]`|\\]|\*+|_+|~+/;
 const inlineSyntax = new RegExp(`(${autolinks})|${punctuation.source}`, "giu");
-const blockStarts = [
-  /^(?:#{1,6}|[-+*]|\d{1,9}[.)])(?=\s|$)/u,
-  /^(?:_(?=(?:[ \t]*_){2,}[ \t]*$)|=(?==*[ \t]*$))/u,
-  /^(?=[ |:\t-]*-[ |:\t-]*$)[|:-]/u,
-];
+const blockStartPattern = /^(?:#{1,6}|[-+*]|\d{1,9}[.)])(?=\s|$)/u;
+
+function isUnderscoreBreak(line: string): boolean {
+  let underscores = 0;
+  for (const char of line) {
+    if (char === "_") underscores += 1;
+    else if (char !== " " && char !== "\t") return false;
+  }
+  return underscores >= 3;
+}
+
+function isSetextUnderline(line: string): boolean {
+  let trailing = false;
+  for (const char of line) {
+    if (char === " " || char === "\t") trailing = true;
+    else if (char !== "=" || trailing) return false;
+  }
+  return true;
+}
+
+function isTableDelimiter(line: string): boolean {
+  let hasDash = false;
+  for (const char of line) {
+    if (char === "-") hasDash = true;
+    else if (char !== " " && char !== "|" && char !== ":" && char !== "\t") return false;
+  }
+  return hasDash;
+}
+
+function escapesFirstChar(line: string): boolean {
+  const first = line[0];
+  if (first === "_") return isUnderscoreBreak(line);
+  if (first === "=") return isSetextUnderline(line);
+  if (first === "|" || first === ":" || first === "-") return isTableDelimiter(line);
+  return false;
+}
 
 function escapeDelimiter(run: string, before: string, after: string): string {
   if (!/\S/u.test(before + after)) return run;
@@ -32,8 +63,10 @@ function inline(line: string, cell: boolean): string {
 
 function block(line: string): string {
   const escaped = inline(line, false);
-  const start = blockStarts.find((pattern) => pattern.test(escaped));
-  return start ? escaped.replace(start, (marker) => `${marker.slice(0, -1)}\\${marker.slice(-1)}`) : escaped;
+  if (blockStartPattern.test(escaped)) {
+    return escaped.replace(blockStartPattern, (marker) => `${marker.slice(0, -1)}\\${marker.slice(-1)}`);
+  }
+  return escapesFirstChar(escaped) ? `\\${escaped}` : escaped;
 }
 
 export function escapeMarkdown(value: string, context?: "cell" | "heading"): string {

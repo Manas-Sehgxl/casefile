@@ -66,3 +66,55 @@ test("Needs you distinguishes unscored fixes from scores without changing stored
   const withHostileText = renderReportMarkdown({ ...unscored, intro: ["<img> [link](bad) ![image](bad)\n# heading"] });
   assert.ok(withHostileText.includes("&lt;img&gt; \\[link\\](bad) !\\[image\\](bad)\n\\# heading"));
 });
+
+test("block-start checks match edge cases and stay linear on long hostile lines", () => {
+  const escapedCases: Array<[string, string]> = [
+    ["___", "\\___"],
+    ["_ _ _", "\\_ _ _"],
+    ["_\t_\t_   \t", "\\_\t_\t_   \t"],
+    ["=", "\\="],
+    ["===", "\\==="],
+    ["===  \t", "\\===  \t"],
+    ["---", "\\---"],
+    ["| --- | --- |", "\\| --- | --- |"],
+    [":---:", "\\:---:"],
+    ["| - \t", "\\| - \t"],
+    ["-", "\\-"],
+    ["- item", "\\- item"],
+    ["### heading", "##\\# heading"],
+  ];
+  for (const [input, expected] of escapedCases) {
+    assert.equal(escapeMarkdown(input), expected);
+  }
+
+  const unchangedCases = [
+    "__",
+    "_ _ x",
+    "_\u00a0_\u00a0_",
+    "= =",
+    "=x",
+    "=\u00a0",
+    "|",
+    ":",
+    "| : |",
+    "---x",
+    "| --- | x",
+    "",
+  ];
+  for (const input of unchangedCases) {
+    assert.equal(escapeMarkdown(input), input);
+  }
+
+  const hostile: Array<[string, string]> = [
+    [" _".repeat(50_000) + "x", "_ ".repeat(49_999) + "\\_x"],
+    [" _".repeat(50_000) + " x", "_ " + "_ ".repeat(49_999) + "x"],
+    ["_" + " _".repeat(50_000) + " x", "_" + " _".repeat(50_000) + " x"],
+    ["=".repeat(50_000) + "x", "=".repeat(50_000) + "x"],
+    ["-".repeat(50_000) + "x", "-".repeat(50_000) + "x"],
+  ];
+  for (const [line, expected] of hostile) {
+    const start = performance.now();
+    assert.equal(escapeMarkdown(line), expected);
+    assert.ok(performance.now() - start < 500, `slow escapeMarkdown for prefix ${line.slice(0, 8)}`);
+  }
+});
