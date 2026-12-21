@@ -48,7 +48,7 @@ test("SBAR summarizes all eight outcomes from saved facts in all three reports",
       pr: { repo: "crew/library", number: 12, state: "open", draft: true },
       history: { kind: "always_broken", oldestBad: { tag: "v1.0.0", sha } }, target: { headSha: "1".repeat(40) } },
     { outcome: "error", step: "reproduce", errorKind: "refused" },
-    { outcome: "cannot_tell", step: "read", reading: { reason: "The report does not show the actual output." }, reason: "Do not replace the Reader’s reason" },
+    { outcome: "cannot_tell", step: "read", reading: { reason: "The report does not show the actual output.", expected: "Not stated.", actual: '“The report only says it failed.”' }, reason: "Do not replace the Reader’s reason" },
   ];
   function event(caseId: string, step: RunEvent["step"], message: string) {
     appendLine(journal, JSON.stringify({ at: new Date(0).toISOString(), caseId, step, activity: "work", message }));
@@ -108,12 +108,20 @@ test("SBAR summarizes all eight outcomes from saved facts in all three reports",
 
   const html = readFileSync(join(nightDir, "report.html"), "utf8");
   const markdown = readFileSync(join(nightDir, "report.md"), "utf8");
-  assert.equal((html.match(/<dl class="sbar"><dt>Situation<\/dt>/g) ?? []).length, 8);
+  assert.equal((html.match(/<dl class="sbar"><div><dt>Situation<\/dt>/g) ?? []).length, 8);
   for (const label of ["Situation", "Background", "Assessment", "Recommendation"]) {
     assert.equal(markdown.split(`- **${label}:** `).length - 1, 8);
   }
   assert.match(html, /<dt>Background<\/dt><dd><bdi>The report expected “&lt;img&gt;/);
   assert.match(markdown, /- \*\*Background:\*\* The report expected “&lt;img&gt; \\\[link\\\]\(bad\) # heading `@everyone`”/);
+  for (const report of [html, markdown]) {
+    assert.match(report, /The report did not say what should happen\. It observed “The report only says it failed\.”/);
+    assert.doesNotMatch(report, /“Not stated|““The report only says/);
+  }
+  assert.match(buildSbar({ ...rows[0]!, expected: '"one result"', actual: "‘two results’" }).background,
+    /^The report expected "one result" but observed ‘two results’\. History/);
+  assert.match(buildSbar({ ...rows[0]!, expected: undefined, actual: "a crash" }).background,
+    /^The report did not say what should happen\. It observed “a crash”\./);
   assert.doesNotMatch(markdown, /<img>|\u202E/);
   const message = readFileSync(join(nightDir, "report-message.txt"), "utf8");
   const priority = [9, 12, 8, 10, 7];

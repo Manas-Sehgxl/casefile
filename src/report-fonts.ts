@@ -4,6 +4,9 @@ const faces = [
   ["Schibsted Grotesk", "schibsted-grotesk", "400 900"],
   ["Geist Mono", "geist-mono", "100 900"],
   ["League Spartan", "league-spartan", "100 900"],
+  ["Pixelify Sans", "pixelify-sans", "400 700"],
+  ["Silkscreen", "silkscreen-400", "400"],
+  ["Silkscreen", "silkscreen-700", "700"],
 ] as const;
 
 export function reportFonts(): string {

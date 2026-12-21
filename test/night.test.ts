@@ -68,7 +68,8 @@ for (const [mode, publish, outcome] of scenarios) {
       const report = await readFile(join(f.root, "runs", night!, "report.html"), "utf8");
       assert.match(report, /The case of the wrong answer/);
       assert.match(report, /among 3 commits/);
-      assert.match(report, /Blue commits were still suspects/);
+      assert.match(report, /class="cell candidate"/);
+      assert.match(report, /Still a suspect/);
       assert.match(report, /https:\/\/github.com\/crew\/fixture\/pull\/2/);
       assert.match(report, /SonarQube found duplicated lines 5\.9% \(limit 3%\), library_test\.go 730-760\. Tirion fixed it/);
       const markdown = await readFile(join(f.root, "runs", night!, "report.md"), "utf8");

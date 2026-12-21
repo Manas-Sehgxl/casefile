@@ -81,6 +81,7 @@ test("full night keeps first tie, honest hour slices, actions, and a 300-commit 
     row(48, { caseId: d.id }), row(50, { step: "gate", activity: "waiting", message: "not parsed" }),
     row(50.25, { step: "gate", journalOnly: true }), row(50.5, { step: "gate", journalOnly: true, activity: "waiting" }),
     row(70, { kind: "complete" })], '{"torn":');
+  writeFileSync(join(f.paths.nightDir, "supervisor.log"), `${JSON.stringify({ at: at(35), message: "The night was stopped with SIGKILL (planned crash test)." })}\n`);
   const data = writeNightReport(f.paths);
   assert.equal(data.headline, "Two bugs fixed, two still at large");
   assert.equal(data.evidence?.case.id, a.id);
@@ -94,18 +95,22 @@ test("full night keeps first tie, honest hour slices, actions, and a 300-commit 
   assert.equal(data.timeline.waiting, 19.75 * 60_000);
   assert.equal(data.timeline.work, 35.25 * 60_000);
   assert.equal(data.timeline.gap, 15 * 60_000);
-  assert.deepEqual(data.timeline.marks.map(({ kind }) => kind), ["stop", "restart"]);
+  assert.deepEqual(data.timeline.marks.map(({ kind }) => kind), ["stop", "stop", "restart"]);
+  assert.match(data.timeline.marks[1]!.label, /SIGKILL \(planned crash test\)/);
   assert.ok(data.timeline.marks[0]!.left < data.timeline.marks[1]!.left);
   assert.match(data.closing.join(" "), /15 input, 3 output/);
   assert.deepEqual(data.actions.map(({ id }) => id), [a.id, c.id, d.id]);
   const html = readFileSync(join(f.paths.nightDir, "report.html"), "utf8");
-  assert.match(html, /role="img" aria-label="A beetle holds a sign for commit/);
+  assert.match(html, /class="story" aria-labelledby="evidence"/);
+  assert.match(html, /<dt>Library<\/dt>/);
+  assert.match(html, /class="mark stop layout-\d+" title="[^"]*SIGKILL \(planned crash test\)/);
+  assert.match(html, /class="mark restart layout-\d+"/);
   assert.match(html, /href="#expr-3"/);
   assert.match(html, /https:\/\/github.com\/crew\/library\/pull\/4/);
   assert.match(html, /The fix broke another test/);
   assert.match(html, /repro_test.go:1: CASEFILE_BUG: disabled function ran/);
   assert.match(html, /Outside this range/);
-  assert.equal((html.match(/<details id=/g) ?? []).length, 2);
+  assert.equal((html.match(/<details id=/g) ?? []).length, 4);
   assert.match(readFileSync(join(f.paths.nightDir, "report.md"), "utf8"), /groups up to 11 commits/);
 });
 
@@ -119,20 +124,20 @@ test("one, zero, all fixed, no fixes, and forty cases", (t) => {
     assert.equal(data.counts.fixed, fixed);
     assert.equal(data.counts.cold, total - fixed);
     const html = renderReportHtml(data);
-    assert.equal(html.includes('id="cold"'), total > fixed);
+    assert.equal(html.includes('id="cold"'), false); // All of these cases have a PR, even without a fix.
     assert.equal(html.includes('id="timeline"'), total > 0);
     assert.equal(html.includes('id="needs"'), total > 0);
     if (total) assert.ok(html.indexOf('id="needs"') < html.indexOf('id="timeline"'));
-    assert.doesNotMatch(html, /class="mug"/);
-    assert.equal((html.match(/<article id=/g) ?? []).length, total - fixed);
-    assert.equal((html.match(/<details id=/g) ?? []).length, fixed);
+    assert.doesNotMatch(html, /<section class="story"|id="score"/);
+    assert.equal((html.match(/<details id=/g) ?? []).length, total);
+    assert.equal((html.match(/class="tile /g) ?? []).length, total);
     const message = renderReportMessage(data);
     assert.ok(message.length < 1500);
     if (total === 0) {
       assert.equal(data.headline, "No bug reports tonight");
       assert.ok(Buffer.byteLength(html) < 250_000);
-      assert.equal((html.match(/data:font\/woff2;base64,/g) ?? []).length, 3);
-      assert.doesNotMatch(html, /class="tear"|class="markers"|class="bar waiting"/);
+      assert.equal((html.match(/data:font\/woff2;base64,/g) ?? []).length, 6);
+      assert.doesNotMatch(html, /class="markers|class="bar waiting/);
     }
     if (total === 1) assert.equal(data.headline, "No bugs fixed, one still at large");
     if (total === 2) assert.equal(data.headline, "Two bugs fixed, none at large");
@@ -156,7 +161,10 @@ test("hostile titles, failure reasons and links stay inert", (t) => {
   const html = renderReportHtml(data);
   const markdown = renderReportMarkdown(data);
   assert.doesNotMatch(html, /<script|<img|\u202E|href="javascript:|x{100}/);
-  assert.match(html, /&lt;script&gt;alert\(&quot;bad&quot;\)&lt;\/script&gt;/);
+  const escapedTitle = /&lt;script&gt;alert\(&quot;bad&quot;\)&lt;\/script&gt;/;
+  assert.match(html.match(/<ol class="grid"[^>]*>[\s\S]*?<\/ol>/)![0], escapedTitle);
+  assert.match(html.match(/<details id="expr-1">[\s\S]*?<\/summary>/)![0], escapedTitle);
+  assert.match(html.match(/<details id="expr-1">[\s\S]*?<\/dl>/)![0].split('<dl class="sbar">')[1]!, escapedTitle);
   assert.match(html, /&lt;img onerror=bad&gt;/);
   assert.doesNotMatch(markdown, /<script|\[click\]\(javascript:|\u202E/);
   assert.match(markdown, /`@everyone`/);
@@ -200,7 +208,7 @@ test("the six- and twenty-five-case fixtures render the whole night and tuck lon
     assert.match(html, /Before narrowing the search, the crew checked v1\.18\.0 and v1\.17\.6\./);
     assert.equal(data.evidence?.rows.length, 4);
     assert.match(html, /14 left/);
-    assert.match(html, /Black passed, red failed\. Blue commits were still suspects\./);
+    assert.match(html, /Still a suspect.*Test passed: no bug yet.*Test failed: the bug is here/);
     assert.match(html, /<dt>Committed<\/dt><dd>18 September 2025/);
     assert.match(html, /class="failure"><code><bdi>[^<]+…<\/bdi><\/code><\/p><details><summary>See the test<\/summary>/);
     assert.equal((html.match(/should have returned the integer 2/g) ?? []).length, 1);

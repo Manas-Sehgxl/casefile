@@ -19,7 +19,11 @@ test("the morning report allows only its hashed stylesheet", (t) => {
   const css = styles[0]![1]!;
   const hash = createHash("sha256").update(css, "utf8").digest("base64");
   const policy = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1];
-  assert.equal(policy, `default-src 'none'; style-src 'sha256-${hash}'; font-src data:; base-uri 'none'; form-action 'none'`);
+  assert.equal(policy, `default-src 'none'; style-src 'sha256-${hash}'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'`);
+  const backdrop = css.match(/data:image\/svg\+xml,([^"]+)/)?.[1];
+  assert.ok(backdrop?.includes("%23"));
+  assert.match(decodeURIComponent(backdrop!), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  assert.match(css, /@media\(prefers-reduced-motion:no-preference\)/);
   assert.doesNotMatch(html, /<[^>]+\sstyle\s*=|<script\b/i);
 
   const chartClass = html.match(/class="bi (layout-\d+)"/)?.[1];
@@ -29,5 +33,5 @@ test("the morning report allows only its hashed stylesheet", (t) => {
   const waiting = data.timeline.idle[0];
   assert.ok(waitingClass && waiting);
   assert.ok(css.includes(`.${waitingClass}{left:${waiting.left.toFixed(4)}%;width:${waiting.width.toFixed(4)}%}`));
-  assert.match(html, /class="score-table"/);
+  assert.ok(html.includes('<div class="score-table" role="region" aria-label="Score table">'));
 });

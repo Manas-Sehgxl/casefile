@@ -17,11 +17,23 @@ test("plain report punctuation is unchanged in Markdown", () => {
 
 test("untrusted Markdown links, images, HTML, and formatting stay inert", () => {
   const hostile = "# heading\n<img src=x> & [link](javascript:bad) ![img](https://bad.test/p.png)\n> quote\n- item\n12. item\n---\n| --- | --- |\n**bold** _em_ `code`";
-  const escaped = "\\# heading\n&lt;img src=x&gt; &amp; \\[link\\](javascript:bad) !\\[img\\](`https://bad.test/p.png`)\n";
+  const escaped = "\\# heading\n&lt;img src=x&gt; & \\[link\\](javascript:bad) !\\[img\\](`https://bad.test/p.png`)\n";
   assert.equal(escapeMarkdown(hostile), escaped +
-    "&gt; quote\n\\- item\n12\\. item\n\\---\n\\| --- | --- |\n\\*\\*bold\\*\\* \\_em\\_ \\`code\\`");
+    "&gt; quote\n\\- item\n12\\. item\n\\---\n\\| --- | --- |\n\\*\\*bold\\*\\* \\_em\\_ `code`");
   assert.equal(escapeMarkdown("hello | bye\n# heading", "cell"), "hello \\| bye # heading");
   assert.equal(escapeMarkdown("https://bad.test www.bad.test name@bad.test"), "`https://bad.test` `www.bad.test` `name@bad.test`");
+});
+
+test("code spans, ampersands and Go wildcard names are readable in raw Markdown", () => {
+  assert.equal(escapeMarkdown("Parsing &Cli{} calls `Run()`; `filter(...)[0]` is allowed."), "Parsing &Cli{} calls `Run()`; `filter(...)[0]` is allowed.");
+  assert.equal(escapeMarkdown("Literal &gt; &frac12; &#60; &#x3e; &missing"), "Literal &amp;gt; &amp;frac12; &amp;#60; &amp;#x3e; &missing");
+  assert.equal(escapeMarkdown("The expr.Disable*() functions", "heading"), "The `expr.Disable*()` functions");
+  assert.equal(escapeMarkdown("`<img> [link](bad) &lt;` after <img>"), "`<img> [link](bad) &lt;` after &lt;img&gt;");
+  assert.equal(escapeMarkdown("``literal ` and [link](bad)``"), "``literal ` and [link](bad)``");
+  assert.equal(escapeMarkdown("*`<img>`*"), "\\*`<img>`\\*");
+  assert.equal(escapeMarkdown("`before\n<em>`", "heading"), "\\`before &lt;em&gt;\\`");
+  assert.equal(escapeMarkdown("`left | right`", "cell"), "\\`left \\| right\\`");
+  assert.equal(escapeMarkdown("www.example.test`<code>`"), "`www.example.test`&#8203;`<code>`");
 });
 
 test("Needs you distinguishes unscored fixes from scores without changing stored results", (t) => {
@@ -37,7 +49,7 @@ test("Needs you distinguishes unscored fixes from scores without changing stored
 
   const reason = "the crew's test fails on the maintainers' fix";
   const stored = "fixes the report, differs from the maintainers";
-  const displayed = "fixes the reported case; the maintainers' own test asks for more";
+  const displayed = "Partly matches";
   const score = summarizeScore("fixture", [
     { case: fixes[1]!.id, result: stored, hint: false, note: "left | right\n# heading" },
     { case: fixes[0]!.id, result: "wrong", hint: false, b: { kind: "fail" } },
@@ -49,15 +61,15 @@ test("Needs you distinguishes unscored fixes from scores without changing stored
   assert.equal(read("score.json"), serialized);
   assert.equal(score.counts[stored], 1);
   const markdown = read("report.md");
-  assert.ok(markdown.includes(`- ${fixes[0]!.id}: [Review the fix](${fixes[0]!.url}) · scored wrong: ${reason}`));
-  assert.ok(markdown.includes(`- ${fixes[1]!.id}: [Review the fix](${fixes[1]!.url}) · scored ${displayed}`));
+  assert.ok(markdown.includes(`- ${fixes[0]!.id}: [Review the fix](${fixes[0]!.url}) · Check first: ${reason}`));
+  assert.ok(markdown.includes(`- ${fixes[1]!.id}: [Review the fix](${fixes[1]!.url}) · ${displayed}`));
   assert.ok(markdown.includes(`- ${displayed}: 1 of 2 cases (50%)`));
   assert.ok(markdown.includes(`| ${fixes[1]!.id} | ${displayed} · left \\| right # heading |`));
   const html = read("report.html");
-  assert.match(html, /<\/a><span> · scored wrong: the crew&#39;s test fails on the maintainers&#39; fix<\/span>/);
-  assert.match(html, /<\/a><span> · scored fixes the reported case; the maintainers&#39; own test asks for more<\/span>/);
-  assert.match(html, /<td>fixes the reported case; the maintainers&#39; own test asks for more · left \| right/);
-  assert.match(html, /<li>fixes the reported case; the maintainers&#39; own test asks for more: 1 of 2 cases \(50%\)<\/li>/);
+  assert.match(html, /<span class="sc"><bdi>Check first<\/bdi><\/span>/);
+  assert.match(html, /<span class="sc"><bdi>Partly matches<\/bdi><\/span>/);
+  assert.match(html, /<summary>Details<\/summary><ul><li>left \| right\n# heading/);
+  assert.match(html, /<li>Partly matches: 1 of 2 cases \(50%\)<\/li>/);
   for (const report of [markdown, html]) {
     assert.ok(!report.includes(stored));
     assert.doesNotMatch(report, /These fixes passed/);

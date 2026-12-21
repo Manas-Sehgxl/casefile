@@ -19,7 +19,7 @@ Before narrowing the search, the crew checked v1.15.0, v1.13.0, v1.12.1, v1.12.0
 - Commit: [840220c](https://github.com/manas-sehgxl/kong-night-shift/commit/840220c2ed477d11bf362a32428bc26da7a3051a)
 - feat: allow hooks to be declared on embedded fields
 - 27 December 2024
-- Parsing &amp;Cli{} calls the same hook three times and prints \`Verbose is set to false\` each time.
+- Parsing &Cli{} calls the same hook three times and prints `Verbose is set to false` each time.
 - The fix passed SonarQube’s checks.
 
 ### Failing test
@@ -114,20 +114,20 @@ func TestCasefileRepro(t *testing.T) {
 
 ## Needs you
 
-- expr-689: [Review the fix](https://github.com/manas-sehgxl/expr-night-shift/pull/9) · scored cannot compare: A: compiler: Go build failed: compiler/compiler_test.go:715:15: undefined: vm.CastKind
-- kong-536: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/6) · scored matches
-- kong-541: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/7) · scored matches
-- expr-809: [Review the fix](https://github.com/manas-sehgxl/expr-night-shift/pull/10) · scored fixes the reported case; the maintainers' own test asks for more
-- expr-841: [Review the fix](https://github.com/manas-sehgxl/expr-night-shift/pull/12) · scored matches
-- kong-554: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/8) · scored cannot compare: A: .: Go build failed: ./kong_test.go:1653:6: TestValidateNestedEmbed redeclared in this block
-- kong-561: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/9) · scored matches
-- kong-589: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/10) · scored matches
-- kong-636: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/11) · scored matches
-- expr-990: [Review the fix](https://github.com/manas-sehgxl/expr-night-shift/pull/11) · scored wrong: the crew's test fails on the maintainers' fix
-- prometheus-2155: [Review the fix](https://github.com/manas-sehgxl/client-golang-night-shift/pull/15) · scored wrong: the maintainers' tests fail on the crew's fix
-- prometheus-2296: [Review the fix](https://github.com/manas-sehgxl/client-golang-night-shift/pull/16) · scored cannot compare: A: api/prometheus/v1: Go build failed: api/prometheus/v1/api_test.go:729:5: unknown field Hostname in struct literal of type RuntimeinfoResult
-- go-github-4769: [Review the fix](https://github.com/manas-sehgxl/go-github-night-shift/pull/20) · scored cannot compare: A: github: Go build failed: github/github-accessors_test.go:2577:8: undefined: AnnouncementBanner
-- go-github-4775: [Review the fix](https://github.com/manas-sehgxl/go-github-night-shift/pull/21) · scored cannot compare: A: github: Go build failed: github/pulls_test.go:771:3: unknown field BypassRules in struct literal of type PullRequestMergeAsyncRequest
+- expr-689: [Review the fix](https://github.com/manas-sehgxl/expr-night-shift/pull/9) · Can’t compare: A: compiler: Go build failed: compiler/compiler_test.go:715:15: undefined: vm.CastKind
+- kong-536: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/6) · Matches the maintainers
+- kong-541: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/7) · Matches the maintainers
+- expr-809: [Review the fix](https://github.com/manas-sehgxl/expr-night-shift/pull/10) · Partly matches
+- expr-841: [Review the fix](https://github.com/manas-sehgxl/expr-night-shift/pull/12) · Matches the maintainers
+- kong-554: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/8) · Can’t compare: A: .: Go build failed: ./kong_test.go:1653:6: TestValidateNestedEmbed redeclared in this block
+- kong-561: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/9) · Matches the maintainers
+- kong-589: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/10) · Matches the maintainers
+- kong-636: [Review the fix](https://github.com/manas-sehgxl/kong-night-shift/pull/11) · Matches the maintainers
+- expr-990: [Review the fix](https://github.com/manas-sehgxl/expr-night-shift/pull/11) · Check first: the crew's test fails on the maintainers' fix
+- prometheus-2155: [Review the fix](https://github.com/manas-sehgxl/client-golang-night-shift/pull/15) · Check first: the maintainers' tests fail on the crew's fix
+- prometheus-2296: [Review the fix](https://github.com/manas-sehgxl/client-golang-night-shift/pull/16) · Can’t compare: A: api/prometheus/v1: Go build failed: api/prometheus/v1/api_test.go:729:5: unknown field Hostname in struct literal of type RuntimeinfoResult
+- go-github-4769: [Review the fix](https://github.com/manas-sehgxl/go-github-night-shift/pull/20) · Can’t compare: A: github: Go build failed: github/github-accessors_test.go:2577:8: undefined: AnnouncementBanner
+- go-github-4775: [Review the fix](https://github.com/manas-sehgxl/go-github-night-shift/pull/21) · Can’t compare: A: github: Go build failed: github/pulls_test.go:771:3: unknown field BypassRules in struct literal of type PullRequestMergeAsyncRequest
 
 ## The night, hour by hour
 
@@ -137,16 +137,18 @@ See report.html for the chart.
 
 17:58 · Last activity before the stop
 
+18:10 · The night was stopped with SIGKILL (planned crash test).
+
 18:10 · Started again
 
 ## Supervisor and night restarts
 
 - 15:10 · Started the night.
-- 15:10 · Planned crash test: will send SIGKILL to the night process group at 2026-12-21T12:40:29.455Z.
+- 15:10 · Planned crash test: will send SIGKILL to the night process group at 18:10.
 - 18:10 · Sending SIGKILL to the night process group (planned crash test).
 - 18:10 · The night was stopped with SIGKILL (planned crash test).
 - 18:10 · Started again (restart 1).
-- 18:10 · Process stopped at or after 2026-12-21T12:28:25.398Z (last recorded event).
+- 18:10 · Process stopped at or after 17:58 (last recorded event).
 - 21:26 · The night exited with code 0.
 
 ## Cold cases
@@ -158,7 +160,7 @@ An error stopped work on this case.
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
 - **Situation:** Stopped at Reproduce: the model provider refused the request.
-- **Background:** The report expected “Parsing succeeds using the existing file \`somefile\` specified in the config.” Instead, it observed “Parsing fails in \`Reset\` before config resolution because Kong tries to stat the missing default \`myfile\`.” The history search was not reached.
+- **Background:** The report expected “Parsing succeeds using the existing file `somefile` specified in the config.” Instead, it observed “Parsing fails in `Reset` before config resolution because Kong tries to stat the missing default `myfile`.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
@@ -191,7 +193,7 @@ The report did not give the crew enough to reproduce the bug.
 > The report links to a reproducer but provides no input, steps, or failure details in the report itself.
 
 - **Situation:** Declined: the report did not give enough to reproduce.
-- **Background:** The report expected “Not stated.” Instead, it observed “OSS-Fuzz reported a bug, but the observed behavior is not described.” The history search was not reached.
+- **Background:** The report did not say what should happen. It observed “OSS-Fuzz reported a bug, but the observed behavior is not described.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Read. The scorer agreed that the report should be declined.
 - **Recommendation:** Ask the reporter for what is missing: the report links to a reproducer but provides no input, steps, or failure details in the report itself.
 
@@ -217,7 +219,7 @@ An error stopped work on this case.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
-### expr-1000 · Field access on \`filter(...)\[0\]\` panics at compile time when the optimizer rewrites it to \`find\`
+### expr-1000 · Field access on `filter(...)[0]` panics at compile time when the optimizer rewrites it to `find`
 
 An error stopped work on this case.
 
@@ -246,7 +248,7 @@ The report did not give the crew enough to reproduce the bug.
 > The report links to an external reproducer but does not include the triggering input, affected API, or observed failure. There is not enough detail in the report to write a test.
 
 - **Situation:** Declined: the report did not give enough to reproduce.
-- **Background:** The report expected “Not stated.” Instead, it observed “OSS-Fuzz reported a bug, but the report does not describe the failure.” The history search was not reached.
+- **Background:** The report did not say what should happen. It observed “OSS-Fuzz reported a bug, but the report does not describe the failure.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Read. The scorer agreed that the report should be declined.
 - **Recommendation:** Ask the reporter for what is missing: the report links to an external reproducer but does not include the triggering input, affected API, or observed failure. There is not enough detail in the report to write a test.
 
@@ -304,7 +306,7 @@ repro_test.go:71: CASEFILE_BUG: twice-embedded VerboseOption.AfterApply ran 3 ti
 ```
 
 - **Situation:** Fixed. Pull request #6 is ready for review.
-- **Background:** The report expected “One call to VerboseOption.AfterApply per parse, not additional calls through the embedding structs.” Instead, it observed “Parsing &amp;Cli{} calls the same hook three times and prints \`Verbose is set to false\` each time.” History points to commit 840220c (“feat: allow hooks to be declared on embedded fields”) from 27 December 2024.
+- **Background:** The report expected “One call to VerboseOption.AfterApply per parse, not additional calls through the embedding structs.” Instead, it observed “Parsing &Cli{} calls the same hook three times and prints `Verbose is set to false` each time.” History points to commit 840220c (“feat: allow hooks to be declared on embedded fields”) from 27 December 2024.
 - **Assessment:** The reproduction test “TestCasefileRepro” failed 3 of 3 times before any fix; it passed 3 of 3 times with the fix, and the project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate passed after one attempt. The fix matches the maintainers’ fix.
 - **Recommendation:** Review and merge if it fits.
 
@@ -321,7 +323,7 @@ repro_test.go:87: CASEFILE_BUG: cmd -h documents $INNER_FLAG for --inner-flag, w
 ```
 
 - **Situation:** Fixed. Pull request #7 is ready for review.
-- **Background:** The report expected “\`cmd -h\` lists \`$APP_CMD_INNER_FLAG\` for \`--inner-flag\`.” Instead, it observed “\`cmd -h\` lists \`$INNER_FLAG\` for \`--inner-flag\`; \`--top-flag\` correctly shows \`$APP_TOP_FLAG\`.” The feature was broken in every release the crew could test.
+- **Background:** The report expected “`cmd -h` lists `$APP_CMD_INNER_FLAG` for `--inner-flag`.” Instead, it observed “`cmd -h` lists `$INNER_FLAG` for `--inner-flag`; `--top-flag` correctly shows `$APP_TOP_FLAG`.” The feature was broken in every release the crew could test.
 - **Assessment:** The reproduction test “TestCasefileRepro” failed 3 of 3 times before any fix; it passed 3 of 3 times with the fix, and the project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate passed after one attempt. The fix matches the maintainers’ fix.
 - **Recommendation:** Review and merge if it fits.
 
@@ -342,7 +344,7 @@ repro_test.go:51: CASEFILE_BUG: ConstExpr looked up identity in the struct envir
 - **Assessment:** The reproduction test “TestCasefileRepro” failed 3 of 3 times before any fix; it passed 3 of 3 times with the fix, and the project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate passed after one attempt. The fix covers the reported bug, but the maintainers’ test asks for more.
 - **Recommendation:** Review it; the maintainers' own test asks for more than the report did.
 
-### expr-841 · The Case of the Rebellious expr.Disable\*() Functions
+### expr-841 · The Case of the Rebellious `expr.Disable*()` Functions
 
 The fix passed SonarQube’s checks.
 
@@ -389,7 +391,7 @@ repro_test.go:90: CASEFILE_BUG: myapp with no arguments rejected root Run(): exp
 ```
 
 - **Situation:** Fixed. Pull request #9 is ready for review.
-- **Background:** The report expected “Running \`./myapp\` with no arguments calls the root \`Run()\`. Running \`./myapp sub-cmd1\` still calls the subcommand’s \`Run()\`.” Instead, it observed “Running \`./myapp\` with no arguments returns \`myapp: error: expected one of "sub-cmd1", "sub-cmd2"\` instead of calling the root \`Run()\`.” The feature was broken in every release the crew could test.
+- **Background:** The report expected “Running `./myapp` with no arguments calls the root `Run()`. Running `./myapp sub-cmd1` still calls the subcommand’s `Run()`.” Instead, it observed “Running `./myapp` with no arguments returns `myapp: error: expected one of "sub-cmd1", "sub-cmd2"` instead of calling the root `Run()`.” The feature was broken in every release the crew could test.
 - **Assessment:** The reproduction test “TestCasefileRepro” failed 3 of 3 times before any fix; it passed 3 of 3 times with the fix, and the project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate passed after one attempt. The fix matches the maintainers’ fix.
 - **Recommendation:** Review and merge if it fits.
 
@@ -406,7 +408,7 @@ repro_test.go:72: CASEFILE_BUG: alias n works as --n but is rejected as -n: unkn
 ```
 
 - **Situation:** Fixed. Pull request #10 is ready for review.
-- **Background:** The report expected “The single-letter alias \`n\` is accepted as \`-n\`.” Instead, it observed “The alias \`n\` is treated as a long name and requires \`--n\`.” The feature was broken in every release the crew could test.
+- **Background:** The report expected “The single-letter alias `n` is accepted as `-n`.” Instead, it observed “The alias `n` is treated as a long name and requires `--n`.” The feature was broken in every release the crew could test.
 - **Assessment:** The reproduction test “TestCasefileRepro” failed 3 of 3 times before any fix; it passed 3 of 3 times with the fix, and the project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate passed after one attempt. The fix matches the maintainers’ fix.
 - **Recommendation:** Review and merge if it fits.
 
@@ -423,11 +425,11 @@ repro_test.go:77: CASEFILE_BUG: default help adds ($-) to --version and --health
 ```
 
 - **Situation:** Fixed. Pull request #11 is ready for review.
-- **Background:** The report expected “With kong.DefaultEnvars enabled, flags tagged env:"-" appear in default help without an environment-variable suffix.” Instead, it observed “In version 1.16.0, default help appends \`($-)\` to the descriptions of \`--version\` and \`--healthcheck\`. Version 1.15.0 did not.” History points to commit 974c7fb (“support the env tag on positional arguments (#601)”) from 19 May 2026.
+- **Background:** The report expected “With kong.DefaultEnvars enabled, flags tagged env:"-" appear in default help without an environment-variable suffix.” Instead, it observed “In version 1.16.0, default help appends `($-)` to the descriptions of `--version` and `--healthcheck`. Version 1.15.0 did not.” History points to commit 974c7fb (“support the env tag on positional arguments (#601)”) from 19 May 2026.
 - **Assessment:** The reproduction test “TestCasefileRepro” failed 3 of 3 times before any fix; it passed 3 of 3 times with the fix, and the project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate passed after one attempt. The fix matches the maintainers’ fix.
 - **Recommendation:** Review and merge if it fits.
 
-### expr-990 · Tag, You’re \`in\`? A Struct Mystery
+### expr-990 · Tag, You’re `in`? A Struct Mystery
 
 The fix passed SonarQube’s checks.
 
@@ -440,7 +442,7 @@ repro_test.go:84: CASEFILE_BUG: "bar" in foo = false and "Inner" in foo = true; 
 ```
 
 - **Situation:** Fixed. Pull request #11 is ready for review.
-- **Background:** The report expected “\`"bar" in foo\` returns true and \`"Inner" in foo\` returns false, consistent with field access using the \`expr\` tag.” Instead, it observed “\`"bar" in foo\` returns false and \`"Inner" in foo\` returns true. Field access resolves \`foo.bar\`, but \`foo.Inner\` fails to compile.” The feature was broken in every release the crew could test.
+- **Background:** The report expected “`"bar" in foo` returns true and `"Inner" in foo` returns false, consistent with field access using the `expr` tag.” Instead, it observed “`"bar" in foo` returns false and `"Inner" in foo` returns true. Field access resolves `foo.bar`, but `foo.Inner` fails to compile.” The feature was broken in every release the crew could test.
 - **Assessment:** The reproduction test “TestCasefileRepro” failed 3 of 3 times before any fix; it passed 3 of 3 times with the fix, and the project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate passed after one attempt. The fix did not match the maintainers’ fix: the crew’s test fails on the maintainers’ fix.
 - **Recommendation:** Check that the crew understood the bug before merging; its test fails on the maintainers' fix.
 
@@ -519,43 +521,43 @@ repro_test.go:98: CASEFILE_BUG: reusing ListIter skipped page 1: second traversa
 This night was not pre-registered.
 
 - Total: 25 cases
-- matches: 6 of 25 cases (24%)
-- fixes the reported case; the maintainers' own test asks for more: 1 of 25 cases (4%)
-- cannot compare: 5 of 25 cases (20%)
-- wrong: 2 of 25 cases (8%)
-- no fix: 9 of 25 cases (36%)
-- right to decline: 2 of 25 cases (8%)
-- should have declined: 0 of 25 cases (0%)
+- Matches the maintainers: 6 of 25 cases (24%)
+- Partly matches: 1 of 25 cases (4%)
+- Can’t compare: 5 of 25 cases (20%)
+- Wrong: 2 of 25 cases (8%)
+- Not fixed: 9 of 25 cases (36%)
+- Right to decline: 2 of 25 cases (8%)
+- Should have declined: 0 of 25 cases (0%)
 - Crew errors (included above): 8 of 25 cases (32%)
 - Reports with a hint (included above): 0 of 25 cases (0%)
 
 | Case | Result | A: maintainer tests on crew fix | B: crew reproduction on maintainer fix | Crew reproduction on crew fix | Culprit ancestor of fix | Reproduction on culprit’s parent | Hint |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| expr-689 | cannot compare · A: compiler: Go build failed: compiler/compiler_test.go:715:15: undefined: vm.CastKind · upstream pull request 1023 · Crew outcome: fixed | cannot compare: compiler: Go build failed: compiler/compiler_test.go:715:15: undefined: vm.CastKind | pass | pass | Not checked | Not checked | No |
-| kong-454 | no fix · A crew error stopped work. · upstream pull request 633 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| prometheus-1810 | no fix · upstream pull request 2295 · Crew outcome: cannot_tell | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| kong-536 | matches · upstream pull request 616 · Crew outcome: fixed | pass | pass | pass | Yes | pass | No |
-| kong-541 | matches · upstream pull request 635 · Crew outcome: fixed | pass | pass | pass | Not checked | Not checked | No |
-| expr-809 | fixes the reported case; the maintainers' own test asks for more · upstream pull request 1024 · Crew outcome: fixed | fail | pass | pass | Not checked | Not checked | No |
-| expr-825 | no fix · A crew error stopped work. · upstream pull request 987 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| expr-841 | matches · upstream pull request 1005 · Crew outcome: fixed | pass | pass | pass | Yes | pass | No |
-| kong-554 | cannot compare · A: .: Go build failed: ./kong_test.go:1653:6: TestValidateNestedEmbed redeclared in this block · upstream pull request 607 · Crew outcome: fixed | cannot compare: .: Go build failed: ./kong_test.go:1653:6: TestValidateNestedEmbed redeclared in this block | pass | pass | Not checked | Not checked | No |
-| kong-561 | matches · upstream pull request 614 · Crew outcome: fixed | pass | pass | pass | Not checked | Not checked | No |
-| expr-941 | right to decline · Crew outcome: cannot_tell | Not checked | Not checked | Not checked | Not checked | Not checked | No |
-| kong-589 | matches · upstream pull request 605 · Crew outcome: fixed | pass | pass | pass | Not checked | Not checked | No |
-| kong-636 | matches · upstream pull request 638 · Crew outcome: fixed | pass | pass | pass | Yes | pass | No |
-| kong-649 | no fix · A crew error stopped work. · upstream pull request 651 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| go-github-4584 | no fix · A crew error stopped work. · upstream pull request 4711 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| expr-990 | wrong · upstream pull request 1014 · Crew outcome: fixed | pass | fail | pass | Not checked | Not checked | No |
-| prometheus-2155 | wrong · upstream pull request 2223; B: Go build failed: prometheus/internal/go_runtime_metrics.go:22:2: open /cache/mod/cache/download/github.com/prometheus/common/`@v/v0`.74.0.lock: read-only file system; Crew fix: Go build failed: casefile_repro/repro_test.go:19:6: readFromRecorder redeclared in this block · Crew outcome: fixed | fail | cannot compare: Go build failed: prometheus/internal/go_runtime_metrics.go:22:2: open /cache/mod/cache/download/github.com/prometheus/common/`@v/v0`.74.0.lock: read-only file system | cannot compare: Go build failed: casefile_repro/repro_test.go:19:6: readFromRecorder redeclared in this block | Not checked | Not checked | No |
-| expr-1000 | no fix · A crew error stopped work. · upstream pull request 1004 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| expr-1008 | no fix · A crew error stopped work. · upstream pull request 1010 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| expr-1017 | right to decline · Crew outcome: cannot_tell | Not checked | Not checked | Not checked | Not checked | Not checked | No |
-| go-github-4758 | no fix · A crew error stopped work. · upstream pull request 4759 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| prometheus-2273 | no fix · A crew error stopped work. · upstream pull request 2281 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
-| prometheus-2296 | cannot compare · A: api/prometheus/v1: Go build failed: api/prometheus/v1/api_test.go:729:5: unknown field Hostname in struct literal of type RuntimeinfoResult · upstream pull request 2297 · Crew outcome: fixed | cannot compare: api/prometheus/v1: Go build failed: api/prometheus/v1/api_test.go:729:5: unknown field Hostname in struct literal of type RuntimeinfoResult | cannot compare: Go build failed: api/prometheus/v1/api.go:29:2: open /cache/mod/cache/download/github.com/prometheus/common/`@v/v0`.74.0.lock: read-only file system | cannot compare: Go build failed: casefile_repro/repro_test.go:16:6: roundTripFunc redeclared in this block | Not checked | Not checked | No |
-| go-github-4769 | cannot compare · A: github: Go build failed: github/github-accessors_test.go:2577:8: undefined: AnnouncementBanner · upstream pull request 4770 · Crew outcome: fixed | cannot compare: github: Go build failed: github/github-accessors_test.go:2577:8: undefined: AnnouncementBanner | pass | pass | Not checked | Not checked | No |
-| go-github-4775 | cannot compare · A: github: Go build failed: github/pulls_test.go:771:3: unknown field BypassRules in struct literal of type PullRequestMergeAsyncRequest · upstream pull request 4776 · Crew outcome: fixed | cannot compare: github: Go build failed: github/pulls_test.go:771:3: unknown field BypassRules in struct literal of type PullRequestMergeAsyncRequest | pass | pass | Not checked | Not checked | No |
+| expr-689 | Can’t compare · A: compiler: Go build failed: compiler/compiler_test.go:715:15: undefined: vm.CastKind · upstream pull request 1023 · Crew outcome: fixed | cannot compare: compiler: Go build failed: compiler/compiler_test.go:715:15: undefined: vm.CastKind | pass | pass | Not checked | Not checked | No |
+| kong-454 | Not fixed · A crew error stopped work. · upstream pull request 633 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| prometheus-1810 | Not fixed · upstream pull request 2295 · Crew outcome: cannot_tell | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| kong-536 | Matches the maintainers · upstream pull request 616 · Crew outcome: fixed | pass | pass | pass | Yes | pass | No |
+| kong-541 | Matches the maintainers · upstream pull request 635 · Crew outcome: fixed | pass | pass | pass | Not checked | Not checked | No |
+| expr-809 | Partly matches · upstream pull request 1024 · Crew outcome: fixed | fail | pass | pass | Not checked | Not checked | No |
+| expr-825 | Not fixed · A crew error stopped work. · upstream pull request 987 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| expr-841 | Matches the maintainers · upstream pull request 1005 · Crew outcome: fixed | pass | pass | pass | Yes | pass | No |
+| kong-554 | Can’t compare · A: .: Go build failed: ./kong_test.go:1653:6: TestValidateNestedEmbed redeclared in this block · upstream pull request 607 · Crew outcome: fixed | cannot compare: .: Go build failed: ./kong_test.go:1653:6: TestValidateNestedEmbed redeclared in this block | pass | pass | Not checked | Not checked | No |
+| kong-561 | Matches the maintainers · upstream pull request 614 · Crew outcome: fixed | pass | pass | pass | Not checked | Not checked | No |
+| expr-941 | Right to decline · Crew outcome: cannot_tell | Not checked | Not checked | Not checked | Not checked | Not checked | No |
+| kong-589 | Matches the maintainers · upstream pull request 605 · Crew outcome: fixed | pass | pass | pass | Not checked | Not checked | No |
+| kong-636 | Matches the maintainers · upstream pull request 638 · Crew outcome: fixed | pass | pass | pass | Yes | pass | No |
+| kong-649 | Not fixed · A crew error stopped work. · upstream pull request 651 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| go-github-4584 | Not fixed · A crew error stopped work. · upstream pull request 4711 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| expr-990 | Wrong · upstream pull request 1014 · Crew outcome: fixed | pass | fail | pass | Not checked | Not checked | No |
+| prometheus-2155 | Wrong · upstream pull request 2223; B: Go build failed: prometheus/internal/go_runtime_metrics.go:22:2: open /cache/mod/cache/download/github.com/prometheus/common/`@v/v0`.74.0.lock: read-only file system; Crew fix: Go build failed: casefile_repro/repro_test.go:19:6: readFromRecorder redeclared in this block · Crew outcome: fixed | fail | cannot compare: Go build failed: prometheus/internal/go_runtime_metrics.go:22:2: open /cache/mod/cache/download/github.com/prometheus/common/`@v/v0`.74.0.lock: read-only file system | cannot compare: Go build failed: casefile_repro/repro_test.go:19:6: readFromRecorder redeclared in this block | Not checked | Not checked | No |
+| expr-1000 | Not fixed · A crew error stopped work. · upstream pull request 1004 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| expr-1008 | Not fixed · A crew error stopped work. · upstream pull request 1010 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| expr-1017 | Right to decline · Crew outcome: cannot_tell | Not checked | Not checked | Not checked | Not checked | Not checked | No |
+| go-github-4758 | Not fixed · A crew error stopped work. · upstream pull request 4759 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| prometheus-2273 | Not fixed · A crew error stopped work. · upstream pull request 2281 · Crew outcome: error | Not checked | cannot compare: No usable saved crew reproduction. | Not checked | Not checked | Not checked | No |
+| prometheus-2296 | Can’t compare · A: api/prometheus/v1: Go build failed: api/prometheus/v1/api_test.go:729:5: unknown field Hostname in struct literal of type RuntimeinfoResult · upstream pull request 2297 · Crew outcome: fixed | cannot compare: api/prometheus/v1: Go build failed: api/prometheus/v1/api_test.go:729:5: unknown field Hostname in struct literal of type RuntimeinfoResult | cannot compare: Go build failed: api/prometheus/v1/api.go:29:2: open /cache/mod/cache/download/github.com/prometheus/common/`@v/v0`.74.0.lock: read-only file system | cannot compare: Go build failed: casefile_repro/repro_test.go:16:6: roundTripFunc redeclared in this block | Not checked | Not checked | No |
+| go-github-4769 | Can’t compare · A: github: Go build failed: github/github-accessors_test.go:2577:8: undefined: AnnouncementBanner · upstream pull request 4770 · Crew outcome: fixed | cannot compare: github: Go build failed: github/github-accessors_test.go:2577:8: undefined: AnnouncementBanner | pass | pass | Not checked | Not checked | No |
+| go-github-4775 | Can’t compare · A: github: Go build failed: github/pulls_test.go:771:3: unknown field BypassRules in struct literal of type PullRequestMergeAsyncRequest · upstream pull request 4776 · Crew outcome: fixed | cannot compare: github: Go build failed: github/pulls_test.go:771:3: unknown field BypassRules in struct literal of type PullRequestMergeAsyncRequest | pass | pass | Not checked | Not checked | No |
 
 The maintainers’ fixes are public. The crew’s test environment had no network access during the night. Some reports suggested a fix themselves (hint: true). A model may have seen older code during its training.
 

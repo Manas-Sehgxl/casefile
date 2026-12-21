@@ -3,7 +3,7 @@ import { asRecord } from "./publish-values.ts";
 import { modelLabel } from "./model-choice.ts";
 import { caseIdPattern, isSha, journalRows, loadReportCase, reporterTitle, safeText, verdictLabel } from "./report-cases.ts";
 import type { ReportCase, ReportObservation } from "./report-cases.ts";
-import { buildTimeline, duration } from "./report-time.ts";
+import { buildTimeline, duration, reportDates, reportSupervisorLine } from "./report-time.ts";
 import type { ReportTimeline } from "./report-time.ts";
 import type { RunEvent } from "./run-log.ts";
 import type { Score } from "./score-data.ts";
@@ -15,12 +15,10 @@ interface EvidenceRow { sha: string; label: string; verdict: ReportObservation["
 export interface ReportEvidence {
   case: ReportCase;
   heading: string;
-  caption: string;
   grouping?: string;
   releases?: string;
   hasRange: boolean;
   chartLabel: string;
-  beetleLabel: string;
   columns: number;
   rows: EvidenceRow[];
 }
@@ -28,6 +26,8 @@ export interface ReportEvidence {
 export interface ReportData {
   headline: string;
   date: string;
+  posterDate?: string;
+  caseOrder?: readonly string[];
   intro: string[];
   counts: { total: number; fixed: number; cold: number; pullRequests: number; disputes: number };
   solved: ReportCase[];
@@ -43,7 +43,6 @@ export interface ReportData {
   score?: Score;
 }
 
-const formatter = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 const small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 const count = (value: number) => small[value] ?? String(value);
 const plural = (value: number, noun: string) => `${count(value)} ${noun}${value === 1 ? "" : "s"}`;
@@ -103,13 +102,6 @@ function evidenceRows(main: ReportCase, steps: NonNullable<RunEvent["bisect"]>[]
   });
 }
 
-function chartCaption(rows: EvidenceRow[]): string {
-  if (!rows.length) return "";
-  return ["Each row is one test.", "Black passed, red failed.",
-    rows.some(({ window }) => window) ? "Blue commits were still suspects." : "",
-    rows.some(({ verdict }) => verdict === "untestable") ? "Striped commits could not be tested." : ""].filter(Boolean).join(" ");
-}
-
 function makeEvidence(solved: ReportCase[], events: readonly RunEvent[]): ReportEvidence | undefined {
   let main: ReportCase | undefined;
   for (const row of solved) {
@@ -127,10 +119,10 @@ function makeEvidence(solved: ReportCase[], events: readonly RunEvent[]): Report
   const steps = events.flatMap(({ caseId, bisect }) => caseId === main.id && bisect ? [bisect] : []);
   const rows = evidenceRows(main, steps, positions, hasRange);
   const heading = hasRange ? `How the crew found ${sha} among ${layout.length} commits` : `How the crew found ${sha}`;
-  return { case: main, heading, caption: chartCaption(rows), hasRange, releases: releasesChecked(steps),
+  return { case: main, heading, hasRange, releases: releasesChecked(steps),
     columns: Math.ceil(layout.length / groupSize), rows,
     grouping: groupSize > 1 ? `Each cell groups up to ${groupSize} commits.` : undefined,
-    chartLabel: `Commit search for ${main.id}. ${rows.length} tests.`, beetleLabel: `A beetle holds a sign for commit ${sha}.` };
+    chartLabel: `Commit search for ${main.id}. ${rows.length} tests.` };
 }
 
 function actionsFor(cases: ReportCase[]): ReportAction[] {
@@ -197,13 +189,11 @@ function recordNote(journal: RunEvent[] | undefined, cases: ReportCase[], timeli
   return gaps.length ? [`The records don’t show ${new Intl.ListFormat("en", { type: "conjunction" }).format(gaps)}.`] : [];
 }
 
-function supervisionLines(nightDir: string, events: readonly RunEvent[]): string[] | undefined {
-  const supervisor = readSupervisorLog(nightDir);
+function supervisionLines(supervisor: ReturnType<typeof readSupervisorLog>, events: readonly RunEvent[]): string[] | undefined {
   if (!supervisor.length) return;
   const resume = events.filter(({ kind, message }) => (kind === "restart" || kind === "resume") && typeof message === "string");
-  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
   return [...supervisor, ...resume].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-    .map(({ at, message }) => `${clock.format(Date.parse(at))} · ${safeText(message).replace(/\s+/gu, " ")}`);
+    .map(({ at, message }) => reportSupervisorLine(at, safeText(message).replace(/\s+/gu, " ")));
 }
 
 export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData {
@@ -221,8 +211,10 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   const fixed = solved.length ? capital(plural(solved.length, "bug")) : "No bugs";
   const headline = !journal?.length ? "Night records missing" : cases.length === 0 ? "No bug reports tonight"
     : `${fixed} fixed, ${cold.length ? `${count(cold.length)} still at large` : "none at large"}`;
-  const date = events[0] ? `Night of ${formatter.format(Date.parse(events[0].at))}` : "";
-  const timeline = buildTimeline(events);
+  const dates = events[0] ? reportDates(Date.parse(events[0].at)) : undefined;
+  const date = dates ? `Night of ${dates.long}` : "";
+  const supervisor = readSupervisorLog(nightDir);
+  const timeline = buildTimeline(events, supervisor);
   const usage = tokens(events);
   const groups = usageByModel(cases, events);
   const mixedModels = groups.size > 1;
@@ -234,6 +226,6 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   ].filter(Boolean);
   const evidence = makeEvidence(solved, events);
   const notes = recordNote(journal, cases, timeline, evidence);
-  return { headline, date, intro: opening(cases, actions), counts, solved, cold, actions, titledCases, mixedModels, evidence, timeline,
-    supervision: supervisionLines(nightDir, events), closing, notes };
+  return { headline, date, posterDate: dates?.short, caseOrder: cases.map(({ id }) => id), intro: opening(cases, actions), counts,
+    solved, cold, actions, titledCases, mixedModels, evidence, timeline, supervision: supervisionLines(supervisor, events), closing, notes };
 }
