@@ -15,7 +15,15 @@ export interface ScoreCase {
   crewReproOnFix?: Check;
   culprit?: { sha: string; ancestor?: boolean; ancestorReason?: string; parent?: string; reproduction?: Check };
 }
+export interface VerifiedSeal {
+  sealedAt: string;
+  commitment: string;
+  verified: true;
+  beforeFirstEvent: boolean;
+}
+
 export interface Score {
+  sealed: false | VerifiedSeal;
   night: string;
   total: number;
   errors: number;
@@ -24,9 +32,9 @@ export interface Score {
   cases: ScoreCase[];
 }
 
-export function summarizeScore(night: string, cases: ScoreCase[]): Score {
+export function summarizeScore(night: string, cases: ScoreCase[], sealed: Score["sealed"] = false): Score {
   const counts = Object.fromEntries(scoreResults.map((result) => [result, 0])) as Score["counts"];
   for (const row of cases) counts[row.result]++;
-  return { night, total: cases.length, errors: cases.filter(({ outcome }) => outcome === "error").length,
+  return { night, sealed, total: cases.length, errors: cases.filter(({ outcome }) => outcome === "error").length,
     hinted: cases.filter(({ hint }) => hint).length, counts, cases };
 }

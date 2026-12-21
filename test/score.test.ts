@@ -180,6 +180,8 @@ test("compares independently, counts every case, and resumes before publishing t
 
   f.done(false);
   const historyOnly = JSON.parse(readFileSync(join(f.nightDir, "score.json"), "utf8")) as Score;
+  assert.equal(historyOnly.sealed, false);
+  assert.match(readFileSync(htmlPath, "utf8"), /This night was not pre-registered\./);
   assert.equal(historyOnly.cases[0]?.culprit?.reproduction?.kind, "pass");
   assert.equal(historyOnly.cases[0]?.a, undefined);
 });

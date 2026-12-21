@@ -1,9 +1,19 @@
-import { isAbsolute } from "node:path";
+import { realpathSync, statSync } from "node:fs";
+import { isAbsolute, sep } from "node:path";
 import { checkTestPath } from "./score-checks.ts";
 import type { Commit } from "./score-checks.ts";
 import { checkPath } from "./history-git.ts";
 import { asRecord, oneLine } from "./publish-values.ts";
 import { caseIdPattern, isSha } from "./report-cases.ts";
+
+export function resolveAnswersFile(path: string, cacheDir: string): string {
+  checkPath(path);
+  const file = realpathSync.native(path);
+  checkPath(file);
+  if (!file.endsWith(".json") || !statSync(file).isFile()) throw new Error("Expected a regular .json answers file.");
+  if (file.startsWith(cacheDir + sep)) throw new Error("Keep the answers file outside the Go cache.");
+  return file;
+}
 
 export type Answer = { answerable: false } | { answerable: true; commit: Commit; files: string[]; note?: string };
 

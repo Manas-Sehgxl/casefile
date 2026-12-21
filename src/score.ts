@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, realpathSync, rmSync, statSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { mkdirSync, rmSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { readCase } from "./case-state.ts";
@@ -18,35 +18,33 @@ import { writeNightReport } from "./report.ts";
 import type { ReportPaths } from "./report-data.ts";
 import { checkError, isAncestor, parentOf, prepareScoreCommit, runMaintainerTests, runScoreRepro, scoreReproModule } from "./score-checks.ts";
 import type { Check, Commit, ScoreRunner } from "./score-checks.ts";
-import { readAnswers } from "./score-answers.ts";
+import { readAnswers, resolveAnswersFile } from "./score-answers.ts";
+import { verifyScoreSeal } from "./score-seal.ts";
 import type { Answer } from "./score-answers.ts";
 import { summarizeScore } from "./score-data.ts";
 import type { Score, ScoreCase } from "./score-data.ts";
 
-export interface ScoreOptions extends ReportPaths { night: string; answersFile?: string }
+export interface ScoreOptions extends ReportPaths {
+  night: string; answersFile?: string; sealedFile?: string; configFile?: string;
+}
 type SavedAnswer = Answer | Error | undefined;
 type CheckName = "a" | "b" | "crew" | "culprit-parent" | "culprit-ancestor";
 
-function nightCases(nightDir: string): string[] {
+function nightCases(nightDir: string): { ids: string[]; firstEventAt: unknown } {
   const events = journalRows(nightDir, "events.jsonl");
   if (asRecord(events?.at(-1))?.kind !== "complete") throw new Error("Score requires a completed night.");
   const ids = new Set<string>();
   for (const event of events ?? []) {
     const id = asRecord(event)?.caseId;
     if (id === undefined) continue;
-    if (typeof id !== "string" || !caseIdPattern.test(id)) throw new Error("Invalid case id in run journal.");
+    if (typeof id !== "string" || caseIdPattern.exec(id)?.[0] !== id) throw new Error("Invalid case id in run journal.");
     ids.add(id);
   }
-  return [...ids];
+  return { ids: [...ids], firstEventAt: asRecord(events?.[0])?.at };
 }
 
 function answerFile(path: string, cacheDir: string): unknown {
-  checkPath(path);
-  const file = realpathSync.native(path);
-  checkPath(file);
-  if (!file.endsWith(".json") || !statSync(file).isFile()) throw new Error("Expected a regular .json answers file.");
-  if (file.startsWith(cacheDir + sep)) throw new Error("Keep the answers file outside the Go cache.");
-  return JSON.parse(readText(file));
+  return JSON.parse(readText(resolveAnswersFile(path, cacheDir)));
 }
 
 function candidate(state: CaseState): Commit | undefined {
@@ -150,13 +148,18 @@ export async function scoreNight(options: ScoreOptions): Promise<Score> {
   if (!/^\d{8}T\d{9}Z$/.test(night)) throw new Error("Invalid night id.");
   const release = lockNight(stateDir);
   try {
-    const ids = nightCases(nightDir);
+    const { ids, firstEventAt } = nightCases(nightDir);
     const cacheDir = pathWithin(stateDir, "go-cache");
+    const verified = options.sealedFile === undefined ? undefined : verifyScoreSeal({
+      sealedFile: options.sealedFile, configFile: options.configFile, answersFile, cacheDir, ids, firstEventAt,
+    });
+    if (verified && !verified.sealed.beforeFirstEvent) console.warn("Warning: sealedAt is not earlier than the night's first event (or its time is missing).");
     mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
-    const answers = answersFile === undefined ? new Map<string, Answer>() : readAnswers(answerFile(answersFile, cacheDir));
+    const answers = verified?.answers ?? (answersFile === undefined ? new Map<string, Answer>() : readAnswers(answerFile(answersFile, cacheDir)));
     const root = pathWithin(nightDir, ".score-work");
     await cleanCheckouts(root);
-    const score = summarizeScore(night, await scoreCases(ids, stateDir, answers, { root, cacheDir, timeoutMs: 300_000 }));
+    const score = summarizeScore(night, await scoreCases(ids, stateDir, answers, { root, cacheDir, timeoutMs: 300_000 }), verified?.sealed);
+    if (verified) writeJson(pathWithin(nightDir, "revealed-key.json"), verified.revealed);
     writeJson(pathWithin(nightDir, "score.json"), score);
     writeNightReport(options, score);
     rmSync(root, { recursive: true, force: true });
@@ -188,18 +191,19 @@ export async function prepareScore(stateDir: string, answersFile: string, module
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({ allowPositionals: true,
-    options: { night: { type: "string" }, config: { type: "string" } } });
+    options: { night: { type: "string" }, config: { type: "string" }, sealed: { type: "string" } } });
   const { night } = values;
   const answers = process.env.CASEFILE_ANSWERS;
-  if (positionals.length === 1 && positionals[0] === "prepare" && !night) {
+  if (positionals.length === 1 && positionals[0] === "prepare" && !night && values.sealed === undefined) {
     if (answers === undefined) throw new Error("Set CASEFILE_ANSWERS before running score prepare.");
     const count = await prepareScore(reportDirectories(values.config).stateDir, answers, loadTargetModuleDirs(values.config));
     console.log(`Prepared Go dependencies for ${count} maintainer commits.`);
     return;
   }
-  if (positionals.length || !night || !/^\d{8}T\d{9}Z$/.test(night)) throw new Error("Usage: npm run score -- --night ID [--config FILE]");
+  if (positionals.length || !night || !/^\d{8}T\d{9}Z$/.test(night)) throw new Error("Usage: npm run score -- --night ID [--config FILE] [--sealed FILE]");
   const { runsDir, stateDir } = reportDirectories(values.config);
-  const score = await scoreNight({ night, nightDir: pathWithin(runsDir, night), stateDir, answersFile: answers });
+  const score = await scoreNight({ night, nightDir: pathWithin(runsDir, night), stateDir, answersFile: answers,
+    sealedFile: values.sealed, configFile: values.config });
   console.log(`Scored ${score.total} cases in ${night}. Wrote score.json and updated the report.`);
 }
 
