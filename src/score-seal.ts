@@ -3,7 +3,7 @@ import { loadNightConfig } from "./night-config.ts";
 import { readAnswers, resolveAnswersFile } from "./score-answers.ts";
 import type { Answer } from "./score-answers.ts";
 import type { VerifiedSeal } from "./score-data.ts";
-import { keyCommitment, privateKeyPath, readRevealedKey, readSeal, sealBacklog } from "./seal-data.ts";
+import { compareSealNames, keyCommitment, privateKeyPath, readRevealedKey, readSeal, sealBacklog } from "./seal-data.ts";
 import type { RevealedKey } from "./seal-data.ts";
 
 interface ScoreSealOptions {
@@ -30,13 +30,13 @@ export function verifyScoreSeal(options: ScoreSealOptions): { sealed: VerifiedSe
   const revealed = loadPrivateKey(resolveAnswersFile(answersFile, cacheDir), seal.commitment);
   if (keyCommitment(revealed) !== seal.commitment) throw new Error("Private sealed key does not match the public commitment.");
 
-  const cases = JSON.stringify([...ids].sort());
+  const cases = JSON.stringify([...ids].sort(compareSealNames));
   const reports = sealBacklog(loadNightConfig(configFile ?? "casefile.config.json"));
   if (JSON.stringify(seal.backlog) !== JSON.stringify(reports) || JSON.stringify(seal.backlog.map((row) => row.case)) !== cases) {
     throw new Error("The night's backlog does not match sealed.json (case ids or report hashes differ).");
   }
   const answers = readAnswers(revealed.key);
-  if (JSON.stringify([...answers.keys()].sort()) !== cases) throw new Error("The sealed answer ids do not match the night's backlog.");
+  if (JSON.stringify([...answers.keys()].sort(compareSealNames)) !== cases) throw new Error("The sealed answer ids do not match the night's backlog.");
   for (const [id, answer] of answers) {
     if (answer instanceof Error) throw new Error(`Invalid sealed answer for ${id}: ${answer.message}`);
   }

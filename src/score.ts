@@ -20,6 +20,7 @@ import { checkError, isAncestor, parentOf, prepareScoreCommit, runMaintainerTest
 import type { Check, Commit, ScoreRunner } from "./score-checks.ts";
 import { readAnswers, resolveAnswersFile } from "./score-answers.ts";
 import { verifyScoreSeal } from "./score-seal.ts";
+import { resolveSealJsonName } from "./seal-data.ts";
 import type { Answer } from "./score-answers.ts";
 import { summarizeScore } from "./score-data.ts";
 import type { Score, ScoreCase } from "./score-data.ts";
@@ -200,10 +201,11 @@ async function main(): Promise<void> {
     console.log(`Prepared Go dependencies for ${count} maintainer commits.`);
     return;
   }
-  if (positionals.length || !night || !/^\d{8}T\d{9}Z$/.test(night)) throw new Error("Usage: npm run score -- --night ID [--config FILE] [--sealed FILE]");
+  if (positionals.length || !night || !/^\d{8}T\d{9}Z$/.test(night)) throw new Error("Usage: npm run score -- --night ID [--config FILE] [--sealed NAME.json]");
+  const sealedFile = values.sealed === undefined ? undefined : resolveSealJsonName(values.sealed, "--sealed");
   const { runsDir, stateDir } = reportDirectories(values.config);
   const score = await scoreNight({ night, nightDir: pathWithin(runsDir, night), stateDir, answersFile: answers,
-    sealedFile: values.sealed, configFile: values.config });
+    sealedFile, configFile: values.config });
   console.log(`Scored ${score.total} cases in ${night}. Wrote score.json and updated the report.`);
 }
 

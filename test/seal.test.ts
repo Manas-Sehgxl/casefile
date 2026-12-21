@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Score } from "../src/score-data.ts";
+import { canonicalKey, keyCommitment } from "../src/seal-data.ts";
 import type { RevealedKey, Seal } from "../src/seal-data.ts";
 
 const night = "20991219T120945228Z";
@@ -20,7 +21,8 @@ function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "casefile-seal-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const cwd = join(root, "project");
-  const out = join(cwd, "public");
+  const outName = "Public_seal-1.0";
+  const out = join(cwd, outName);
   const sealed = join(out, "sealed.json");
   const nightDir = join(cwd, "runs", night);
   const revealed = join(nightDir, "revealed-key.json");
@@ -47,12 +49,12 @@ function fixture(t: TestContext) {
     writeFileSync(join(nightDir, "events.jsonl"), rows.map((row) => JSON.stringify({ activity: "work", ...row })).join("\n") + "\n{\"torn\":");
   }
   events();
-  function invoke(command: string, args: string[], answersFile = answers) {
+  function invoke(command: string, args: string[], options: { cwd?: string; path?: string } = {}) {
     const script = fileURLToPath(new URL(`../src/${command}.ts`, import.meta.url));
-    const env = { ...process.env, CASEFILE_ANSWERS: answersFile, PATH: `${root}${delimiter}${process.env.PATH}` };
-    return spawnSync(process.execPath, [script, ...args], { cwd, env, encoding: "utf8" });
+    const env = { ...process.env, CASEFILE_ANSWERS: answers, PATH: options.path ?? `${root}${delimiter}${process.env.PATH}` };
+    return spawnSync(process.execPath, [script, ...args], { cwd: options.cwd ?? cwd, env, encoding: "utf8" });
   }
-  const seal = () => invoke("seal", ["--config", "night.json", "--out", out]);
+  const seal = (name = outName, path?: string) => invoke("seal", ["--config", "night.json", "--out", name], { path });
   function sealOk() {
     const result = seal();
     assert.equal(result.status, 0, result.stderr);
@@ -60,11 +62,15 @@ function fixture(t: TestContext) {
     const path = /^Private key and nonce: (.+)$/m.exec(result.stdout)?.[1];
     assert.ok(path);
     assert.equal(statSync(path).mode & 0o777, 0o600);
+    copyFileSync(sealed, join(cwd, "sealed.json"));
     return path;
   }
-  const score = () => invoke("score", ["--night", night, "--config", "night.json", "--sealed", sealed]);
-  const verify = () => invoke("verify-seal", ["--sealed", sealed, "--revealed", revealed], "unused.json");
-  return { answers, sealed, revealed, nightDir, scorePath, reportFile, events, seal, sealOk, score, verify };
+  const score = (name = "sealed.json") => invoke("score", ["--night", night, "--config", "night.json", "--sealed", name]);
+  function verify(sealedName = "sealed.json", revealedName = "revealed-key.json") {
+    copyFileSync(sealed, join(nightDir, "sealed.json"));
+    return invoke("verify-seal", ["--sealed", sealedName, "--revealed", revealedName], { cwd: nightDir });
+  }
+  return { root, cwd, answers, sealed, revealed, nightDir, scorePath, reportFile, events, seal, sealOk, score, verify };
 }
 
 test("publishes a nonce-bound seal, scores from its private key, and verifies the public reveal", (t) => {
@@ -93,6 +99,56 @@ test("publishes a nonce-bound seal, scores from its private key, and verifies th
   for (const extension of ["html", "md"]) {
     assert.ok(readFileSync(join(f.nightDir, `report.${extension}`), "utf8").includes(`Rules sealed before the night: answer key fingerprint ${seal.commitment.slice(0, 12)} published `));
   }
+});
+
+test("seal only accepts plain output directory names and does not follow links", (t) => {
+  const f = fixture(t);
+  for (const name of ["../x", "/abs", "a/b", ".", "..", "a\\b", "public\n", ""]) {
+    const result = f.seal(name);
+    assert.equal(result.status, 1, name);
+    assert.match(result.stderr, /--out to be a plain directory name/);
+  }
+  assert.ok(!existsSync(join(f.root, "x")) && !existsSync(join(f.cwd, "a")));
+  symlinkSync(f.root, join(f.cwd, "linked"), "dir");
+  const linked = f.seal("linked");
+  assert.equal(linked.status, 1);
+  assert.match(linked.stderr, /symbolic link/);
+  assert.ok(!existsSync(join(f.root, "sealed.json")));
+});
+
+test("seal works without a resolved Git executable", (t) => {
+  const f = fixture(t);
+  const result = f.seal(undefined, "");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(read<Seal>(f.sealed).casefileCommit, undefined);
+});
+
+test("verify-seal and score only accept plain .json names for seal inputs", (t) => {
+  const f = fixture(t);
+  copyFileSync(f.sealOk(), f.revealed);
+  for (const name of ["../x", "/abs", "a/b", ".", "../sealed.json", "/abs.json", "a/b.json", "sealed.json\n"]) {
+    for (const result of [f.verify(name), f.verify(undefined, name)]) {
+      assert.equal(result.status, 1, name);
+      assert.match(result.stderr, /pass their plain \.json file names/);
+    }
+    const scored = f.score(name);
+    assert.equal(scored.status, 1, name);
+    assert.match(scored.stderr, /--sealed to be a plain \.json file name/);
+  }
+  symlinkSync(f.sealed, join(f.nightDir, "linked.json"));
+  symlinkSync(f.revealed, join(f.nightDir, "linked-key.json"));
+  symlinkSync(f.sealed, join(f.cwd, "linked.json"));
+  assert.equal(f.verify("linked.json").status, 1);
+  assert.equal(f.verify(undefined, "linked-key.json").status, 1);
+  assert.match(f.score("linked.json").stderr, /regular public seal file/);
+});
+
+test("canonical keys and commitments use byte order for ASCII names", () => {
+  const key = [{ case: "expr-2" }, { case: "expr-10", nested: { a: 1, _: 2, Z: 3 } }];
+  const canonical = '[{"case":"expr-10","nested":{"Z":3,"_":2,"a":1}},{"case":"expr-2"}]';
+  assert.equal(JSON.stringify(canonicalKey(key)), canonical);
+  const nonce = "a5".repeat(32);
+  assert.equal(keyCommitment({ key, nonce }), createHash("sha256").update(Buffer.from(nonce, "hex")).update(canonical).digest("hex"));
 });
 
 test("refuses to score if the private key was tampered with", (t) => {

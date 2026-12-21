@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { lstatSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { readText } from "./durable.ts";
 import { checkPath } from "./history-git.ts";
 import { reportFilesFor } from "./night-config.ts";
@@ -24,8 +25,20 @@ function isoTime(value: unknown): value is string {
   return typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 }
 
+// Keep canonical keys and commitments ordered independently of the machine's locale.
+export function compareSealNames(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function byCase(a: { case: string }, b: { case: string }): number {
-  return a.case < b.case ? -1 : Number(a.case > b.case);
+  return compareSealNames(a.case, b.case);
+}
+
+export function resolveSealJsonName(name: string, flag: "--sealed" | "--revealed"): string {
+  if (/^[A-Za-z0-9._-]+\.json$/.exec(name)?.[0] !== name) {
+    throw new Error(`Expected ${flag} to be a plain .json file name in the current working directory.`);
+  }
+  return join(realpathSync.native(process.cwd()), name);
 }
 
 export function readSealJson(path: string, label: string): unknown {
@@ -45,7 +58,7 @@ export function sealBacklog(config: NightConfig): SealedCase[] {
 }
 
 function sortedObject(value: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.keys(value).sort().map((name) => [name, sortedValue(value[name])]));
+  return Object.fromEntries(Object.keys(value).sort(compareSealNames).map((name) => [name, sortedValue(value[name])]));
 }
 
 function sortedValue(value: unknown): unknown {

@@ -1,13 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, realpathSync } from "node:fs";
-import { relative, resolve, sep, isAbsolute } from "node:path";
+import { lstatSync, mkdirSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { writeJson } from "./durable.ts";
-import { checkPath } from "./history-git.ts";
 import { loadNightConfig } from "./night-config.ts";
 import { pathWithin } from "./night-paths.ts";
+import { resolveProgram } from "./programs.ts";
 import { asRecord } from "./publish-values.ts";
 import { isSha } from "./report-cases.ts";
 import { readAnswers, resolveAnswersFile } from "./score-answers.ts";
@@ -16,7 +16,7 @@ import type { RevealedKey, Seal, SealedCase } from "./seal-data.ts";
 
 function casefileCommit(): string | undefined {
   try {
-    const sha = execFileSync("git", ["rev-parse", "--verify", "HEAD"], {
+    const sha = execFileSync(resolveProgram("git"), ["rev-parse", "--verify", "HEAD"], {
       cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000,
     }).trim();
     if (isSha(sha)) return sha;
@@ -39,8 +39,15 @@ function selectKey(value: unknown, backlog: SealedCase[]): RevealedKey["key"] {
   return key;
 }
 
+function sealOutputPath(name: string): string {
+  if (name === "." || name === ".." || /^[A-Za-z0-9._-]+$/.exec(name)?.[0] !== name) {
+    throw new Error("Expected --out to be a plain directory name in the current working directory.");
+  }
+  return join(realpathSync.native(process.cwd()), name);
+}
+
 export function sealNight(configFile: string, out: string, answersInput: string): { sealedFile: string; privateFile: string } {
-  checkPath(out);
+  const outDir = sealOutputPath(out);
   const config = loadNightConfig(configFile);
   const answersFile = resolveAnswersFile(answersInput, pathWithin(config.stateDir, "go-cache"));
   const backlog = sealBacklog(config);
@@ -48,11 +55,14 @@ export function sealNight(configFile: string, out: string, answersInput: string)
   const revealed: RevealedKey = { key, nonce: randomBytes(32).toString("hex") };
   const commitment = keyCommitment(revealed);
   const privateFile = privateKeyPath(answersFile, commitment);
-  mkdirSync(out, { recursive: true, mode: 0o700 });
-  const outDir = realpathSync.native(out);
-  checkPath(outDir);
   const fromOut = relative(outDir, answersFile);
   if (!isAbsolute(fromOut) && !fromOut.startsWith(`..${sep}`)) throw new Error("Keep the answer key outside --out.");
+  // Only one level is needed; do not follow an existing --out symlink.
+  try { mkdirSync(outDir, { mode: 0o700 }); }
+  catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+  }
+  if (!lstatSync(outDir).isDirectory()) throw new Error("Expected --out to be a directory, not a file or symbolic link.");
   const sealedFile = pathWithin(outDir, "sealed.json");
   const seal: Seal = { version: 1, sealedAt: new Date().toISOString(), backlog, casefileCommit: casefileCommit(), commitment };
   // Do not make the public file visible until its private opening is durable.
@@ -63,7 +73,7 @@ export function sealNight(configFile: string, out: string, answersInput: string)
 
 function main(): void {
   const { values } = parseArgs({ options: { config: { type: "string" }, out: { type: "string" } } });
-  if (!values.config || !values.out) throw new Error("Usage: npm run seal -- --config FILE --out DIR");
+  if (!values.config || values.out === undefined) throw new Error("Usage: npm run seal -- --config FILE --out DIR_NAME (in the current working directory)");
   const answers = process.env.CASEFILE_ANSWERS;
   if (answers === undefined) throw new Error("Set CASEFILE_ANSWERS before sealing the night.");
   const { sealedFile, privateFile } = sealNight(values.config, values.out, answers);
