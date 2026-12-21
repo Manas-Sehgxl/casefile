@@ -66,11 +66,12 @@ function fixture(t: TestContext) {
     return path;
   }
   const score = (name = "sealed.json") => invoke("score", ["--night", night, "--config", "night.json", "--sealed", name]);
+  const prepare = () => invoke("score", ["prepare", "--config", "night.json"]);
   function verify(sealedName = "sealed.json", revealedName = "revealed-key.json") {
     copyFileSync(sealed, join(nightDir, "sealed.json"));
     return invoke("verify-seal", ["--sealed", sealedName, "--revealed", revealedName], { cwd: nightDir });
   }
-  return { root, cwd, answers, sealed, revealed, nightDir, scorePath, reportFile, events, seal, sealOk, score, verify };
+  return { root, cwd, answers, sealed, revealed, nightDir, scorePath, reportFile, events, seal, sealOk, prepare, score, verify };
 }
 
 test("publishes a nonce-bound seal, scores from its private key, and verifies the public reveal", (t) => {
@@ -86,7 +87,9 @@ test("publishes a nonce-bound seal, scores from its private key, and verifies th
   assert.deepEqual(seal.backlog.map((row) => row.case), ["expr-1", "expr-2"]);
   assert.equal(seal.backlog[1]?.sha256, createHash("sha256").update(report).digest("hex"));
   assert.equal(seal.commitment, createHash("sha256").update(Buffer.from(nonce, "hex")).update(JSON.stringify(key)).digest("hex"));
-  writeFileSync(f.answers, "the original key is no longer readable as JSON");
+  write(f.answers, []);
+  const prepared = f.prepare();
+  assert.equal(prepared.status, 0, prepared.stderr);
   const scored = f.score();
   assert.equal(scored.status, 0, scored.stderr);
   const score = read<Score>(f.scorePath);
@@ -99,6 +102,24 @@ test("publishes a nonce-bound seal, scores from its private key, and verifies th
   for (const extension of ["html", "md"]) {
     assert.ok(readFileSync(join(f.nightDir, `report.${extension}`), "utf8").includes(`Rules sealed before the night: answer key fingerprint ${seal.commitment.slice(0, 12)} published `));
   }
+});
+
+test("sealed scoring requires a stamp covering the private answers before revealing the key", (t) => {
+  const f = fixture(t);
+  write(f.answers, [{ case: "expr-1", answerable: true, repoDir: f.cwd, fixSha: sha, testFiles: [] },
+    { case: "expr-2", answerable: false }]);
+  f.sealOk();
+  const message = /was not prepared for these answers.*--config night\.json/;
+  const missing = f.score();
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, message);
+  write(f.answers, []);
+  const prepared = f.prepare();
+  assert.equal(prepared.status, 0, prepared.stderr);
+  const incomplete = f.score();
+  assert.equal(incomplete.status, 1);
+  assert.match(incomplete.stderr, message);
+  assert.ok(!existsSync(f.scorePath) && !existsSync(f.revealed) && !existsSync(join(f.nightDir, ".score-work")));
 });
 
 test("seal only accepts plain output directory names and does not follow links", (t) => {
@@ -199,6 +220,8 @@ test("a late seal warns but still scores and does not claim that the rules came 
   const f = fixture(t);
   f.sealOk();
   f.events(undefined, "2000-01-01T00:00:00Z");
+  const prepared = f.prepare();
+  assert.equal(prepared.status, 0, prepared.stderr);
   const result = f.score();
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /sealedAt is not earlier than the night's first event/);

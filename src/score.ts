@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { readCase } from "./case-state.ts";
 import type { CaseState } from "./case-state.ts";
 import { cleanCheckouts } from "./checkout.ts";
-import { readJson, readText, writeJson } from "./durable.ts";
+import { readJson, writeJson } from "./durable.ts";
 import { checkPath } from "./history-git.ts";
 import { loadTargetModuleDirs, reportDirectories } from "./night-config.ts";
 import { readModuleDir } from "./module-dir.ts";
@@ -18,7 +18,9 @@ import { writeNightReport } from "./report.ts";
 import type { ReportPaths } from "./report-data.ts";
 import { checkError, isAncestor, parentOf, prepareScoreCommit, runMaintainerTests, runScoreRepro, scoreReproModule } from "./score-checks.ts";
 import type { Check, Commit, ScoreRunner } from "./score-checks.ts";
-import { readAnswers, resolveAnswersFile } from "./score-answers.ts";
+import { readAnswers } from "./score-answers.ts";
+import { preparedCommitKey, readScoreAnswerBytes, requireScoreCache, stampScoreCache } from "./score-cache.ts";
+import type { PreparedCommit } from "./score-cache.ts";
 import { verifyScoreSeal } from "./score-seal.ts";
 import { resolveSealJsonName } from "./seal-data.ts";
 import type { Answer } from "./score-answers.ts";
@@ -42,10 +44,6 @@ function nightCases(nightDir: string): { ids: string[]; firstEventAt: unknown } 
     ids.add(id);
   }
   return { ids: [...ids], firstEventAt: asRecord(events?.[0])?.at };
-}
-
-function answerFile(path: string, cacheDir: string): unknown {
-  return JSON.parse(readText(resolveAnswersFile(path, cacheDir)));
 }
 
 function candidate(state: CaseState): Commit | undefined {
@@ -130,12 +128,25 @@ async function scoreCase(id: string, state: CaseState, answer: SavedAnswer, runn
   return { ...row, ...compared, note, a, b, crewReproOnFix };
 }
 
-async function scoreCases(ids: string[], stateDir: string, answers: Map<string, Answer | Error>, runner: ScoreRunner): Promise<ScoreCase[]> {
+function readScoreCase(stateDir: string, id: string): CaseState | undefined {
+  try { return readCase(caseDirectory(stateDir, id)); }
+  catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+}
+
+function requiredCommits(states: ReadonlyMap<string, CaseState | undefined>, answers: ReadonlyMap<string, Answer | Error>): PreparedCommit[] {
+  const commits: PreparedCommit[] = [];
+  for (const [id, state] of states) {
+    const answer = answers.get(id);
+    if (state && answer && !(answer instanceof Error) && answer.answerable) {
+      commits.push({ ...answer.commit, moduleDir: readModuleDir(state.target?.moduleDir) });
+    }
+  }
+  return commits;
+}
+
+async function scoreCases(states: ReadonlyMap<string, CaseState | undefined>, answers: ReadonlyMap<string, Answer | Error>, runner: ScoreRunner): Promise<ScoreCase[]> {
   const rows: ScoreCase[] = [];
-  for (const id of ids) {
-    let state: CaseState | undefined;
-    try { state = readCase(caseDirectory(stateDir, id)); }
-    catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+  for (const [id, state] of states) {
     rows.push(state ? await scoreCase(id, state, answers.get(id), { ...runner, moduleDir: state.target?.moduleDir })
       : { case: id, hint: false, result: "cannot compare", reason: "Missing or invalid saved case." });
   }
@@ -154,12 +165,15 @@ export async function scoreNight(options: ScoreOptions): Promise<Score> {
     const verified = options.sealedFile === undefined ? undefined : verifyScoreSeal({
       sealedFile: options.sealedFile, configFile: options.configFile, answersFile, cacheDir, ids, firstEventAt,
     });
+    const content = answersFile === undefined ? undefined : readScoreAnswerBytes(answersFile, cacheDir);
+    const answers = verified?.answers ?? (content ? readAnswers(JSON.parse(content.toString("utf8"))) : new Map<string, Answer>());
+    const states = new Map(ids.map((id) => [id, readScoreCase(stateDir, id)]));
+    if (content) requireScoreCache(cacheDir, content, requiredCommits(states, answers), options.configFile);
     if (verified && !verified.sealed.beforeFirstEvent) console.warn("Warning: sealedAt is not earlier than the night's first event (or its time is missing).");
     mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
-    const answers = verified?.answers ?? (answersFile === undefined ? new Map<string, Answer>() : readAnswers(answerFile(answersFile, cacheDir)));
     const root = pathWithin(nightDir, ".score-work");
     await cleanCheckouts(root);
-    const score = summarizeScore(night, await scoreCases(ids, stateDir, answers, { root, cacheDir, timeoutMs: 300_000 }), verified?.sealed);
+    const score = summarizeScore(night, await scoreCases(states, answers, { root, cacheDir, timeoutMs: 300_000 }), verified?.sealed);
     if (verified) writeJson(pathWithin(nightDir, "revealed-key.json"), verified.revealed);
     writeJson(pathWithin(nightDir, "score.json"), score);
     writeNightReport(options, score);
@@ -174,18 +188,20 @@ export async function prepareScore(stateDir: string, answersFile: string, module
   try {
     const cacheDir = pathWithin(stateDir, "go-cache");
     mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
-    const commits = new Map<string, Commit & { moduleDir: string }>();
-    for (const [id, answer] of readAnswers(answerFile(answersFile, cacheDir))) {
+    const content = readScoreAnswerBytes(answersFile, cacheDir);
+    const commits = new Map<string, PreparedCommit>();
+    for (const [id, answer] of readAnswers(JSON.parse(content.toString("utf8")))) {
       if (answer instanceof Error) throw new Error(`${id}: ${answer.message}`);
       if (!answer.answerable) continue;
       const target = readCase(caseDirectory(stateDir, id))?.target;
       const moduleDir = readModuleDir(target ? target.moduleDir : moduleDirs?.get(id.slice(0, id.lastIndexOf("-"))));
       const commit = { ...answer.commit, moduleDir };
-      commits.set(JSON.stringify(commit), commit);
+      commits.set(preparedCommitKey(commit), commit);
     }
     const root = pathWithin(stateDir, ".score-prepare");
     await cleanCheckouts(root);
     for (const { moduleDir, ...commit } of commits.values()) await prepareScoreCommit(commit, { root, cacheDir, timeoutMs: 300_000, moduleDir });
+    stampScoreCache(cacheDir, content, commits);
     return commits.size;
   } finally { release(); }
 }
