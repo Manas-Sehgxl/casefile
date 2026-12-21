@@ -18,6 +18,8 @@
     "status": "node src/night.ts status",
     "report": "node src/report.ts",
     "score": "node src/score.ts",
+    "seal": "node src/seal.ts",
+    "verify-seal": "node src/verify-seal.ts",
     "test": "node --test --test-concurrency=2 test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },

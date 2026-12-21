@@ -1,5 +1,5 @@
 import { readdirSync, realpathSync, statSync } from "node:fs";
-import { readText } from "./durable.ts";
+import { readBytes, readText } from "./durable.ts";
 import { resolve } from "node:path";
 import { checkPath, checkSha } from "./history-git.ts";
 import { caseIdPattern, confinedDirectory, pathWithin, resolveNightConfigPath } from "./night-paths.ts";
@@ -151,19 +151,25 @@ export function loadNightConfig(path: string): NightConfig {
       goMs: timer("goMs", 300_000), gateMs: timer("gateMs", 300_000), pollMs: timer("pollMs", 5_000) } };
 }
 
-export function reportsFor(target: Target, invalid: () => void): Report[] {
-  const reports: Report[] = [];
+export function reportFilesFor(target: Target, invalid: () => void): { report: Report; bytes: Buffer }[] {
+  const reports: { report: Report; bytes: Buffer }[] = [];
   for (const entry of readdirSync(target.reportsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
     try {
-      const row = object(JSON.parse(readText(pathWithin(target.reportsDir, entry.name))));
+      const bytes = readBytes(pathWithin(target.reportsDir, entry.name));
+      const row = object(JSON.parse(bytes.toString("utf8")));
       const createdAt = text(row.createdAt, "createdAt", 40);
       if (!/^\d{4}-\d{2}-\d{2}T/.test(createdAt) || !Number.isFinite(Date.parse(createdAt))) throw new Error("Invalid report date.");
-      reports.push({ number: number(row.number, "issue number", 1, Number.MAX_SAFE_INTEGER),
+      reports.push({ bytes, report: { number: number(row.number, "issue number", 1, Number.MAX_SAFE_INTEGER),
         title: text(row.title, "title", 1_000), body: text(row.body, "body", 100_000), createdAt,
-        ...(row.hint === true && { hint: true as const }) });
+        ...(row.hint === true && { hint: true as const }) } });
     } catch { invalid(); }
   }
+  return reports;
+}
+
+export function reportsFor(target: Target, invalid: () => void): Report[] {
+  const reports = reportFilesFor(target, invalid).map(({ report }) => report);
   reports.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.number - b.number);
   return reports.filter((report, index) => reports.findIndex(({ number }) => report.number === number) === index);
 }

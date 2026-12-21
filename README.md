@@ -128,6 +128,17 @@ The scorer counts the distinct cases in the completed night’s event journal. I
 
 The score is written to `score.json`, `report.html`, and `report.md` in the night directory. Rebuilding the report does not require the answers file. If scoring is interrupted, rerun the same command to pick up saved checks.
 
+## Sealed before the night
+
+1. Before starting, set `CASEFILE_ANSWERS` and run `npm run seal -- --config night.json --out preregistration`. `--out` takes a plain directory name in the real working directory: letters, digits, dots, underscores, and hyphens, but not `.` or `..`. It cannot be a symbolic link. The seal includes only cases in the backlog, and every case must have an answer. Keep the private file printed by the command beside the answers file. It contains the selected answers and a random nonce (a one-time secret).
+2. Commit and push **only** `preregistration/sealed.json` to GitHub before starting the night. The commit time in the public GitHub history is the evidence that the rules came first, not the timestamp written by the local clock. Keep the report files unchanged and do not add cases to a sealed night.
+3. After the night, copy `preregistration/sealed.json` into the working directory alongside `night.json`. Point `CASEFILE_ANSWERS` at the same answers file and run `npm run score -- --night <id> --config night.json --sealed sealed.json`. The scorer uses the private sealed copy, not the current contents of the answers file. It checks the journal’s case IDs and hashes the report files again before scoring.
+4. Publish `revealed-key.json` from the run folder with the score. With both public files in the npm project's working directory, run `npm run verify-seal -- --sealed sealed.json --revealed revealed-key.json`. To verify from another folder holding both files, run the Casefile `src/verify-seal.ts` entry point by its absolute path using `node` and pass the same flags. Verification does not need the original answers file. Use answers and notes you are comfortable publishing; the reveal includes the selected entries, including their local repository paths.
+
+For both scoring and verification, `--sealed` and `--revealed` accept only plain `.json` file names in the real working directory, using the same characters as `--out`. They must be regular files, not symbolic links.
+
+A handful of bugs makes this a small trial. Sealing shows the scoring key was fixed in advance when the public history supports that timing; it does not make the results representative of other bugs.
+
 ## Develop
 
 ```sh
