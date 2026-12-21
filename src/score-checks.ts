@@ -90,12 +90,23 @@ function diagnostic(value: string): string {
   return safeText(value.slice(0, 600)).replace(/\s+/gu, " ").trim();
 }
 
+const missingModuleReason = "Go module missing from the prepared cache; run score prepare";
+
+function missingModule(output: string): boolean {
+  return output.includes("module lookup disabled by GOPROXY=off") || /\/cache\/mod(?:\/[^\r\n]*)?: read-only file system/u.test(output);
+}
+
 function testResult(run: GoRunResult, names: readonly string[], moduleDir?: string): Check {
   const unavailable = (reason: string): Check => ({ kind: "cannot compare", reason });
   if (run.timedOut) return unavailable("Go test timed out.");
   if (run.exitCode === null || run.exitCode === 125) return unavailable("The offline Go container did not complete.");
   if (run.output.includes("[casefile: output truncated]")) return unavailable("Go test output was truncated.");
-  const events = run.output.split("\n").map(event).filter((row) => row !== undefined);
+  const lines = run.output.split("\n");
+  const events = lines.map(event).filter((row) => row !== undefined);
+  if (run.exitCode !== 0 && (lines.some((line) => !line.startsWith("{") && missingModule(line)) ||
+    events.some((row) => row.Action === "build-output" && typeof row.Output === "string" && missingModule(row.Output)))) {
+    return unavailable(missingModuleReason);
+  }
   if (events.some((row) => row.Action === "build-fail" || typeof row.FailedBuild === "string")) {
     const details = events.find((row) => row.Action === "build-output" && typeof row.Output === "string" && !row.Output.startsWith("#"));
     const reason = typeof details?.Output === "string" ? diagnostic(goDiagnostic(details.Output, moduleDir)) : "";
@@ -184,7 +195,7 @@ export async function runMaintainerTests(maintainer: Commit, files: readonly str
     let result: Check = { kind: "pass" };
     for (const [pkg, names] of packages) {
       const check = await tests(dir, moduleRelative(moduleDir, pkg)!, [...names], runner);
-      if (check.kind === "cannot compare") return { ...check, reason: `${pkg}: ${check.reason}` };
+      if (check.kind === "cannot compare") return check.reason === missingModuleReason ? check : { ...check, reason: `${pkg}: ${check.reason}` };
       if (check.kind === "fail") result = check;
     }
     return result;

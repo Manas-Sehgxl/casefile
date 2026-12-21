@@ -22,3 +22,5 @@ The same 25 bug reports as the first night, run under `npm run supervise` with a
 | `report.html`, `report.md` | The morning report, with the score and an SBAR handover for each case |
 | `report-message.txt` | The short message for Slack or Discord |
 | `score.json` | The score data |
+
+Rescored on 21 December after `score prepare` was run for this night's state folder. The first score had one check that could not build because a Go module was missing from the offline cache; the totals did not change. `score` now refuses to run on an unprepared cache.
