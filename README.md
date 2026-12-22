@@ -4,7 +4,7 @@
 
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Manas-Sehgxl_casefile&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Manas-Sehgxl_casefile)
 
-Casefile is an overnight crew for Go libraries. [Omega](https://www.npmjs.com/package/@future-agi/omega-core) runs the crew, Tirion writes the tests and the fixes, and SonarQube decides whether a fix may leave draft. When the maintainers' own fix is known, Casefile scores itself against it and prints the misses beside the hits.
+Casefile is an overnight crew for Go libraries. [Omega](https://www.npmjs.com/package/@future-agi/omega-core) runs the crew, Tirion writes the tests and the fixes, and SonarQube decides whether a fix may leave draft. If you have the maintainers' own fix, Casefile compares its work with that fix. The report shows the misses beside the hits.
 
 ![The morning report: 14 bugs fixed, with the score for each](assets/readme/poster.png)
 
@@ -14,7 +14,7 @@ Casefile is an overnight crew for Go libraries. [Omega](https://www.npmjs.com/pa
 |---|---|
 | Does it survive a pulled plug? | Run `npm ci && npm run demo -- --reset --kill-at history`, then `npm run demo -- --fast`. No account, key or model needed. |
 | Did it run for 6 hours alone? | [Night 1](runs/2026-12-20-first-night/README.md), 6 h 15 min. [Night 2](runs/2026-12-21-second-night/README.md), 6 h 16 min. [Night 3](runs/2026-12-22-sealed-night/README.md), 6 h 18 min. |
-| Was it killed in the middle of a job? | [Night 3](runs/2026-12-22-sealed-night/README.md#the-plug-was-pulled-in-the-middle-of-a-case): `SIGKILL` during a case, back in 5 seconds, finished work not repeated |
+| Was it killed in the middle of a job? | [Night 3](runs/2026-12-22-sealed-night/README.md#the-supervisor-pulled-the-plug-in-the-middle-of-a-case): `SIGKILL` during a case, back in 5 seconds, finished work not repeated |
 | What do you read in the morning? | [The night 2 report](https://manas-sehgxl.github.io/casefile/runs/2026-12-21-second-night/report.html), or the same as [Markdown](runs/2026-12-21-second-night/report.md) |
 | Did SonarQube change a fix? | [One bug, two attempts](#one-bug-two-attempts) |
 | Was the answer key fixed before the results? | [Sealed on GitHub](preregistration/README.md) before night 3, then [published with the score](runs/2026-12-22-sealed-night/README.md) |
@@ -66,9 +66,9 @@ Real bug reports from expr, kong, Google's go-github and Prometheus client_golan
 | · wrong | 1 | 2 | 1 |
 | · the scorer could not compare them | 3 | 5 | 2 |
 
-**A green gate does not mean a correct fix.** Three fixes on nights 2 and 3 passed SonarQube and were still wrong, so the report puts the score beside every fix and says which one to check first.
+**A green gate does not prove that a fix is right.** On nights 2 and 3, three fixes passed SonarQube and were still wrong. For this reason the report shows the score beside every fix. It also tells you which fix to check first.
 
-**Night 3 is the fairest test.** Nights 1 and 2 used the same reports, and the crew improved in between. For night 3 a rule picked reports the crew had never seen, and the answer key was sealed on GitHub before the start. All five matches came from reports that hint at the fix. [Read what went right and wrong](runs/2026-12-22-sealed-night/README.md).
+**Night 3 is the fairest test.** Nights 1 and 2 used the same reports, and the crew improved in between. For night 3, a rule selected reports that were new to the crew. We sealed the answer key on GitHub before the start. All five matches came from reports that hint at the fix. [Read what went right and wrong](runs/2026-12-22-sealed-night/README.md).
 
 ## Tirion and SonarQube, together
 
@@ -88,7 +88,7 @@ The tests were already green. SonarQube rejected the fix, Tirion got the exact l
 
 ### The same loop built Casefile
 
-Tirion wrote the crew's source and tests from written briefs. SonarQube checked every pull request, and its findings went back to Tirion: 45 were fixed before their pull request was merged.
+Tirion wrote the crew's source and tests from written briefs. SonarQube checked every pull request, and its findings went back to Tirion. Tirion fixed 45 findings before the merge.
 
 | Pull request | What SonarQube found |
 |---|---|
@@ -100,14 +100,14 @@ Tirion wrote the crew's source and tests from written briefs. SonarQube checked 
 | [#13 New report](https://github.com/Manas-Sehgxl/casefile/pull/13) | 5 fixed, two of them keyboard accessibility |
 | [#14 Scorer](https://github.com/Manas-Sehgxl/casefile/pull/14) | 1 sort order (S2871) |
 
-One slipped through. PR #6 was merged while its gate was failing (S7039, a loose content security policy). `main` was red until [PR #7](https://github.com/Manas-Sehgxl/casefile/pull/7) fixed it. Since then nothing has been merged without a green gate.
+We made one mistake. We merged PR #6 while its gate failed (S7039, a loose content security policy). The gate on `main` failed until [PR #7](https://github.com/Manas-Sehgxl/casefile/pull/7) fixed it. After that, we merged nothing without a green gate.
 
 ## What Omega does here
 
-- **The case is an Omega workflow.** Every step in [`case-workflow.ts`](src/case-workflow.ts) is saved before the next one starts. After a crash, `AgentWorkflowRunner.resume` carries on from the saved step.
+- **The case is an Omega workflow.** Omega saves every step in [`case-workflow.ts`](src/case-workflow.ts) before the next step starts. After a crash, `AgentWorkflowRunner.resume` carries on from the saved step.
 - **The Reader and the Skeptic are Omega agents.** They reach the model through a [Tirion provider](src/tirion-model.ts) written for Omega.
 - **The Reproducer and the Fixer are Omega subagents.** Omega's `SubagentSupervisor` starts Tirion in its own sandboxed folder, with a time limit, and stores the session ([`model-launch.ts`](src/model-launch.ts)).
-- **A model call is never paid for twice if its answer was saved.** The crew looks for the saved answer before it asks again.
+- **The crew does not repeat a model call that has a saved answer.** It looks for the saved answer before it asks again.
 
 ## Pull the plug yourself
 
@@ -153,6 +153,6 @@ Built by Manas for the WeMakeDevs Night Shift hackathon, December 2026. Tirion w
 
 - **Claude Code** helped to plan, wrote the briefs for Tirion, reviewed the work, and drafted this README and the film.
 - **ElevenLabs** made the voice in the film.
-- **Gemini**, through Google's Antigravity, was tried once as a second reader of the bug reports. It did not help and is not part of Casefile.
+- **Gemini**, through Google's Antigravity, read the bug reports a second time in one experiment. It did not help, and it is not part of Casefile.
 
 MIT licensed. The practice copies keep the licences of their original projects.

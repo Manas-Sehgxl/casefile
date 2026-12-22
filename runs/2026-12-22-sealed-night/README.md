@@ -6,7 +6,7 @@
 - **Input:** none after the first command. The laptop was in use for other work at the same time: Claude Code rendered the film and directed Tirion on Casefile itself.
 - **Work and waiting:** the crew worked for about an hour. The rest was waiting, first for SonarQube and then for new reports.
 
-## The plug was pulled in the middle of a case
+## The supervisor pulled the plug in the middle of a case
 
 ```text
 23:36:44  go-github-284029-4656  fix     Model fix-1: 701473 input, 4602 output
@@ -51,12 +51,12 @@ So this night shows no full match without a hint. The sample is too small to say
 
 - **SonarQube did not answer for two pull requests**, [25](https://github.com/Manas-Sehgxl/go-github-night-shift/pull/25) and [26](https://github.com/Manas-Sehgxl/go-github-night-shift/pull/26). They still had no analysis nine hours later. The crew left both as drafts. Both fixes match the maintainers'. Since [PR #19](https://github.com/Manas-Sehgxl/casefile/pull/19) a waiting night asks again.
 - **The provider refused 10 of 18 ordinary bug reports**, more than on the earlier nights. The crew recorded each refusal and moved on.
-- **"The computer slept" in the log is wrong.** It did not sleep. The CPU was busy between two clock readings. [PR #21](https://github.com/Manas-Sehgxl/casefile/pull/21) fixes it. The log is published as it was written.
+- **"The computer slept" in the log is wrong.** It did not sleep. The CPU was busy between two clock readings. [PR #21](https://github.com/Manas-Sehgxl/casefile/pull/21) fixes it. We did not change the published log.
 - **The Reporter returned no usable titles**, so the report uses the titles of the bug reports.
 
 ## Changed after the night
 
-The log, the crew's fixes and the answer key are untouched. Two things that read them changed:
+We did not change the log, the crew's fixes or the answer key. We changed two things that read them:
 
 - **The scorer became stricter.** It first called go-github-4457 a partial match. [PR #23](https://github.com/Manas-Sehgxl/casefile/pull/23) makes it "wrong" when both cross-checks fail.
 - **The report became clearer** on refusals and on fixes that wait for SonarQube ([PR #22](https://github.com/Manas-Sehgxl/casefile/pull/22)).
