@@ -81,8 +81,13 @@ test("full night keeps first tie, honest hour slices, actions, and a 300-commit 
     row(48, { caseId: d.id }), row(50, { step: "gate", activity: "waiting", message: "not parsed" }),
     row(50.25, { step: "gate", journalOnly: true }), row(50.5, { step: "gate", journalOnly: true, activity: "waiting" }),
     row(70, { kind: "complete" })], '{"torn":');
-  writeFileSync(join(f.paths.nightDir, "supervisor.log"), `${JSON.stringify({ at: at(35), message: "The night was stopped with SIGKILL (planned crash test)." })}\n`);
+  const legacy = "Sending SIGKILL to the night process group (planned crash test).";
+  writeFileSync(join(f.paths.nightDir, "supervisor.log"), [
+    { at: at(34), message: legacy }, { at: at(35), message: "The night was stopped with SIGKILL (planned crash test)." },
+  ].map((entry) => `${JSON.stringify(entry)}\n`).join(""));
   const data = writeNightReport(f.paths);
+  assert.ok(data.supervision?.some((line) => line.endsWith(legacy)));
+  assert.ok(renderReportMarkdown(data).split("Supervisor and night restarts")[1]?.includes(legacy));
   assert.equal(data.headline, "Two bugs fixed, two still at large");
   assert.equal(data.evidence?.case.id, a.id);
   assert.equal(data.evidence?.heading, `How the crew found ${sha(153).slice(0, 7)} among 300 commits`);
@@ -101,6 +106,7 @@ test("full night keeps first tie, honest hour slices, actions, and a 300-commit 
   assert.match(data.closing.join(" "), /15 input, 3 output/);
   assert.deepEqual(data.actions.map(({ id }) => id), [a.id, c.id, d.id]);
   const html = readFileSync(join(f.paths.nightDir, "report.html"), "utf8");
+  assert.ok(html.split("Supervisor and night restarts")[1]?.includes(legacy));
   assert.match(html, /class="story" aria-labelledby="evidence"/);
   assert.match(html, /<dt>Library<\/dt>/);
   assert.match(html, /class="mark stop layout-\d+" title="[^"]*SIGKILL \(planned crash test\)/);

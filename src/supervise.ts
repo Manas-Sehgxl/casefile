@@ -12,7 +12,7 @@ import { pathWithin } from "./night-paths.ts";
 import { holdSleepInhibitor } from "./night-power.ts";
 import { writeNightReport } from "./report.ts";
 import type { Score } from "./score-data.ts";
-import { SupervisorLog } from "./supervisor-log.ts";
+import { plannedKillEnding, SupervisorLog } from "./supervisor-log.ts";
 
 const night = fileURLToPath(new URL("./night.ts", import.meta.url));
 const maxDelay = 2_147_483_647;
@@ -92,25 +92,39 @@ function refreshReport(nightDir: string | undefined, stateDir: string): void {
 class SupervisedNight {
   private readonly log: SupervisorLog;
   private readonly launch: () => ChildProcess;
+  private readonly stateDir: string;
   private readonly crashAfter?: number;
   private child?: ChildProcess;
   private deadline?: number;
+  private ending?: string;
   private planned = false;
   private usedCrash = false;
 
-  constructor(log: SupervisorLog, launch: () => ChildProcess, crashAfter?: number) {
+  constructor(log: SupervisorLog, launch: () => ChildProcess, stateDir: string, crashAfter?: number) {
     this.log = log;
     this.launch = launch;
+    this.stateDir = stateDir;
     this.crashAfter = crashAfter;
+  }
+
+  private sampleBeforeCrash(child: ChildProcess): NodeJS.Timeout | undefined {
+    if (this.deadline === undefined || this.usedCrash) return;
+    // Give the read a head start; the signal must not wait for it.
+    return setTimeout(async () => {
+      const ending = await plannedKillEnding(this.stateDir);
+      if (this.child === child && !this.usedCrash) this.ending = ending;
+    }, Math.max(0, this.deadline - Date.now() - 100));
   }
 
   async start(attempt: number): Promise<Exit> {
     const started = performance.now();
     this.planned = false;
+    this.ending = undefined;
     this.child = this.launch();
     const exit = waitForChild(this.child);
+    if (attempt === 0 && this.crashAfter !== undefined) this.deadline = Date.now() + this.crashAfter;
+    const sample = this.sampleBeforeCrash(this.child);
     try {
-      if (attempt === 0 && this.crashAfter !== undefined) this.deadline = Date.now() + this.crashAfter;
       this.log.record(attempt === 0 ? "Started the night." : `Started again (restart ${attempt}).`);
       if (attempt === 0 && this.deadline !== undefined) {
         this.log.record(`Planned crash test: will send SIGKILL to the night process group at ${new Date(this.deadline).toISOString()}.`);
@@ -120,6 +134,7 @@ class SupervisedNight {
       if (result.code !== 0 && !(this.planned && result.signal === "SIGKILL")) this.stop("SIGKILL");
       return { ...result, planned: this.planned, elapsed: performance.now() - started };
     } finally {
+      clearTimeout(sample);
       if (this.child.exitCode === null && this.child.signalCode === null) {
         this.stop("SIGKILL");
         await exit.catch(() => {});
@@ -129,11 +144,13 @@ class SupervisedNight {
   }
 
   check(): void {
-    this.log.flush();
-    if (!this.child?.pid || this.usedCrash || this.deadline === undefined || Date.now() < this.deadline) return;
-    this.log.record("Sending SIGKILL to the night process group (planned crash test).");
+    if (!this.child?.pid || this.usedCrash || this.deadline === undefined || Date.now() < this.deadline) {
+      this.log.flush();
+      return;
+    }
     this.planned = signalGroup(this.child, "SIGKILL");
     this.usedCrash = this.planned;
+    this.log.record(`Sending SIGKILL to the night process group (planned crash test)${this.ending ?? "."}`);
   }
 
   stop(signal: NodeJS.Signals): void { signalGroup(this.child, signal); }
@@ -156,7 +173,7 @@ export async function runSupervisor(configName: string, options: SupervisorOptio
     const launch = () => spawn(process.execPath, [script, "--config", configName], {
       detached: true, stdio: ["ignore", "inherit", "inherit", lock.fd],
     });
-    const child = new SupervisedNight(log, launch, crashAfter);
+    const child = new SupervisedNight(log, launch, stateDir, crashAfter);
     return await supervise(child, log, stateDir, backoff, resetAfter, crashAfter, targetLabel);
   } finally { lock.release(); }
 }
