@@ -141,7 +141,7 @@ The demo runs the real workflow on a tiny Go library with 40 commits. The agent 
 - OpenAI's filter refused 9, 8 and 10 ordinary bug reports on the three nights. Casefile records a refusal and moves on. It does not retry with other words or switch models.
 - A handful of Go libraries is a small sample.
 - The crew works offline because its instructions say so. Its Go checks have no network at all, but the model process itself does.
-- Most of each long night was waiting. The work took between one and one and a half hours, and the crew then watched for new reports.
+- Most of each long night was waiting. The work took between 1 h and 1 h 40 min, and the crew then watched for new reports.
 
 ## Run it on your own library
 
