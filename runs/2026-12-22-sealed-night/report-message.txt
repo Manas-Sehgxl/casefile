@@ -8,7 +8,7 @@ go-github-284029-4656: Review the fix — https://github.com/manas-sehgxl/go-git
 prometheus-c9b1ba-2199: Review the fix — https://github.com/manas-sehgxl/client-golang-night-shift/pull/18
 go-github-4ef89c-4720: Check SonarQube — https://github.com/manas-sehgxl/go-github-night-shift/pull/25
 go-github-49f1e2-4762: Check SonarQube — https://github.com/manas-sehgxl/go-github-night-shift/pull/26
-go-github-af24e3-4457 recommendation: Check that the crew understood the bug before merging; its test fails on the maintainers' fix.
+go-github-af24e3-4457 recommendation: Check that the crew understood the bug before merging. Its test fails on the maintainers' fix.
 Killed while go-github-284029-4656 was at verify. It carried on from there and finished: fixed.
 Cold cases
 Refused (10): prometheus-2c6e6c-1258, prometheus-6dc720-1268, prometheus-e03749-2064, go-github-da8ff8-4484, prometheus-552031-2147, prometheus-f93020-2213, prometheus-d45663-2228, go-github-d5ae3d-4727, go-github-5c5bbe-4731. The model provider refused this request.

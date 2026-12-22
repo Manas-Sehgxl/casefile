@@ -1,4 +1,9 @@
 import { checkPath } from "./history-git.ts";
+import { readJson } from "./durable.ts";
+import { readReportHints, readReportPatches } from "./report-attachments.ts";
+import type { MaintainerFixes, ReportPatch } from "./report-patch.ts";
+import { buildReportSteps } from "./report-steps.ts";
+import type { ReportStepTimes } from "./report-steps.ts";
 import { asRecord } from "./publish-values.ts";
 import { modelLabel } from "./model-choice.ts";
 import { caseIdPattern, isSha, journalRows, loadReportCase, reporterTitle, safeText, verdictLabel } from "./report-cases.ts";
@@ -9,6 +14,7 @@ import type { RunEvent } from "./run-log.ts";
 import type { Score } from "./score-data.ts";
 import { waitingForGate } from "./report-outcomes.ts";
 import { readSupervisorLog } from "./supervisor-log.ts";
+import { pathWithin } from "./night-paths.ts";
 
 export interface ReportPaths { nightDir: string; stateDir: string }
 export interface ReportAction { id: string; label: string; url?: string }
@@ -23,6 +29,8 @@ export interface ReportEvidence {
   columns: number;
   rows: EvidenceRow[];
 }
+
+export interface ReportPatches { crew: Record<string, ReportPatch>; maintainers: MaintainerFixes }
 
 export interface ReportData {
   headline: string;
@@ -43,6 +51,9 @@ export interface ReportData {
   closing: string[];
   notes: string[];
   score?: Score;
+  stepTimes?: ReportStepTimes;
+  patches?: ReportPatches;
+  hints?: ReadonlySet<string>;
 }
 
 const small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
@@ -222,6 +233,10 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   const date = dates ? `Night of ${dates.long}` : "";
   const supervisor = readSupervisorLog(nightDir);
   const timeline = buildTimeline(events, supervisor);
+  const stepTimes = journal?.length ? buildReportSteps(events, supervisor) : undefined;
+  const patches = readReportPatches(nightDir, stateDir, cases);
+  const score = readJson<Score>(pathWithin(nightDir, "score.json"));
+  const hints = readReportHints(nightDir, score);
   const usage = tokens(events);
   const groups = usageByModel(cases, events);
   const mixedModels = groups.size > 1;
@@ -235,5 +250,6 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   const notes = recordNote(journal, cases, timeline, evidence);
   return { headline, scoredHeadline: waiting ? ordinaryHeadline : undefined, date, posterDate: dates?.short,
     caseOrder: cases.map(({ id }) => id), intro, counts,
-    solved, cold, actions, titledCases, mixedModels, evidence, timeline, supervision: supervisionLines(supervisor, events, timeline), closing, notes };
+    solved, cold, actions, titledCases, mixedModels, evidence, timeline, supervision: supervisionLines(supervisor, events, timeline), closing, notes,
+    ...(stepTimes && { stepTimes }), ...(patches && { patches }), ...(hints && { hints }) };
 }

@@ -70,14 +70,14 @@ The supervisor writes `supervisor.log` in the run folder. The morning report’s
 
 ## Morning report
 
-A finished night writes `report.html`, `report.md`, and `report-message.txt` beside its event journal. Open the HTML locally. It does not load scripts or fonts from the web. The Reporter supplies optional case titles. The saved case and the journal supply the facts.
+A finished night writes `report.html`, `report.md`, and `report-message.txt` beside its event journal. Open the HTML locally. It has no scripts and loads no web fonts. Its poster replays recorded outcomes with CSS. The report lists pull requests in review order, shows the seven night steps, and keeps the full score table closed until you open it. A verified, opened key adds the hint rows. The Reporter supplies optional case titles. The saved case and the journal supply the facts.
 
 ```sh
 npm run report -- <night>
 npm run report -- <night> --config casefile.config.json
 ```
 
-Use the timestamped directory name for `<night>`. Keep the event journal and `stateDir/cases`. The rebuild reads them without Git, the model, or network access. Older journals may lack the original bisect range or stop markers. The report identifies missing evidence instead of estimating it from log messages. If no older release was testable, it reports `history_unknown` rather than treating the bug as always broken.
+Use the timestamped directory name for `<night>`. Keep the event journal and `stateDir/cases`. The report reuses saved fix patches. If one is missing, it reads the candidate checkout with Git. Keep that checkout until the report saves `fix-patch.json`. If the checkout is gone, the report omits the crew patch. Scoring saves maintainer patches in `maintainer-fixes.json`. Later rebuilds need no Git for those patches. Older journals may lack the original bisect range or stop markers. The report identifies missing evidence instead of estimating it from log messages. If no older release was testable, it reports `history_unknown` instead of treating the bug as always broken.
 
 The HTML uses the clock and time zone of the computer that builds it. Commit links use the target’s configured GitHub repository. To preview a six-case night and a twenty-five-case night offline, run `node scripts/render-fixtures.ts` and open the printed file URLs. The Latin-subset fonts and their SIL Open Font License texts are in `assets/fonts/`.
 

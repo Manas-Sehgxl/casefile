@@ -20,9 +20,9 @@ const scores: ScoreCase[] = [
 ];
 const results = [
   "Review and merge if it fits.",
-  "Review it; the maintainers' own test asks for more than the report did.",
-  "Check that the crew understood the bug before merging; its test fails on the maintainers' fix.",
-  "Review by hand; the maintainers' test does not build on this version.",
+  "Review it. The maintainers' own test asks for more than the report did.",
+  "Check that the crew understood the bug before merging. Its test fails on the maintainers' fix.",
+  "Review by hand. The maintainers' test does not build on this version.",
   "Review the pull request.",
   "Open the draft and resolve the SonarQube finding it names.",
   "Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).",
@@ -71,7 +71,7 @@ test("SBAR summarizes all eight outcomes from saved facts in all three reports",
   const paths = { nightDir, stateDir };
   const unscored = writeNightReport(paths);
   const legacy = buildSbar(unscored.cold[0]!);
-  assert.equal(legacy.situation, "Not fixed. SonarQube rejected the fix three times; the draft pull request stays open.");
+  assert.equal(legacy.situation, "Not fixed. SonarQube rejected the fix three times. The draft pull request stays open.");
   assert.match(legacy.assessment, /The SonarQube gate failed after three attempts\.$/);
   assert.match(readFileSync(join(nightDir, "report-message.txt"), "utf8"), /\nexpr-12 recommendation: Open the draft and resolve the SonarQube finding it names\.\n/);
   assert.match(renderReportMessage({ ...unscored, cold: [] }), /\nexpr-7 recommendation: Review the pull request\.\n/);
@@ -83,6 +83,7 @@ test("SBAR summarizes all eight outcomes from saved facts in all three reports",
   const rows = [...data.solved, ...data.cold];
   const handovers = rows.map((row) => buildSbar(row, data.score?.cases.find((entry) => entry.case === row.id)));
   assert.deepEqual(handovers.map(({ recommendation }) => recommendation), results);
+  assert.doesNotMatch(handovers.map(({ assessment, recommendation }) => `${assessment} ${recommendation}`).join(" "), /;/);
   const [matched, partial, wrong, unavailable, unscoredFix, rejected, refused, declined] = handovers;
   assert.equal(matched?.situation, "Fixed. Pull request #7 is ready for review.");
   assert.match(matched!.background, /abcdef0.*Change parser behavior.*2 January 2025/);
@@ -92,15 +93,15 @@ test("SBAR summarizes all eight outcomes from saved facts in all three reports",
   assert.match(wrong!.assessment, /The SonarQube gate passed after one attempt\. The fix did not match .*crew’s test fails on the maintainers’ fix/);
   assert.match(unavailable!.assessment, /could not compare/);
   assert.doesNotMatch(unscoredFix!.assessment, /scorer|maintainers/);
-  assert.equal(rejected!.situation, "Not fixed. SonarQube rejected the fix three times; the draft pull request stays open.");
+  assert.equal(rejected!.situation, "Not fixed. SonarQube rejected the fix three times. The draft pull request stays open.");
   assert.match(rejected!.background, /broken in every release the crew could test/);
   assert.ok(rejected?.assessment.includes(`project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate failed after three attempts: ${finding}. The scorer found no fix to compare.`));
   assert.doesNotMatch(rejected!.assessment, /Earlier finding/);
   assert.equal(refused!.situation, "The model provider refused this request.");
   assert.match(refused!.background, /not reached/);
-  assert.equal(refused!.assessment, "No test was written; the case stopped at Reproduce.");
+  assert.equal(refused!.assessment, "No test was written. The case stopped at Reproduce.");
   assert.equal(declined!.situation, "Declined: the report did not give enough to reproduce.");
-  assert.equal(declined!.assessment, "No test was written; the case stopped at Read.");
+  assert.equal(declined!.assessment, "No test was written. The case stopped at Read.");
   assert.equal(buildSbar({ ...rows[7]!, readerReason: "A minimal example would help." }).recommendation,
     "Ask the reporter for what is missing: A minimal example would help.");
   assert.match(buildSbar({ ...rows[0]!, expected: "one result", actual: "Two results?" }).background,
@@ -108,16 +109,15 @@ test("SBAR summarizes all eight outcomes from saved facts in all three reports",
 
   const html = readFileSync(join(nightDir, "report.html"), "utf8");
   const markdown = readFileSync(join(nightDir, "report.md"), "utf8");
-  assert.equal((html.match(/<dl class="sbar"><div><dt>Situation<\/dt>/g) ?? []).length, 8);
+  assert.equal((html.match(/<dl class="brief">/g) ?? []).length, 6);
   for (const label of ["Situation", "Background", "Assessment", "Recommendation"]) {
     assert.equal(markdown.split(`- **${label}:** `).length - 1, 8);
   }
-  assert.match(html, /<dt>Background<\/dt><dd><bdi>The report expected “&lt;img&gt;/);
+  assert.match(html, /<dt>Expected<\/dt><dd>&lt;img&gt;/);
+  assert.match(html, /&lt;img&gt;/);
   assert.match(markdown, /- \*\*Background:\*\* The report expected “&lt;img&gt; \\\[link\\\]\(bad\) # heading `@everyone`”/);
-  for (const report of [html, markdown]) {
-    assert.match(report, /The report did not say what should happen\. It observed “The report only says it failed\.”/);
-    assert.doesNotMatch(report, /“Not stated|““The report only says/);
-  }
+  assert.match(markdown, /The report did not say what should happen\. It observed “The report only says it failed\.”/);
+  assert.doesNotMatch(`${html} ${markdown}`, /“Not stated|““The report only says/);
   assert.match(buildSbar({ ...rows[0]!, expected: '"one result"', actual: "‘two results’" }).background,
     /^The report expected "one result" but observed ‘two results’\. History/);
   assert.match(buildSbar({ ...rows[0]!, expected: undefined, actual: "a crash" }).background,

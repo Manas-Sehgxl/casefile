@@ -44,16 +44,18 @@ function ancestorLabel(culprit: ScoreCase["culprit"]): string {
   return culprit.ancestor ? "Yes" : "No";
 }
 
-function cells(row: ScoreCase): string[] {
+function cells(row: ScoreCase, hints?: ReadonlySet<string>): string[] {
   const { culprit } = row;
+  const hint = hints?.has(row.case);
   return [row.case, [resultLabel(row.result), row.reason, row.note, row.outcome && `Crew outcome: ${row.outcome}`].filter(Boolean).join(" · "),
-    label(row.a), label(row.b), label(row.crewReproOnFix), ancestorLabel(culprit), label(culprit?.reproduction), row.hint ? "Yes" : "No"];
+    label(row.a), label(row.b), label(row.crewReproOnFix), ancestorLabel(culprit), label(culprit?.reproduction), hint === undefined ? "Not opened" : hint ? "Yes" : "No"];
 }
 
-function counts(score: Score): string[] {
+function counts(score: Score, hints?: ReadonlySet<string>, includeHints = true): string[] {
   const count = (label: string, n: number) => `${label}: ${n} of ${score.total} cases${score.total ? ` (${Math.floor(100 * n / score.total)}%)` : ""}`;
+  const hinted = hints?.size ?? 0;
   return [`Total: ${score.total} cases`, ...scoreResults.map((result) => count(resultLabel(result), score.counts[result])),
-    count("Crew errors (included above)", score.errors), count("Reports with a hint (included above)", score.hinted)];
+    count("Crew errors (included above)", score.errors), ...(includeHints ? [count("Reports with a hint (included above)", hinted)] : [])];
 }
 
 function sealNote(score: Score): string {
@@ -63,10 +65,10 @@ function sealNote(score: Score): string {
   return `${heading}: answer key fingerprint ${commitment.slice(0, 12)} published ${reportDateTime(sealedAt)}; opened after the night; fingerprint matches.`;
 }
 
-export function renderScoreMarkdown(score: Score, escape: (value: string, context?: "cell") => string): string {
+export function renderScoreMarkdown(score: Score, escape: (value: string, context?: "cell") => string, hints?: ReadonlySet<string>): string {
   const tableRow = (row: string[]) => `| ${row.map((value) => escape(value, "cell")).join(" | ")} |`;
-  return ["## How often was the crew right?", escape(sealNote(score)), counts(score).map((line) => `- ${escape(line)}`).join("\n"),
-    [tableRow(columns), `|${" --- |".repeat(columns.length)}`, ...score.cases.map((row) => tableRow(cells(row)))].join("\n"),
+  return ["## How often was the crew right?", escape(sealNote(score)), counts(score, hints, Boolean(hints)).map((line) => `- ${escape(line)}`).join("\n"),
+    [tableRow(columns), `|${" --- |".repeat(columns.length)}`, ...score.cases.map((row) => tableRow(cells(row, hints)))].join("\n"),
     escape(caveats)].join("\n\n");
 }
 
@@ -82,17 +84,17 @@ function checkLabel(check?: Check): string {
   return "Not run";
 }
 
-function scoreDetails(entry: ScoreCase, result: string, escape: (value: string) => string): string {
+function scoreDetails(entry: ScoreCase, result: string, escape: (value: string) => string, hints?: ReadonlySet<string>): string {
   const { culprit } = entry;
   const original = resultLabel(entry.result);
   const history = culprit ? [`Ancestor of fix: ${ancestorLabel(culprit)}`, `Reproduction on culprit’s parent: ${label(culprit.reproduction)}`] : [];
   const lines = [result !== original && `Score: ${original}`, entry.reason, entry.note, entry.outcome && `Crew outcome: ${entry.outcome}`,
     `A: ${label(entry.a)}`, `B: ${label(entry.b)}`, `Crew reproduction on crew fix: ${label(entry.crewReproOnFix)}`,
-    ...history, `Hint: ${entry.hint ? "Yes" : "No"}`];
+    ...history, ...(hints ? [`Hint: ${hints.has(entry.case) ? "Yes" : "No"}`] : [])];
   return `<details><summary>Details</summary><ul>${lines.filter((line): line is string => !!line).map((line) => `<li>${escape(line)}</li>`).join("")}</ul></details>`;
 }
 
-function scoreRow(entry: ScoreCase, group: Group, escape: (value: string) => string, report?: ReportCase): string {
+function scoreRow(entry: ScoreCase, group: Group, escape: (value: string) => string, report?: ReportCase, hints?: ReadonlySet<string>): string {
   const check = (value?: Check) => `<td${value?.kind === "fail" ? ' class="bad"' : ""}>${escape(checkLabel(value))}</td>`;
   const result = group === "refused" && report ? caseGroupLabel(report, group)
     : group === "thin" && entry.result === "no fix" ? "Declined, but it was fixable" : resultLabel(entry.result);
@@ -101,18 +103,17 @@ function scoreRow(entry: ScoreCase, group: Group, escape: (value: string) => str
   const confirmed = culprit?.ancestor && culprit.reproduction?.kind === "pass" ? " confirmed" : "";
   return `<tbody><tr><th scope="row" class="cid">${escape(entry.case)}</th><td><span class="res">${shape(group)}${escape(result)}</span></td>
 ${check(entry.a)}${check(entry.b)}<td class="guilty">${sha ? `<code>${escape(sha.slice(0, 7))}</code>${confirmed}` : "—"}</td></tr>
-<tr><td class="score-details" colspan="5">${scoreDetails(entry, result, escape)}</td></tr></tbody>`;
+<tr><td class="score-details" colspan="5">${scoreDetails(entry, result, escape, hints)}</td></tr></tbody>`;
 }
 
-export function renderScoreHtml(score: Score, escape: (value: string) => string, reports: ReadonlyMap<string, ReportCase>): string {
+export function renderScoreDetails(score: Score, escape: (value: string) => string, reports: ReadonlyMap<string, ReportCase>, hints?: ReadonlySet<string>): string {
   const headings = htmlColumns.map((value) => `<th scope="col">${escape(value)}</th>`).join("");
   const rows = score.cases.map((entry) => {
     const report = reports.get(entry.case);
     const group = caseGroup(report ?? entry, entry.result);
     return { entry, report, group };
   }).sort((a, b) => (scoreRank[a.group] ?? 7) - (scoreRank[b.group] ?? 7));
-  return `<section class="score" aria-labelledby="score"><h2 id="score">How often was the crew right?</h2>
-<p class="lede">The scorer compares the crew’s work with the maintainers’ fixes after the night.</p><p class="seal">${escape(sealNote(score))}</p>
-<div class="score-table" role="region" aria-label="Score table"><table><thead><tr>${headings}</tr></thead>${rows.map(({ entry, report, group }) => scoreRow(entry, group, escape, report)).join("")}</table></div>
-<ul class="note">${counts(score).map((line) => `<li>${escape(line)}</li>`).join("")}</ul><p class="note">${escape(caveats)}</p></section>`;
+  const summary = counts(score, hints, Boolean(hints));
+  return `<p class="seal">${escape(sealNote(score))}</p><div class="score-table" role="region" aria-label="Score table" tabindex="0"><table><thead><tr>${headings}</tr></thead>${rows.map(({ entry, report, group }) => scoreRow(entry, group, escape, report, hints)).join("")}</table></div>
+<ul class="note">${summary.map((line) => `<li>${escape(line)}</li>`).join("")}</ul><p class="note">${escape(caveats)}</p>`;
 }

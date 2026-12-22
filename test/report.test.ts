@@ -106,17 +106,17 @@ test("full night keeps first tie, honest hour slices, actions, and a 300-commit 
   assert.match(data.closing.join(" "), /15 input, 3 output/);
   assert.deepEqual(data.actions.map(({ id }) => id), [a.id, c.id, d.id]);
   const html = readFileSync(join(f.paths.nightDir, "report.html"), "utf8");
-  assert.ok(html.split("Supervisor and night restarts")[1]?.includes(legacy));
+  assert.ok(html.split("Supervisor log and usage")[1]?.includes(legacy));
   assert.match(html, /class="story" aria-labelledby="evidence"/);
   assert.match(html, /<dt>Library<\/dt>/);
-  assert.match(html, /class="mark stop layout-\d+" title="[^"]*SIGKILL \(planned crash test\)/);
-  assert.match(html, /class="mark restart layout-\d+"/);
+  assert.match(html, /class="cut layout-\d+"><b>[^<]*SIGKILL/);
+  assert.match(html, /<span class="cut(?: late)? layout-\d+"><b>\d{2}:\d{2} SIGKILL<\/b><\/span>/);
   assert.match(html, /href="#expr-3"/);
   assert.match(html, /https:\/\/github.com\/crew\/library\/pull\/4/);
   assert.match(html, /The fix broke another test/);
   assert.match(html, /repro_test.go:1: CASEFILE_BUG: disabled function ran/);
   assert.match(html, /Outside this range/);
-  assert.equal((html.match(/<details id=/g) ?? []).length, 4);
+  assert.equal((html.match(/<div class="dossier" id=/g) ?? []).length, 2);
   assert.match(readFileSync(join(f.paths.nightDir, "report.md"), "utf8"), /groups up to 11 commits/);
 });
 
@@ -131,11 +131,11 @@ test("one, zero, all fixed, no fixes, and forty cases", (t) => {
     assert.equal(data.counts.cold, total - fixed);
     const html = renderReportHtml(data);
     assert.equal(html.includes('id="cold"'), false); // All of these cases have a PR, even without a fix.
-    assert.equal(html.includes('id="timeline"'), total > 0);
+    assert.equal(html.includes('id="timeline"'), true);
     assert.equal(html.includes('id="needs"'), total > 0);
     if (total) assert.ok(html.indexOf('id="needs"') < html.indexOf('id="timeline"'));
     assert.doesNotMatch(html, /<section class="story"|id="score"/);
-    assert.equal((html.match(/<details id=/g) ?? []).length, total);
+    assert.equal((html.match(/<div class="dossier" id=/g) ?? []).length, total);
     assert.equal((html.match(/class="tile /g) ?? []).length, total);
     const message = renderReportMessage(data);
     assert.ok(message.length < 1500);
@@ -169,8 +169,8 @@ test("hostile titles, failure reasons and links stay inert", (t) => {
   assert.doesNotMatch(html, /<script|<img|\u202E|href="javascript:|x{100}/);
   const escapedTitle = /&lt;script&gt;alert\(&quot;bad&quot;\)&lt;\/script&gt;/;
   assert.match(html.match(/<ol class="grid"[^>]*>[\s\S]*?<\/ol>/)![0], escapedTitle);
-  assert.match(html.match(/<details id="expr-1">[\s\S]*?<\/summary>/)![0], escapedTitle);
-  assert.match(html.match(/<details id="expr-1">[\s\S]*?<\/dl>/)![0].split('<dl class="sbar">')[1]!, escapedTitle);
+  assert.match(html, escapedTitle);
+  assert.match(html, /<li id="expr-1">/);
   assert.match(html, /&lt;img onerror=bad&gt;/);
   assert.doesNotMatch(markdown, /<script|\[click\]\(javascript:|\u202E/);
   assert.match(markdown, /`@everyone`/);
@@ -185,13 +185,13 @@ test("CLI rebuilds offline and reports missing values without guessing", (t) => 
   const args = [entry, night, "--config", config];
   const result = execFileSync(process.execPath, args, { cwd: f.root, encoding: "utf8" });
   assert.match(result, /Wrote/);
-  assert.match(readFileSync(join(f.paths.nightDir, "report.html"), "utf8"), /<footer[^>]*><p>There are no saved records for this night/);
+  assert.match(readFileSync(join(f.paths.nightDir, "report.html"), "utf8"), /Supervisor log and usage[\s\S]*There are no saved records for this night/);
   assert.match(readFileSync(join(f.paths.nightDir, "report-message.txt"), "utf8"), /Totals are unknown/);
   assert.throws(() => execFileSync(process.execPath, [entry, "../state"], { stdio: "pipe" }), /Usage: npm run report/);
   const a = f.add(13, "fixed", { history: { kind: "culprit", sha: sha(1) } });
   f.events([row(0, { caseId: a.id })]);
   const data = readReportData(f.paths);
-  assert.match(renderReportHtml(data), /<footer[\s\S]*The records don’t show how the night ended, which commits were tested, and all the details of the failing test/);
+  assert.match(renderReportHtml(data), /Supervisor log and usage[\s\S]*The records don’t show how the night ended, which commits were tested, and all the details of the failing test/);
   assert.doesNotMatch(renderReportHtml(data), />Failing test</);
   assert.doesNotMatch(renderReportMarkdown(data), /Author date/);
 });
@@ -217,7 +217,7 @@ test("the six- and twenty-five-case fixtures render the whole night and tuck lon
     assert.match(html, /Still a suspect.*Test passed: no bug yet.*Test failed: the bug is here/);
     assert.match(html, /<dt>Committed<\/dt><dd>18 September 2025/);
     assert.match(html, /class="failure"><code><bdi>[^<]+…<\/bdi><\/code><\/p><details><summary>See the test<\/summary>/);
-    assert.equal((html.match(/should have returned the integer 2/g) ?? []).length, 1);
+    assert.equal((html.match(/should have returned the integer 2/g) ?? []).length, 2);
     assert.doesNotMatch(html, /The journal lists|Zero disputes|typed stop|No completion was recorded|Saved test source/);
     const message = renderReportMessage(data);
     assert.ok(message.length < 1500);

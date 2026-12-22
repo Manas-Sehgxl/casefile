@@ -114,6 +114,10 @@ test("compares independently, counts every case, and resumes before publishing t
   assert.match(f.done(), /Scored 9 cases/);
   assert.equal(f.calls(), calls);
   const score = JSON.parse(readFileSync(join(f.nightDir, "score.json"), "utf8")) as Score;
+  const maintainerFixes = JSON.parse(readFileSync(join(f.nightDir, "maintainer-fixes.json"), "utf8")) as Record<string, { sha: string }>;
+  assert.equal(Object.keys(maintainerFixes).length, 4);
+  assert.equal(maintainerFixes[ids[0]!]?.sha, fixed.slice(0, 7));
+  assert.ok(!JSON.stringify(maintainerFixes).includes(f.repo));
   assert.equal(score.total, 9);
   assert.equal(score.errors, 1);
   assert.equal(score.hinted, 1);
@@ -134,7 +138,7 @@ test("compares independently, counts every case, and resumes before publishing t
   assert.doesNotMatch(readFileSync(htmlPath, "utf8"), /NewAPI <script>/);
   rmSync(f.answersFile);
   execFileSync(process.execPath, [reportCli, night, "--config", f.config], { cwd: f.cwd });
-  assert.match(readFileSync(htmlPath, "utf8"), /How often was the crew right\?/);
+  assert.match(readFileSync(htmlPath, "utf8"), /1 of the \d+ fixes that we could compare match the maintainers/);
   assert.equal(f.calls(), calls);
 
   f.done(false);

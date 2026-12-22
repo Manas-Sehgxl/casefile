@@ -38,7 +38,7 @@ The finished fix, a model call of 701,473 input tokens, was not made again. Only
 
 - **The wrong one is go-github-4457.** The report does not say which type name GitHub sends. The crew guessed `EnterpriseTeam`, wrote a test for its own guess and passed it. GitHub sends `BusinessTeam`. Every check was green.
 - **The two it could not compare, checked by hand:** both fix what the report shows, and both fail the maintainers' test, which asks for more. expr-609 misses `in` with float literals. prometheus-2203 still dials after an error in `ContinueOnError` mode.
-- **Hints:** 13 of the 18 reports suggest a fix or link to one, and `revealed-key.json` marks them. The hint column in the report says "No" because the crew's copies of the reports did not carry that mark.
+- **Hints:** 13 of the 18 reports suggest a fix or link to one, and `revealed-key.json` marks them. The first version of the report showed "No" for all of them, because the crew's copies of the reports did not carry that mark. The report now reads the marks from the opened key.
 
 | | Match | Partly (by hand) | Wrong | Refused |
 |---|---:|---:|---:|---:|
@@ -56,10 +56,11 @@ So this night shows no full match without a hint. The sample is too small to say
 
 ## Changed after the night
 
-We did not change the log, the crew's fixes or the answer key. We changed two things that read them:
+We did not change the log, the crew's fixes or the answer key. We changed three things that read them:
 
 - **The scorer became stricter.** It first called go-github-4457 a partial match. [PR #23](https://github.com/Manas-Sehgxl/casefile/pull/23) makes it "wrong" when both cross-checks fail.
 - **The report became clearer** on refusals and on fixes that wait for SonarQube ([PR #22](https://github.com/Manas-Sehgxl/casefile/pull/22)).
+- **The report has a new design** ([PR #27](https://github.com/Manas-Sehgxl/casefile/pull/27)). It shows the crew's fix beside the maintainers' fix, and its hint column is now right. The scores are the same.
 
 ## Check the seal
 
@@ -78,4 +79,5 @@ npm run verify-seal -- --sealed sealed.json --revealed revealed-key.json
 | `report.html`, `report.md` | The morning report with the score |
 | `report-message.txt` | The short message for Slack or Discord |
 | `score.json` | The score data |
+| `maintainer-fixes.json` | The maintainers' own fixes, saved after the night for the comparison |
 | `revealed-key.json` | The answer key, sealed before the start |

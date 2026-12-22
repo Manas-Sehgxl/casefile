@@ -15,7 +15,7 @@ Casefile is an overnight crew for Go libraries. [Omega](https://www.npmjs.com/pa
 | Does it survive a pulled plug? | Run `npm ci && npm run demo -- --reset --kill-at history`, then `npm run demo -- --fast`. No account, key or model needed. |
 | Did it run for 6 hours alone? | [Night 1](runs/2026-12-20-first-night/README.md), 6 h 15 min. [Night 2](runs/2026-12-21-second-night/README.md), 6 h 16 min. [Night 3](runs/2026-12-22-sealed-night/README.md), 6 h 18 min. |
 | Was it killed in the middle of a job? | [Night 3](runs/2026-12-22-sealed-night/README.md#the-supervisor-pulled-the-plug-in-the-middle-of-a-case): `SIGKILL` during a case, back in 5 seconds, finished work not repeated |
-| What do you read in the morning? | [The night 2 report](https://manas-sehgxl.github.io/casefile/runs/2026-12-21-second-night/report.html), or the same as [Markdown](runs/2026-12-21-second-night/report.md) |
+| What do you read in the morning? | The [night 2](https://manas-sehgxl.github.io/casefile/runs/2026-12-21-second-night/report.html) and [night 3](https://manas-sehgxl.github.io/casefile/runs/2026-12-22-sealed-night/report.html) reports, or night 2 as [Markdown](runs/2026-12-21-second-night/report.md). Each page replays its night in 7 seconds. |
 | Did SonarQube change a fix? | [One bug, two attempts](#one-bug-two-attempts) |
 | Was the answer key fixed before the results? | [Sealed on GitHub](preregistration/README.md) before night 3, then [published with the score](runs/2026-12-22-sealed-night/README.md) |
 
@@ -132,9 +132,12 @@ The demo runs the real workflow on a tiny Go library with 40 commits. The agent 
 - **It can say no.** On nights 1 and 2 it declined 3 vague reports instead of guessing.
 - **It stops at a draft.** Only a green gate marks a pull request ready, and a person merges it.
 - **It tells you what went wrong.** Refusals, failed fixes, crashes and waiting time all have a place in the report.
-- **It hands over like a hospital ward.** Every case ends with a short SBAR note: situation, background, assessment, recommendation.
+- **It tells you where to start.** The report puts the riskiest pull request first. After the score, it shows the crew's fix beside the maintainers' fix.
+- **It hands over like a hospital ward.** The Markdown report ends every case with a short SBAR note: situation, background, assessment, recommendation. The web page shows the same facts beside the test and the fix.
 
-![The handover in the morning report](assets/readme/needs.png)
+![Night 3: every check passed, but the fix is wrong. The crew's fix and the maintainers' fix are side by side](assets/readme/first-case.png)
+
+![Night 3, step by step: seven steps, the SIGKILL at 05:07, and the wait for new reports](assets/readme/night.png)
 
 ## Known limits
 

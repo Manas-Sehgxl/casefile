@@ -10,7 +10,6 @@ import { readReportData } from "../src/report-data.ts";
 import { renderReportHtml } from "../src/report-html.ts";
 import { renderReportMarkdown } from "../src/report-text.ts";
 import { buildTimeline } from "../src/report-time.ts";
-import { renderTimeline } from "../src/report-timeline.ts";
 import type { RunEvent } from "../src/run-log.ts";
 import { summarizeScore } from "../src/score-data.ts";
 import { makeReportFixture } from "./fixtures/report-night.ts";
@@ -41,34 +40,41 @@ test("poster groups each case once; review rows rank wrong, gate, partial, match
     { case: nocmp!.id, result: "cannot compare", hint: false },
     { case: thin!.id, result: "right to decline", hint: false },
   ]);
+  data.hints = new Set(data.caseOrder ?? []);
   const html = renderReportHtml(data);
   const poster = section(html, "headline");
-  const tiles = [...poster.matchAll(/<li title="[^"]*"><svg class="tile (\w+)"[^>]*>(.*?)<\/svg><span class="sr">([^:]+):/g)];
+  const tiles = [...poster.matchAll(/<li class="layout-\d+" title="[^"]*"><a href="#([^"]+)"><svg class="tile (\w+)"[^>]*>(.*?)<\/svg><span class="sr">([^<]+)<\/span>/g)];
   assert.equal(tiles.length, data.counts.total);
-  assert.equal(new Set(tiles.map((tile) => tile[3])).size, data.counts.total);
+  assert.equal(new Set(tiles.map((tile) => tile[1])).size, data.counts.total);
   const groups = ["match", "more", "wrong", "nocmp", "gate", "thin", "refused"];
-  assert.deepEqual([...new Set(tiles.map((tile) => tile[1]))], ["match", "more", "wrong", "nocmp", "fixed", "gate", "thin", "refused", "disputed"]);
+  assert.deepEqual([...new Set(tiles.map((tile) => tile[2]))], ["match", "more", "wrong", "nocmp", "fixed", "gate", "thin", "refused", "disputed"]);
   const cases = [match, more, wrong, nocmp, gate, thin, refused];
   const artwork = [/r="46"/, /class="b"/, /fill-rule="evenodd"/, /class="c"/, /M50 6L96 94H4z/, /r="14"/, /class="o"/];
   cases.forEach((row, index) => {
-    const tile = tiles.find((tile) => tile[3] === row!.id)!;
-    assert.equal(tile[1], groups[index]);
-    assert.match(tile[2]!, artwork[index]!);
+    const tile = tiles.find((tile) => tile[1] === row!.id)!;
+    assert.equal(tile[2], groups[index]);
+    assert.match(tile[3]!, artwork[index]!);
   });
-  const counts = [...poster.matchAll(/<li class="tally-(\w+)">.*?<b>(\d+)<\/b>/g)];
+  const counts = [...poster.matchAll(/<li><svg class="m (\w+)"[\s\S]*?<\/svg><span>[^<]+<\/span>.*?<b>(\d+)<\/b><\/li>/g)];
   assert.equal(counts.reduce((sum, entry) => sum + Number(entry[2]), 0), data.counts.total);
-  for (const [, group, count] of counts) assert.equal(Number(count), tiles.filter((tile) => tile[1] === group).length);
+  for (const [, group, count] of counts) assert.equal(Number(count), tiles.filter((tile) => tile[2] === group).length);
   assert.match(poster, /Bug reports<\/span>.*<b>25<\/b>/);
   assert.match(poster, /NIGHT · 21\.12\.2026/);
-  assert.match(poster, /class="time">[^<]+<\/p>\s*<div class="intro"><p>Night of 21 December 2026<\/p>/);
+  assert.match(poster, /class="time">[^<]+<\/p>/);
+  assert.doesNotMatch(poster, /class="intro"/);
   const review = section(html, "needs");
-  assert.deepEqual([...review.matchAll(/<details id="([^"]+)"/g)].slice(0, 6).map(([, id]) => id),
+  assert.deepEqual([...review.matchAll(/<div class="dossier" id="([^"]+)"/g)].slice(0, 6).map(([, id]) => id),
     [wrong, gate, more, match, secondMatch, nocmp].map((row) => row!.id));
-  assert.equal((review.match(/ open>/g) ?? []).length, 1);
-  assert.ok(review.includes(`<details id="${wrong!.id}" open>`));
-  assert.deepEqual([...review.matchAll(/class="sc"><bdi>([^<]+)<\/bdi>/g)].map(([, label]) => label).slice(0, 6),
-    ["Check first", "Not fixed", "Partly matches", "Matches the maintainers", "Matches the maintainers", "Can’t compare"]);
+  assert.equal((review.match(/<details[^>]* open>/g) ?? []).length, 0);
+  assert.ok(html.includes(`href="#${wrong!.id}"`));
+  assert.deepEqual([...review.matchAll(/class="sc">([^<]+)<\/span>/g)].map(([, label]) => label).slice(0, 6),
+    ["Wrong", "Not fixed", "Partly matches", "Matches the maintainers", "Matches the maintainers", "Can’t compare"]);
   assert.match(section(html, "score"), /This night was not pre-registered\./);
+  assert.match(html, /\.diff\{[^}]*overflow:auto/);
+  const grid = html.match(/<ol class="grid"[\s\S]*?<\/ol>/)?.[0] ?? "";
+  const posterShapes = [...grid.matchAll(/<svg class="tile (\w+)"/gu)].map(([, group]) => group);
+  const suggestedShapes = [...section(html, "score").matchAll(/<span class="units">([\s\S]*?)<\/span>/gu)][0]?.[1] ?? "";
+  assert.deepEqual([...suggestedShapes.matchAll(/<svg class="m (\w+)"/gu)].map(([, group]) => group), posterShapes);
 });
 
 test("score rows sort by verdict and keep diagnostics in one disclosure per case", (t) => {
@@ -101,7 +107,18 @@ test("score rows sort by verdict and keep diagnostics in one disclosure per case
   for (const row of rows) assert.equal((row.match(/<summary>Details<\/summary>/g) ?? []).length, 1);
   assert.match(rows[3]!, /A: cannot compare: Go build failed: &lt;bad&gt;/);
   for (const detail of ["Upstream pull request #12", "Crew outcome: fixed", "Crew reproduction on crew fix: pass: reproduction evidence",
-    "Ancestor of fix: Yes", "Reproduction on culprit’s parent: pass: parent evidence", "Hint: Yes"]) assert.ok(rows[2]!.includes(detail), detail);
+    "Ancestor of fix: Yes", "Reproduction on culprit’s parent: pass: parent evidence"]) assert.ok(rows[2]!.includes(detail), detail);
+  assert.doesNotMatch(rows.join(" "), /Hint: Yes/);
+});
+
+test("the hint note is absent when no report matches", (t) => {
+  const data = fixture(t, 25);
+  const id = data.solved[0]!.id;
+  data.score = summarizeScore("fixture", [{ case: id, result: "wrong", hint: true }]);
+  data.hints = new Set([id]);
+  const score = section(renderReportHtml(data), "score");
+  assert.match(score, /Did the report give the answer away\?/);
+  assert.doesNotMatch(score, /Every match came from a report with a hint/);
 });
 
 test("failure previews preserve whitespace boundaries and keep long hostile output inert", (t) => {
@@ -123,6 +140,9 @@ test("failure previews preserve whitespace boundaries and keep long hostile outp
     assert.doesNotMatch(story, /<script>/u);
     if (line === hostile) assert.ok(story.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   }
+  evidence.case.actual = "Effect `in` and <b>";
+  const facts = section(renderReportHtml(data), "evidence");
+  assert.match(facts, /<dt>Effect<\/dt><dd>Effect <code>in<\/code> and &lt;b&gt;<\/dd>/);
 });
 
 const stamp = (minute: number) => new Date(Date.UTC(2026, 11, 21, 12, minute)).toISOString();
@@ -130,7 +150,7 @@ const time = (minute: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-dig
 const event = (minute: number, fields: Partial<RunEvent> = {}): RunEvent =>
   ({ at: stamp(minute), step: "night", activity: "work", message: "Fixture", ...fields });
 
-test("timeline ends case bars at their outcomes and draws backlog waiting around only the stop", () => {
+test("timeline ends case bars at their outcomes and draws backlog waiting around only the stop", (t) => {
   const data = buildTimeline([
     event(0, { kind: "start" }), event(5, { caseId: "expr-1", step: "read" }),
     event(10, { caseId: "expr-1", step: "finish", message: "Outcome: fixed." }),
@@ -149,9 +169,9 @@ test("timeline ends case bars at their outcomes and draws backlog waiting around
   assert.deepEqual(data.idle.map(bounds), [[12, 15], [25, 35], [40, 60]]);
   assert.equal(data.waiting, 18 * 60_000);
   assert.equal(data.gap, 5 * 60_000);
-  const html = renderTimeline(data, [], () => "layout-0");
-  assert.match(html, /<span class="cid">Waiting<\/span>.*?<span class="short">18 min<\/span>/);
-  assert.ok(html.includes(`Waiting for new reports: ${time(25)}–${time(60)} (18 min). The night stopped and restarted during this period.`));
+  const html = section(renderReportHtml(fixture(t)), "timeline");
+  assert.match(html, /The night, step by step/);
+  assert.equal((html.match(/<span class="lane">/g) ?? []).length, 7);
 });
 
 test("HTML and Markdown localize timestamps inside supervisor messages without altering logs", (t) => {
@@ -178,8 +198,8 @@ test("a night with no fixes, score, or culprit still has cold handovers and its 
   const html = renderReportHtml({ ...data, headline: "No bugs fixed, six still at large", solved: [], cold, actions: [], evidence: undefined,
     counts: { ...data.counts, fixed: 0, cold: cold.length, pullRequests: 0, disputes: 0 } });
   for (const id of ["needs", "score", "evidence"]) assert.equal(section(html, id), "");
-  assert.match(section(html, "timeline"), /class="bar waiting /);
-  assert.equal((section(html, "cold").match(/<dl class="sbar">/g) ?? []).length, cold.length);
+  assert.equal((section(html, "timeline").match(/<span class="lane">/g) ?? []).length, 7);
+  assert.equal((section(html, "cold").match(/<li id=/g) ?? []).length, cold.length);
 });
 
 test("the verified seal uses the report’s local date, clock and zone in both formats", (t) => {
