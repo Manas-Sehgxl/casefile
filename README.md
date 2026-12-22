@@ -149,6 +149,10 @@ See the [manual](docs/manual.md) for setup, the supervisor, scoring and sealing.
 
 ## Who built it
 
-Built by Manas for the WeMakeDevs Night Shift hackathon, December 2026. Tirion wrote the source and the tests. Claude Code helped to plan, wrote the briefs for Tirion, reviewed the work, and drafted this README and the film.
+Built by Manas for the WeMakeDevs Night Shift hackathon, December 2026. Tirion wrote the source and the tests. AI tools used besides Tirion:
+
+- **Claude Code** helped to plan, wrote the briefs for Tirion, reviewed the work, and drafted this README and the film.
+- **ElevenLabs** made the voice in the film.
+- **Gemini**, through Google's Antigravity, was tried once as a second reader of the bug reports. It did not help and is not part of Casefile.
 
 MIT licensed. The practice copies keep the licences of their original projects.
