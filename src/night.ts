@@ -9,11 +9,12 @@ import { runCase } from "./case-workflow.ts";
 import { storeBaseline } from "./crew-go.ts";
 import type { Baseline, CrewGo } from "./crew-go.ts";
 import { missing, readJson, writeJson } from "./durable.ts";
-import { loadNightConfig, reportsFor } from "./night-config.ts";
+import { loadNightConfig } from "./night-config.ts";
 import type { NightConfig, Target } from "./night-config.ts";
 import { lockNight } from "./night-lock.ts";
 import { caseDirectory, caseIdPattern, pathWithin } from "./night-paths.ts";
 import { nightClock, waitUntil } from "./night-clock.ts";
+import { selectJob } from "./night-jobs.ts";
 import type { NightClockOptions } from "./night-clock.ts";
 import { batteryWarning, holdSleepInhibitor } from "./night-power.ts";
 import { openNight } from "./night-state.ts";
@@ -49,15 +50,6 @@ export function status(config: NightConfig): { id: string; step: CaseState["step
         return state ? [{ id: name, step: state.step, outcome: state.outcome }] : [];
       });
   } catch (error) { if (!missing(error)) throw error; return []; }
-}
-
-function nextJob(config: NightConfig, log: RunLog): Job | undefined {
-  const jobs = config.targets.flatMap((target) => reportsFor(target, () => log.event({ step: "night", activity: "work",
-    message: `${target.name}: skipped an invalid report file.`,
-  })).map((report) => ({ id: `${target.name}-${report.number}`, target, report })));
-  jobs.sort((a, b) => Date.parse(a.report.createdAt) - Date.parse(b.report.createdAt) || a.report.number - b.report.number || a.id.localeCompare(b.id));
-  const job = jobs.find(({ id }) => !readCase(caseDirectory(config.stateDir, id))?.outcome);
-  if (job) return { ...job, model: config.caseModels?.[job.id] ?? config.model };
 }
 
 function describeFailure(error: unknown, model: Job["model"]): string {
@@ -100,11 +92,16 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
   try {
     const nightId = createHash("sha256").update(night.id).digest("hex").slice(0, 12);
     saved = await runCase({ ...job, nightId, dir, config, go, agents, baseline, signal, fetch: options.fetch, event: logStep, pace: options.pace,
+      recheck: night.recheck,
       publisher: config.publish ? options.publisher?.(job.target) ?? createPublisher({ allowedRepos: [job.target.githubRepo] }) : undefined,
     });
   } catch (error) {
     signal?.throwIfAborted();
     const recovered = readCase(dir);
+    if (night.recheck && recovered?.outcome === "gate_unavailable" && recovered.lateGate?.at !== night.recheck.at) {
+      logStep("gate", "Gate recheck could not be completed.", { activity: "waiting", key: `gate-recheck-error-${night.recheck.at}`, hourly: true });
+      return recovered;
+    }
     const step = recovered?.step ?? "read";
     saved = { ...(recovered ?? { report: job.report, target: job.target, step: "read", reproAttempt: 0, fixAttempt: 0,
       attempts: [], feedback: "", disputed: false, model }), outcome: "error",
@@ -115,7 +112,9 @@ async function processJob(config: NightConfig, night: NightState, job: Job, log:
     if (saved.errorKind !== "refused") logStep(saved.step, saved.reason!);
   }
   if (saved.errorKind === "refused") logStep(saved.step, saved.reason ?? refusalMessage(model));
-  logStep(saved.step, `Outcome: ${saved.outcome}. Tokens: ${log.total(job.id)}.${saved.history?.kind === "culprit" ? ` Culprit: ${saved.history.sha}.` : ""}`);
+  if (night.recheck && saved.outcome === "gate_unavailable" && saved.lateGate?.at !== night.recheck.at) return saved;
+  logStep(saved.step, `Outcome: ${saved.outcome}. Tokens: ${log.total(job.id)}.${saved.history?.kind === "culprit" ? ` Culprit: ${saved.history.sha}.` : ""}`,
+    night.recheck && { key: `recheck-outcome-${night.recheck.at}`, activity: saved.fixAttempt === night.recheck.attempt ? "waiting" : "work" });
   console.log(`${job.id}: ${saved.outcome}. Tokens: ${log.total(job.id)}.`);
   return saved;
 }
@@ -124,42 +123,37 @@ function sleep(options: NightOptions, ms: number): Promise<void> {
   return waitUntil((options.now ?? Date.now)() + ms, options.signal, options);
 }
 
-function selectJob(config: NightConfig, state: NightState, log: RunLog): Job | undefined {
-  if (state.active) return state.active;
-  const fresh = nextJob(config, log);
-  if (fresh) return fresh;
-  const retry = state.retries?.shift();
-  state.retrying = retry ? true : undefined;
-  return retry;
-}
-
 async function backlog(config: NightConfig, state: NightState, path: string, log: RunLog, options: NightOptions,
   account: () => number, checked: Set<string>): Promise<void> {
+  const end = config.minHours * 3_600_000;
   let heartbeat = account();
   while (!options.signal?.aborted) {
-    const job = selectJob(config, state, log);
+    const resuming = Boolean(state.active);
+    const job = selectJob(config, state, log, () => end - account(), options.now ?? Date.now);
     if (job) {
-      if (!state.active && !state.retrying) await verifyModel(job.model, checked, options.signal);
+      if (!state.active && !state.retrying && !state.recheck) await verifyModel(job.model, checked, options.signal);
       state.active = job;
       writeJson(path, state);
       const result = await processJob(config, state, job, log, options);
       if (!state.retrying && result.outcome === "error" && result.errorKind === "infrastructure") {
         (state.retries ??= []).push(job);
       }
+      const stayedWaiting = state.recheck && result.fixAttempt === state.recheck.attempt && !result.errorKind;
       state.active = undefined;
       state.retrying = undefined;
-      heartbeat = account();
+      state.recheck = undefined;
+      const running = account();
+      if (!stayedWaiting || resuming) heartbeat = running;
       writeJson(path, state);
       continue;
     }
     const running = account();
-    const left = config.minHours * 3_600_000 - running;
-    if (left <= 0) break;
+    if (running >= end) break;
     if (heartbeat <= running) {
       log.event({ step: "night", activity: "waiting", message: "Backlog empty. Waiting for new reports." });
       heartbeat = running + 15 * minute;
     }
-    await sleep(options, Math.min(left, 3 * minute, heartbeat - running));
+    await sleep(options, Math.min(end - running, 3 * minute, heartbeat - running));
   }
 }
 

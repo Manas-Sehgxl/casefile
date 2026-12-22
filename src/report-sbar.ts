@@ -132,7 +132,7 @@ function assessment(row: ReportCase, score?: ScoreCase): string {
     return score?.result === "right to decline" ? `${stopped} ${sentence(scoreAssessment(score))}` : stopped;
   }
   const scored = score && (score.result !== "no fix" || row.hadFix || row.checks?.local) ? scoreAssessment(score) : "";
-  return [testAssessment(row), reviewAssessment(row), gateAssessment(row.checks?.gate), scored]
+  return [testAssessment(row), reviewAssessment(row), gateAssessment(row.checks?.gate), row.lateGate ? "SonarQube answered late" : "", scored]
     .filter(Boolean).map(sentence).join(" ") || "No completed checks were recorded.";
 }
 

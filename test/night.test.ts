@@ -7,6 +7,8 @@ import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { CaseState } from "../src/case-state.ts";
 import { fixture } from "./crew-fakes.ts";
+import { readReportData } from "../src/report-data.ts";
+import type { NightState } from "../src/night-state.ts";
 
 const worker = fileURLToPath(new URL("./night-worker.ts", import.meta.url));
 let compileCache: string;
@@ -116,12 +118,70 @@ for (const [mode, publish, outcome] of scenarios) {
 }
 });
 
+});
+
+describe("late SonarQube gate", { concurrency: 3 }, () => {
+  const cases = [
+    ["late-pass", true, "fixed", 1], ["late-fail", true, "fixed", 2], ["late-exhausted", true, "fix_failed", 3],
+    ["late-none", true, "gate_unavailable", 1], ["late-priority", true, "fixed", 1], ["late-dry", false, "fix_unchecked", 1],
+  ] as const;
+  for (const [mode, publish, outcome, fixes] of cases) {
+    test(mode, { timeout: 35_000 }, async (t) => {
+      const f = await fixture(t, mode, publish);
+      if (mode === "late-pass") await run(f.root, t.signal, "gate:Gate recheck: passed.");
+      if (mode === "late-fail") {
+        await run(f.root, t.signal, "gate:Gate recheck: failed.");
+        const night = JSON.parse(await readFile(join(f.root, ".casefile", "night.json"), "utf8")) as NightState;
+        assert.equal(night.active?.id, "sample-1000");
+        assert.equal(night.recheck?.attempt, 1);
+        await run(f.root, t.signal, "fix:Attempt 2:");
+      }
+      const diagnostics = await run(f.root, t.signal);
+      const state = JSON.parse(await readFile(f.state, "utf8")) as CaseState;
+      assert.equal(state.outcome, outcome, diagnostics);
+      const calls = (await readFile(join(f.root, "calls"), "utf8")).trim().split("\n");
+      assert.equal(calls.filter((call) => call === "fix").length, fixes);
+      assert.equal(calls.filter((call) => call === "draft").length, Number(publish));
+      assert.equal(calls.filter((call) => call === "ready").length, Number(outcome === "fixed"));
+      assert.equal(calls.filter((call) => call === "push").length, publish ? fixes : 0);
+      if (mode === "late-pass") {
+        assert.equal(calls.filter((call) => call === "patch").length, 1);
+        const probes = (await readFile(join(f.root, "probes"), "utf8")).trim().split("\n");
+        assert.deepEqual(probes, Array<string>(2).fill(`900000 ${state.candidate?.sha}`));
+      }
+      const log = await nightLog(f.root);
+      if (mode === "late-dry") assert.doesNotMatch(log, /Gate recheck/);
+      else if (mode === "late-none") {
+        const probes = (await readFile(join(f.root, "probes"), "utf8")).trim().split("\n");
+        assert.deepEqual(probes, [15, 30, 45, 60, 75].map((minute) => `${minute * 60_000} ${state.candidate?.sha}`));
+        assert.equal(log.match(/Gate recheck: unavailable\./g)?.length, 2);
+        assert.equal(log.match(/Outcome: gate_unavailable\./g)?.length, 1);
+      } else if (mode === "late-priority") {
+        assert.match(log, /sample-1001[^\n]*Outcome: cannot_tell\.[\s\S]*Gate recheck: passed\./);
+      } else {
+        const verdict = mode === "late-pass" ? "passed" : "failed";
+        assert.equal(log.match(new RegExp(`Gate recheck: ${verdict}\\.`, "g"))?.length, 1);
+        assert.match(log, new RegExp(`Gate recheck: ${verdict}\\.[\\s\\S]*Outcome: ${outcome}\\.`));
+        const [id] = await readdir(join(f.root, "runs"));
+        const nightDir = join(f.root, "runs", id!);
+        const data = readReportData({ nightDir, stateDir: join(f.root, ".casefile") });
+        assert.deepEqual(data.caseOrder, ["sample-1000"]);
+        assert.equal(data.counts.total, 1);
+        assert.equal(data.counts.fixed, Number(outcome === "fixed"));
+        assert.equal((data.solved[0] ?? data.cold[0])?.outcome, outcome);
+        assert.match(await readFile(join(nightDir, "report.md"), "utf8"), /SonarQube answered late/);
+      }
+    });
+  }
+});
+
 async function nightLog(root: string): Promise<string> {
   const nights = await readdir(join(root, "runs"));
   assert.equal(nights.length, 1);
   return readFile(join(root, "runs", nights[0]!, "night.log"), "utf8");
 }
 
+describe("night recovery", { concurrency: true }, () => {
 const stops = ["read:Started", "reproduce:Attempt 1", "challenge:same_bug", "history:bisect step 1",
   "fix:Attempt 1", "verify:Attempt 1", "gate:Attempt 1", "finish:Started"] as const;
 

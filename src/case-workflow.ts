@@ -4,12 +4,13 @@ import type { AgentWorkflowCheckpoint } from "@future-agi/omega-core";
 import { CaseContext } from "./case-state.ts";
 import type { CaseOptions, CaseState } from "./case-state.ts";
 import { fixStep, verifyStep } from "./case-fix.ts";
-import { gateSteps } from "./case-gate.ts";
+import { gateSteps, recheckGate } from "./case-gate.ts";
 import { challengeStep, historyStep, readStep, reproduceStep } from "./case-reproduction.ts";
 import { readJson, writeJson } from "./durable.ts";
 
 export async function runCase(options: CaseOptions): Promise<CaseState> {
   const ctx = new CaseContext(options);
+  await recheckGate(ctx);
   if (ctx.state.outcome) return ctx.state;
   ctx.save({});
   const tools = new ToolRegistry();
@@ -24,14 +25,17 @@ export async function runCase(options: CaseOptions): Promise<CaseState> {
     } }));
     steps.push(toolStep(name, name));
   }
-  add("read", () => readStep(ctx));
-  for (let i = 1; i <= 3; i++) {
-    add(`reproduce_${i}`, () => reproduceStep(ctx, i));
-    add(`challenge_${i}`, () => challengeStep(ctx, i));
+  const late = ctx.state.lateGate;
+  if (!late) {
+    add("read", () => readStep(ctx));
+    for (let i = 1; i <= 3; i++) {
+      add(`reproduce_${i}`, () => reproduceStep(ctx, i));
+      add(`challenge_${i}`, () => challengeStep(ctx, i));
+    }
+    add("history", () => historyStep(ctx));
   }
-  add("history", () => historyStep(ctx));
   const gate = gateSteps(ctx);
-  for (let i = 1; i <= 3; i++) {
+  for (let i = (late?.attempt ?? 0) + 1; i <= 3; i++) {
     add(`fix_${i}`, () => fixStep(ctx, i));
     add(`verify_${i}`, () => verifyStep(ctx, i));
     add(`gate_${i}`, () => gate.evaluate(i));
@@ -39,7 +43,8 @@ export async function runCase(options: CaseOptions): Promise<CaseState> {
   add("finish", gate.finish);
   steps.push(outputStep());
   const { workflow } = defineWorkflow({ id: "casefile-case-v1", name: "Casefile case", steps });
-  const path = pathWithin(options.dir, "checkpoint.json");
+  // A late rejection starts only the remaining attempts; the finished checkpoint stays intact.
+  const path = pathWithin(options.dir, late ? `checkpoint-recheck-${late.at}.json` : "checkpoint.json");
   const checkpoint = readJson<AgentWorkflowCheckpoint>(path);
   const runner = new AgentWorkflowRunner({ runtime: new OmegaRuntime({ tools }), journal: false, durability: "sync",
     onCheckpoint(value) { if (value.phase !== "failed") writeJson(path, value); },

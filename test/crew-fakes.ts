@@ -77,6 +77,7 @@ if (worker) {
     writeFileSync(join(dir, 'casefile_repro/repro_test.go'), 'package casefile_repro\nimport "example.invalid/fixture"\nfunc TestCasefileRepro(t *testing.T) { /* CASEFILE_BUG: symptom */ }\n');
   }
   if (name === 'fix') {
+    if (mode === 'late-fail' && attempts === 2) assert.match(prompt, /library_test\.go lines 730-760/);
     assert.ok(prompt.includes("Fix the library's underlying cause, not just the inputs in the reproduction. You may add library tests."));
     writeFileSync(join(dir, 'library.go'), 'package fixture\nconst Bug = false // attempt ' + attempts + '\n');
     if (mode === 'tamper') writeFileSync('library_test.go', 'package fixture\n// disabled\n');
@@ -263,7 +264,7 @@ export async function fixture(t: TestContext, mode: string, publish: boolean) {
   await Promise.all([executable(root, "tirion", tirion), executable(root, "podman", podman), executable(root, "gh", gh)]);
   const config = join(root, "casefile.config.json");
   await writeFile(config, JSON.stringify({ targets: [{ name: "sample", repoDir, headSha, githubRepo: "crew/fixture", sonarProjectKey: "fixture", reportsDir }],
-    publish, executables: { tirion: join(root, "tirion"), podman: join(root, "podman"), gh: join(root, "gh"), git: realGit },
+    publish, ...(mode.startsWith("late-") && { minHours: mode === "late-none" ? 1.5 : 0.5 }), executables: { tirion: join(root, "tirion"), podman: join(root, "podman"), gh: join(root, "gh"), git: realGit },
     timeouts: { askMs: 12_000, workMs: 18_000, goMs: 12_000, gateMs: 1_500, pollMs: 20 },
   }));
   return { root, config, culprit, commit, git: run, repoDir, state: join(root, ".casefile", "cases", "sample-1000", "case.json") };

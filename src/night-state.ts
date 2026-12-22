@@ -5,11 +5,13 @@ import { preflightNight } from "./night-preflight.ts";
 import type { Report } from "./prompts/crew.ts";
 import type { ModelChoice } from "./model-choice.ts";
 import { checkBacklogModels } from "./night-models.ts";
+import type { GateRecheck } from "./case-state.ts";
 
 export interface Job { id: string; target: Target; report: Report; model?: ModelChoice }
 export interface NightState {
   version: 1; id: string; started: number; idTime?: number; config: string; finished?: boolean;
   active?: Job; retrying?: boolean; retries?: Job[]; runningMs?: number;
+  recheck?: GateRecheck; lastRecheck?: Record<string, number>;
 }
 
 export async function openNight(path: string, config: NightConfig, now: () => number,

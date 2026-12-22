@@ -13,7 +13,7 @@ export interface ReportChecks {
 type GateVerdict = NonNullable<ReportChecks["gate"]>["result"];
 
 function recheckResult(message: string): GateVerdict | undefined {
-  if (message.startsWith("Gate failed on recheck: ")) return "failed";
+  if (message.startsWith("Gate failed on recheck: ") || message.startsWith("Gate recheck: failed.")) return "failed";
   if (message === "Gate recheck: unavailable.") return "unavailable";
   if (message === "Gate recheck: passed.") return "passed";
 }
@@ -30,8 +30,9 @@ function gateJournal(events: readonly RunEvent[]) {
       attempts.add(attempt[1]!);
       lastResult = attempt[2] === "passed" ? "passed" : attempt[2] === "unavailable" ? "unavailable" : "failed";
     }
-    recheck = recheckResult(message) ?? recheck;
-    const finding = attempt?.[3] ?? /^Gate failed on recheck: ([\s\S]+)$/u.exec(message)?.[1];
+    const checked = recheckResult(message);
+    if (checked) recheck = lastResult = checked;
+    const finding = attempt?.[3] ?? /^(?:Gate failed on recheck: |Gate recheck: failed\. Gate failed: )([\s\S]+)$/u.exec(message)?.[1];
     lastFailure = finding?.trim() || lastFailure;
   }
   return { attempts: attempts.size, lastResult, recheck, lastFailure };
@@ -42,7 +43,7 @@ function gateResult(state: CaseState | undefined, events: readonly RunEvent[]): 
   const failed = state?.gateFailures?.length ?? 0;
   const outcome = state?.outcome;
   const result = outcome === "fixed" ? "passed" : outcome === "gate_unavailable" ? "unavailable"
-    : recheck ?? lastResult ?? (state?.gatePassed ? "passed" : failed ? "failed" : undefined);
+    : lastResult ?? (state?.gatePassed ? "passed" : failed ? "failed" : undefined);
   if (!result) return;
   const count = attempts || failed + Number(result !== "failed" || recheck !== undefined);
   return { result, attempts: count || undefined, rechecked: recheck !== undefined, lastFailure: lastFailure ?? state?.gateFailures?.at(-1) };
