@@ -114,6 +114,6 @@ export function renderScoreDetails(score: Score, escape: (value: string) => stri
     return { entry, report, group };
   }).sort((a, b) => (scoreRank[a.group] ?? 7) - (scoreRank[b.group] ?? 7));
   const summary = counts(score, hints, Boolean(hints));
-  return `<p class="seal">${escape(sealNote(score))}</p><div class="score-table" role="region" aria-label="Score table" tabindex="0"><table><thead><tr>${headings}</tr></thead>${rows.map(({ entry, report, group }) => scoreRow(entry, group, escape, report, hints)).join("")}</table></div>
+  return `<p class="seal">${escape(sealNote(score))}</p><div class="score-table" role="region" aria-label="Score table"><table><thead><tr>${headings}</tr></thead>${rows.map(({ entry, report, group }) => scoreRow(entry, group, escape, report, hints)).join("")}</table></div>
 <ul class="note">${summary.map((line) => `<li>${escape(line)}</li>`).join("")}</ul><p class="note">${escape(caveats)}</p>`;
 }

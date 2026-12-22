@@ -31,5 +31,6 @@ test("the morning report allows only its hashed stylesheet", (t) => {
   assert.ok(css.includes(`.${chartClass}{--columns:${data.evidence?.columns}}`));
   assert.match(css, /\.sheet\{overflow-x:auto/);
   assert.match(css, /\.score-table\{overflow-x:auto/);
-  assert.ok(html.includes('<div class="score-table" role="region" aria-label="Score table" tabindex="0">'));
+  assert.ok(html.includes('<div class="score-table" role="region" aria-label="Score table">'));
+  assert.doesNotMatch(html, /tabindex/);
 });

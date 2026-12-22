@@ -103,8 +103,8 @@ function patchPair(row: ReportCase, data: ReportData): string {
   const theirs = data.patches?.maintainers[row.id];
   const names = theirs ? onlyWords(crew, theirs) : undefined;
   const mark = Boolean(names?.crew.size && names.maintainers.size);
-  const crewDiff = renderPatch(crew, "The crew’s fix", 46, mark ? names!.crew : new Set(), mark ? "bad" : undefined);
-  const theirDiff = theirs ? renderPatch(theirs, "The maintainers’ fix", 46, mark ? names!.maintainers : new Set(), mark ? "good" : undefined) : "";
+  const crewDiff = renderPatch(crew, 46, mark ? names!.crew : new Set(), mark ? "bad" : undefined);
+  const theirDiff = theirs ? renderPatch(theirs, 46, mark ? names!.maintainers : new Set(), mark ? "good" : undefined) : "";
   return `<div class="versus"><figure><figcaption>The crew’s fix <span>${row.pr ? link(`Pull request #${h(row.pr.number ?? "")}`, row.pr.url) : ""}</span></figcaption>${crewDiff}</figure>${theirs ? `<figure><figcaption>The maintainers’ fix <span><code>${h(theirs.sha.slice(0, 7))}</code></span></figcaption>${theirDiff}</figure>` : ""}</div>${mark ? '<p class="note">The marks show names that only one side uses.</p>' : ""}`;
 }
 
@@ -145,7 +145,7 @@ function reviewFacts(row: ReportCase, handover: ReturnType<typeof buildSbar>): s
 function reviewProof(row: ReportCase, patch: ReportPatch | undefined): string {
   const failure = row.failure ? `<h3>The test that proves it</h3><p class="failure"><code>${h(row.failure.line.slice(0, 220))}${row.failure.line.length > 220 ? "…" : ""}</code></p>` : "";
   const source = row.source ? `<details class="src"><summary>See the test</summary><pre class="diff"><code>${h(row.source)}</code></pre></details>` : "";
-  const fix = patch ? `<h3>The fix</h3>${renderPatch(patch, "The fix", 40)}` : "";
+  const fix = patch ? `<h3>The fix</h3>${renderPatch(patch, 40)}` : "";
   return `${failure}${source}${fix}`;
 }
 

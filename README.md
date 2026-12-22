@@ -88,7 +88,7 @@ The tests were already green. SonarQube rejected the fix, Tirion got the exact l
 
 ### The same loop built Casefile
 
-Tirion wrote the crew's source and tests from written briefs. SonarQube checked every pull request, and its findings went back to Tirion. Tirion fixed 45 findings before the merge.
+Tirion wrote the crew's source and tests from written briefs. SonarQube checked every pull request, and its findings went back to Tirion. Tirion fixed 47 findings before the merge.
 
 | Pull request | What SonarQube found |
 |---|---|
@@ -99,6 +99,7 @@ Tirion wrote the crew's source and tests from written briefs. SonarQube checked 
 | [#10 Sealed answer key](https://github.com/Manas-Sehgxl/casefile/pull/10) | 10 fixed: 6 path traversal, 3 sort order, 1 `PATH` |
 | [#13 New report](https://github.com/Manas-Sehgxl/casefile/pull/13) | 5 fixed, two of them keyboard accessibility |
 | [#14 Scorer](https://github.com/Manas-Sehgxl/casefile/pull/14) | 1 sort order (S2871) |
+| [#27 Report with a replay](https://github.com/Manas-Sehgxl/casefile/pull/27) | 2 fixed: a slow regular expression (S8786), and a keyboard focus problem that showed 47 times in the built pages (S6845). We count it as one. |
 
 We made one mistake. We merged PR #6 while its gate failed (S7039, a loose content security policy). The gate on `main` failed until [PR #7](https://github.com/Manas-Sehgxl/casefile/pull/7) fixed it. After that, we merged nothing without a green gate.
 

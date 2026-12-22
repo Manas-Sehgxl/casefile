@@ -70,7 +70,9 @@ test("poster groups each case once; review rows rank wrong, gate, partial, match
   assert.deepEqual([...review.matchAll(/class="sc">([^<]+)<\/span>/g)].map(([, label]) => label).slice(0, 6),
     ["Wrong", "Not fixed", "Partly matches", "Matches the maintainers", "Matches the maintainers", "Can’t compare"]);
   assert.match(section(html, "score"), /This night was not pre-registered\./);
-  assert.match(html, /\.diff\{[^}]*overflow:auto/);
+  assert.doesNotMatch(html, /tabindex/);
+  assert.match(html, /\.diff\{[^}]*white-space:pre-wrap/);
+  assert.doesNotMatch(html, /\.diff\{[^}]*max-height/);
   const grid = html.match(/<ol class="grid"[\s\S]*?<\/ol>/)?.[0] ?? "";
   const posterShapes = [...grid.matchAll(/<svg class="tile (\w+)"/gu)].map(([, group]) => group);
   const suggestedShapes = [...section(html, "score").matchAll(/<span class="units">([\s\S]*?)<\/span>/gu)][0]?.[1] ?? "";

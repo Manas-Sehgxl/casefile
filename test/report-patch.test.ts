@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { renderPatch } from "../src/report-patch-html.ts";
 import { readCrewPatch } from "../src/report-patch-store.ts";
 import { parseReportPatch, readGitPatch } from "../src/report-patch.ts";
 import { writeJson } from "../src/durable.ts";
@@ -54,6 +55,17 @@ test("patches hide comment-only hunks, keep adds and deletes, cap lines, and san
   const text = patch.files.flatMap(({ hunks }) => hunks).flatMap(({ lines }) => lines).map(({ text: line }) => line).join("\n");
   assert.ok(text.includes("<b>bad</b>"));
   assert.doesNotMatch(text, /\u202e/u);
+});
+
+test("patch hunk labels handle standard, functionless, and malformed headers", () => {
+  const render = (header: string) => renderPatch({
+    sha: "a".repeat(40), files: [{ path: "sample.go", hunks: [{ header, lines: [{ kind: "ctx", text: "line" }] }] }],
+    hiddenHunks: 0, added: 0, removed: 0, omittedLines: 0,
+  }, 10);
+  assert.match(render("@@ -3,2 +17,4 @@ func Example"), /line 17  func Example/);
+  assert.match(render("@@ -3 +17 @@"), /line 17  <\/span>/);
+  const malformed = `@@ ${"x".repeat(100_000)}`;
+  assert.ok(render(malformed).includes(malformed));
 });
 
 test("patch parsing keeps doubled markers in hunk text and counts only omitted changes", () => {
