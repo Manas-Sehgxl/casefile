@@ -2,7 +2,7 @@ import { git } from "./history-git.ts";
 import type { NightConfig, Target } from "./night-config.ts";
 import { github, repoName } from "./publisher-command.ts";
 import { asRecord, checkSha, isSonarApp } from "./publish-values.ts";
-import { checkSonarProject } from "./sonar-api.ts";
+import { checkSonarProject, hasSonarMainBranchAnalysis } from "./sonar-api.ts";
 
 function githubRemote(value: unknown): string | undefined {
   if (typeof value !== "string") return;
@@ -11,8 +11,7 @@ function githubRemote(value: unknown): string | undefined {
   try { return repoName(match[1]!.replace(/\.git$/i, "")); } catch { return; }
 }
 
-async function readRepository(target: Target, signal?: AbortSignal) {
-  const repo = repoName(target.githubRepo);
+async function readRepository(target: Target, repo: string, signal?: AbortSignal) {
   try {
     const row = asRecord(await github("GET", `repos/${repo}`, { signal }));
     if (typeof row?.full_name === "string" && repoName(row.full_name) === repo && typeof row.fork === "boolean") return row;
@@ -50,13 +49,21 @@ function fetchRemote(remotes: string, name: "origin" | "upstream"): string | und
   if (urls.length === 1) return githubRemote(urls[0]!.slice(prefix.length, -" (fetch)".length));
 }
 
-export async function preflightNight(config: NightConfig, fetcher: typeof fetch = fetch, signal?: AbortSignal,
-  onWarning?: (message: string) => void): Promise<void> {
-  const verified: { target: Target; row: Record<string, unknown>; repo: string }[] = [];
+interface RepositoryProject {
+  target: Target;
+  repo: string;
+  branch: unknown;
+  names: string[];
+}
+
+async function verifyRepositories(targets: Target[], signal?: AbortSignal): Promise<RepositoryProject[]> {
+  const repositories = new Map<string, Record<string, unknown>>();
+  const pairs = new Map<string, RepositoryProject>();
   const upstreams = new Set<string>();
-  for (const target of config.targets) {
-    const row = await readRepository(target, signal);
+  for (const target of targets) {
     const repo = repoName(target.githubRepo);
+    const row = repositories.get(repo) ?? await readRepository(target, repo, signal);
+    repositories.set(repo, row);
     ancestors(row).forEach((name) => upstreams.add(name));
     const remotes = await git(target.repoDir, ["remote", "-v"], signal);
     const upstream = fetchRemote(remotes, "upstream");
@@ -66,22 +73,47 @@ export async function preflightNight(config: NightConfig, fetcher: typeof fetch 
     if (upstreams.has(repo) || (!row.fork && !mirror)) {
       throw new Error(`${target.name}: GitHub repository ${repo} must be a fork or mirror, not the upstream project.`);
     }
-    verified.push({ target, row, repo });
+    const key = `${repo}:${target.sonarProjectKey}`;
+    const pair = pairs.get(key);
+    if (pair) pair.names.push(target.name);
+    else pairs.set(key, { target, repo, branch: row.default_branch, names: [target.name] });
   }
-  for (const { target, row, repo } of verified) {
+  for (const { target, repo } of pairs.values()) {
     if (upstreams.has(repo)) throw new Error(`${target.name}: GitHub repository ${repo} is a fork parent or upstream project.`);
-    const timeout = AbortSignal.timeout(15_000);
-    try { await checkSonarProject(target.sonarProjectKey, fetcher, signal ? AbortSignal.any([signal, timeout]) : timeout); }
+  }
+  return [...pairs.values()];
+}
+
+function sonarSignal(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(15_000);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+async function analysedMainBranch(projectKey: string, fetcher: typeof fetch, signal?: AbortSignal): Promise<boolean> {
+  try { return await hasSonarMainBranchAnalysis(projectKey, fetcher, sonarSignal(signal)); }
+  catch {
+    signal?.throwIfAborted();
+    return false;
+  }
+}
+
+export async function preflightNight(config: NightConfig, fetcher: typeof fetch = fetch, signal?: AbortSignal,
+  onWarning?: (message: string) => void): Promise<void> {
+  for (const { target, repo, branch, names } of await verifyRepositories(config.targets, signal)) {
+    const projectKey = target.sonarProjectKey;
+    try { await checkSonarProject(projectKey, fetcher, sonarSignal(signal)); }
     catch {
       signal?.throwIfAborted();
-      throw new Error(`${target.name}: SonarQube project ${target.sonarProjectKey} is missing or not reachable.`);
+      throw new Error(`${target.name}: SonarQube project ${projectKey} is missing or not reachable.`);
     }
     if (!config.publish) continue;
-    const visible = await sonarAppVisible(target, repo, row.default_branch, signal);
+    const visible = await sonarAppVisible(target, repo, branch, signal);
     if (visible === true) continue;
+    if (visible === false && await analysedMainBranch(projectKey, fetcher, signal)) continue;
+    const labels = names.join(", ");
     const warning = visible === false
-      ? `${target.name}: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.`
-      : `${target.name}: warning: could not verify the SonarQube GitHub app on ${repo}.`;
+      ? `${labels}: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.`
+      : `${labels}: warning: could not verify the SonarQube GitHub app on ${repo}.`;
     console.warn(warning);
     onWarning?.(warning);
   }

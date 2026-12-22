@@ -79,14 +79,28 @@ function sonarGet(fetcher: typeof fetch, signal: AbortSignal) {
   };
 }
 
-export async function checkSonarProject(projectKey: string, fetcher: typeof fetch, signal: AbortSignal): Promise<void> {
+function checkProjectKey(projectKey: string): void {
   if (!/^[A-Za-z0-9_.:-]{1,400}$/.test(projectKey)) throw new Error("Invalid SonarCloud project key.");
+}
+
+export async function checkSonarProject(projectKey: string, fetcher: typeof fetch, signal: AbortSignal): Promise<void> {
+  checkProjectKey(projectKey);
   const result = await sonarGet(fetcher, signal)("components/show", { component: projectKey });
   if (asRecord(result.component)?.key !== projectKey) throw new Error("SonarQube project not found.");
 }
 
+export async function hasSonarMainBranchAnalysis(projectKey: string, fetcher: typeof fetch, signal: AbortSignal): Promise<boolean> {
+  checkProjectKey(projectKey);
+  const result = await sonarGet(fetcher, signal)("project_branches/list", { project: projectKey });
+  const branches = records(result.branches);
+  if (!branches.every((branch) => typeof branch.isMain === "boolean")) throw new Error("Invalid SonarCloud branch.");
+  const main = branches.filter((branch) => branch.isMain === true);
+  const date = text(main[0]?.analysisDate);
+  return main.length === 1 && date !== undefined && Number.isFinite(Date.parse(date));
+}
+
 export function sonarApi(projectKey: string, pullRequest: number, fetcher: typeof fetch, signal: AbortSignal) {
-  if (!/^[A-Za-z0-9_.:-]{1,400}$/.test(projectKey)) throw new Error("Invalid SonarCloud project key.");
+  checkProjectKey(projectKey);
   checkPrNumber(pullRequest);
   const pr = String(pullRequest);
   const get = sonarGet(fetcher, signal);
