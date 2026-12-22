@@ -99,6 +99,7 @@ function resultOf(a: Check, b: Check, crew: Check): Pick<ScoreCase, "result" | "
   if (a.kind === "fail") {
     const missing = [["B", b], ["Crew fix", crew]] as const;
     const note = missing.flatMap(([label, check]) => check.kind === "cannot compare" ? [`${label}: ${check.reason ?? "Not available."}`] : []).join("; ");
+    if (b.kind === "fail") return { result: "wrong", reason: "Both cross-checks failed (A and B).", note: note || undefined };
     return { result: crew.kind === "pass" ? "fixes the report, differs from the maintainers" : "wrong", note: note || undefined };
   }
   if (a.kind === "cannot compare") return { result: "cannot compare", reason: `A: ${a.reason}` };
