@@ -7,6 +7,7 @@ import { buildTimeline, duration, reportDates, reportSupervisorLine } from "./re
 import type { ReportTimeline } from "./report-time.ts";
 import type { RunEvent } from "./run-log.ts";
 import type { Score } from "./score-data.ts";
+import { waitingForGate } from "./report-outcomes.ts";
 import { readSupervisorLog } from "./supervisor-log.ts";
 
 export interface ReportPaths { nightDir: string; stateDir: string }
@@ -25,6 +26,7 @@ export interface ReportEvidence {
 
 export interface ReportData {
   headline: string;
+  scoredHeadline?: string;
   date: string;
   posterDate?: string;
   caseOrder?: readonly string[];
@@ -189,10 +191,12 @@ function recordNote(journal: RunEvent[] | undefined, cases: ReportCase[], timeli
   return gaps.length ? [`The records don’t show ${new Intl.ListFormat("en", { type: "conjunction" }).format(gaps)}.`] : [];
 }
 
-function supervisionLines(supervisor: ReturnType<typeof readSupervisorLog>, events: readonly RunEvent[]): string[] | undefined {
+function supervisionLines(supervisor: ReturnType<typeof readSupervisorLog>, events: readonly RunEvent[], timeline: ReportTimeline): string[] | undefined {
   if (!supervisor.length) return;
-  const resume = events.filter(({ kind, message }) => (kind === "restart" || kind === "resume") && typeof message === "string");
-  return [...supervisor, ...resume].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const covered = new Set(timeline.marks.map(({ resumeIndex }) => resumeIndex));
+  const resumes = events.filter(({ kind, message }, index) => typeof message === "string" &&
+    (kind === "restart" || (kind === "resume" && !covered.has(index))));
+  return [...supervisor, ...resumes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     .map(({ at, message }) => reportSupervisorLine(at, safeText(message).replace(/\s+/gu, " ")));
 }
 
@@ -209,8 +213,11 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   const disputes = cases.filter(({ dispute }) => dispute).length;
   const counts = { total: cases.length, fixed: solved.length, cold: cold.length, pullRequests, disputes };
   const fixed = solved.length ? capital(plural(solved.length, "bug")) : "No bugs";
-  const headline = !journal?.length ? "Night records missing" : cases.length === 0 ? "No bug reports tonight"
+  const ordinaryHeadline = !journal?.length ? "Night records missing" : cases.length === 0 ? "No bug reports tonight"
     : `${fixed} fixed, ${cold.length ? `${count(cold.length)} still at large` : "none at large"}`;
+  const waiting = cold.filter(waitingForGate).length;
+  const headline = waiting ? `${fixed} fixed, ${count(waiting)} waiting for SonarQube` : ordinaryHeadline;
+  const intro = opening(cases, actions);
   const dates = events[0] ? reportDates(Date.parse(events[0].at)) : undefined;
   const date = dates ? `Night of ${dates.long}` : "";
   const supervisor = readSupervisorLog(nightDir);
@@ -226,6 +233,7 @@ export function readReportData({ nightDir, stateDir }: ReportPaths): ReportData 
   ].filter(Boolean);
   const evidence = makeEvidence(solved, events);
   const notes = recordNote(journal, cases, timeline, evidence);
-  return { headline, date, posterDate: dates?.short, caseOrder: cases.map(({ id }) => id), intro: opening(cases, actions), counts,
-    solved, cold, actions, titledCases, mixedModels, evidence, timeline, supervision: supervisionLines(supervisor, events), closing, notes };
+  return { headline, scoredHeadline: waiting ? ordinaryHeadline : undefined, date, posterDate: dates?.short,
+    caseOrder: cases.map(({ id }) => id), intro, counts,
+    solved, cold, actions, titledCases, mixedModels, evidence, timeline, supervision: supervisionLines(supervisor, events, timeline), closing, notes };
 }

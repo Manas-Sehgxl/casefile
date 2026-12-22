@@ -47,7 +47,7 @@ test("poster groups each case once; review rows rank wrong, gate, partial, match
   assert.equal(tiles.length, data.counts.total);
   assert.equal(new Set(tiles.map((tile) => tile[3])).size, data.counts.total);
   const groups = ["match", "more", "wrong", "nocmp", "gate", "thin", "refused"];
-  assert.deepEqual([...new Set(tiles.map((tile) => tile[1]))], groups);
+  assert.deepEqual([...new Set(tiles.map((tile) => tile[1]))], ["match", "more", "wrong", "nocmp", "fixed", "gate", "thin", "refused", "disputed"]);
   const cases = [match, more, wrong, nocmp, gate, thin, refused];
   const artwork = [/r="46"/, /class="b"/, /fill-rule="evenodd"/, /class="c"/, /M50 6L96 94H4z/, /r="14"/, /class="o"/];
   cases.forEach((row, index) => {

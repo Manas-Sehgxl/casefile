@@ -1,4 +1,5 @@
 import type { RunEvent } from "./run-log.ts";
+import { restartRecovery } from "./report-recovery.ts";
 
 const hour = 3_600_000;
 const minute = 60_000;
@@ -44,7 +45,7 @@ export interface ReportTimeline {
   cases: Map<string, Bar[]>;
   idle: Bar[];
   finalBacklog?: { range: string; restarted: boolean };
-  marks: (Position & { kind: "stop" | "restart" })[];
+  marks: (Position & { kind: "stop" | "restart"; recovery?: string; resumeIndex?: number })[];
   work: number;
   waiting: number;
   gap: number;
@@ -110,14 +111,17 @@ function axis(start: number, end: number, position: (time: number) => number): P
   return ticks.length ? ticks : [{ left: 0, label: clock.format(start) }];
 }
 
-function markers(events: readonly RunEvent[], position: (time: number) => number): ReportTimeline["marks"] {
+function markers(events: readonly RunEvent[], supervisor: readonly SupervisorEntry[], position: (time: number) => number): ReportTimeline["marks"] {
+  let activity: RunEvent | undefined;
   return events.flatMap((event, i) => {
+    const lastActivity = activity;
+    if (event.kind !== "sleep") activity = event;
     const time = Date.parse(event.at);
     const mark = (at: number, kind: "stop" | "restart", label: string) => ({ left: position(at), kind, label: `${clock.format(at)} · ${label}` });
     if (event.kind === "stop") return [mark(time, "stop", "Stopped")];
     if (event.kind !== "restart") return [];
     const previous = events[i - 1];
-    const restart = mark(time, "restart", "Started again");
+    const restart = { ...mark(time, "restart", "Started again"), ...restartRecovery(events, i, lastActivity, supervisor) };
     return previous && previous.kind !== "stop"
       ? [mark(Date.parse(previous.at), "stop", "Last activity before the stop"), restart] : [restart];
   });
@@ -150,7 +154,7 @@ export function buildTimeline(events: readonly RunEvent[], supervisor: readonly 
     bars.push(bar(span));
     cases.set(span.caseId, bars);
   }
-  const marks = [...crashMarks(supervisor, start, end, position), ...markers(events, position)]
+  const marks = [...crashMarks(supervisor, start, end, position), ...markers(events, supervisor, position)]
     .sort((a, b) => a.left - b.left);
   const finalBacklog = backlogStart !== undefined && backlogWait.at(-1)?.end === end ? {
     range: `${clock.format(backlogStart)}–${clock.format(end)}`,
