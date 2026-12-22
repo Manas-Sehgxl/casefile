@@ -48,7 +48,7 @@ if (Package === './casefile_repro' && state === 'offline-lookup') {
   console.error('lib.go:3: module lookup disabled by GOPROXY=off');
   process.exit(1);
 }
-const failing = Package === './lib' ? state !== 'match' : state === 'bug' || state === 'wrong';
+const failing = Package === './lib' ? state !== 'match' : ['bug', 'wrong', 'maintainer-failing'].includes(state);
 for (const Test of names) {
   console.log(JSON.stringify({ Action: 'run', Test, Package }));
   console.log(JSON.stringify({ Action: failing ? 'fail' : 'pass', Test, Package }));

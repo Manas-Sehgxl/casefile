@@ -119,6 +119,8 @@ test("compares independently, counts every case, and resumes before publishing t
   assert.equal(score.hinted, 1);
   assert.deepEqual(score.cases.map(({ result }) => result), ["matches", "fixes the report, differs from the maintainers",
     "cannot compare", "wrong", "no fix", "right to decline", "should have declined", "cannot compare", "cannot compare"]);
+  const different = score.cases[1]!;
+  assert.deepEqual([different.a?.kind, different.b?.kind, different.crewReproOnFix?.kind], ["fail", "pass", "pass"]);
   assert.match(score.cases[2]!.reason!, /Go build failed: .*undefined: NewAPI/);
   assert.equal(score.cases[2]!.b?.kind, "pass");
   assert.deepEqual(score.cases[0]!.culprit, { sha: culprit, ancestor: true, parent, reproduction: { kind: "pass" } });
@@ -169,28 +171,40 @@ test("prepares each maintainer commit and module once, then scores the subfolder
   assert.deepEqual(cases.map(({ result }) => result), ["matches", "matches"]);
 });
 
-test("a failing A remains a decision when B or the crew reproduction is missing", (t) => {
+test("a failing A stays decisive when B is missing and is wrong when B fails", (t) => {
   const f = setup(t);
   const headSha = f.commit("bug", before);
-  const fixed = f.commit("maintainer-missing", after);
-  const ids = ["different", "crew-missing"].map((state, i) => {
+  const missing = f.commit("maintainer-missing", after);
+  f.git("switch", "-q", "--detach", headSha);
+  const failing = f.commit("maintainer-failing", after);
+  const candidates = ["different", "crew-missing"].map((state) => {
     f.git("switch", "-q", "--detach", headSha);
-    const sha = f.commit(state, before);
-    return f.add(i + 1, { target: { repoDir: f.repo, headSha }, repro: { source: repro }, outcome: "fix_unchecked",
-      candidate: { dir: f.repo, sha } });
+    return { dir: f.repo, sha: f.commit(state, before) };
   });
+  const ids = [...candidates, candidates[0]!].map((candidate, i) => f.add(i + 1, {
+    target: { repoDir: f.repo, headSha }, repro: { source: repro }, outcome: "fix_unchecked", candidate,
+  }));
   f.events(ids);
-  writeFileSync(f.answersFile, JSON.stringify(ids.map((id) => ({ case: id, answerable: true, repoDir: f.repo, fixSha: fixed,
-    testFiles: ["lib/lib_test.go"], note: "Answer context" }))));
+  writeFileSync(f.answersFile, JSON.stringify(ids.map((id, i) => ({ case: id, answerable: true, repoDir: f.repo,
+    fixSha: i < 2 ? missing : failing, testFiles: ["lib/lib_test.go"], note: "Answer context" }))));
   f.prepare();
+  const htmlPath = join(f.nightDir, "report.html");
+  mkdirSync(htmlPath);
+  assert.throws(f.done, /EISDIR/);
+  const calls = f.calls();
+  rmSync(htmlPath, { recursive: true });
   f.done();
+  assert.equal(f.calls(), calls);
   const { cases } = JSON.parse(readFileSync(join(f.nightDir, "score.json"), "utf8")) as Score;
   assert.deepEqual(cases.map(({ a, b, crewReproOnFix, result }) => [a?.kind, b?.kind, crewReproOnFix?.kind, result]), [
     ["fail", "cannot compare", "pass", "fixes the report, differs from the maintainers"],
     ["fail", "cannot compare", "cannot compare", "wrong"],
+    ["fail", "fail", "pass", "wrong"],
   ]);
   assert.match(cases[0]!.note!, /Answer context; B: Go build failed/);
   assert.match(cases[1]!.note!, /Crew fix: Go build failed/);
+  assert.match(cases[2]!.reason!, /Both cross-checks failed \(A and B\)/);
+  assert.equal(cases[2]!.note, "Answer context");
 });
 
 test("rejects missing, stale, and incomplete stamps before running checks", (t) => {
