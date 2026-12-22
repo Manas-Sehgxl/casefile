@@ -174,11 +174,13 @@ const [method, endpoint] = args.slice(4, 6);
 const repo = 'crew/fixture';
 if (endpoint === 'repos/' + repo) {
   if (mode === 'missing-github') process.exit(1);
+  if (mode === 'missing-app') count('preflight-repo');
   return output({ full_name: repo, default_branch: 'main', fork: mode !== 'upstream' });
 }
 if (endpoint === 'repos/' + repo + '/git/ref/heads/main') return output({ object: { sha: 'a'.repeat(40) } });
 if (endpoint === 'repos/' + repo + '/commits/' + 'a'.repeat(40) + '/check-suites') {
   if (mode === 'unknown-app') process.exit(1);
+  if (mode === 'missing-app') count('preflight-suites');
   return output([{ check_suites: [{ app: { slug: mode === 'missing-app' ? 'another-app' : 'sonarqubecloud' } }] }]);
 }
 if (method === 'GET' && endpoint.endsWith('/pulls')) {
