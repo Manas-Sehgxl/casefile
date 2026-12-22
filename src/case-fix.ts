@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Candidate, CaseContext } from "./case-state.ts";
+import type { Candidate, CaseContext, CaseState } from "./case-state.ts";
 import { runWorker } from "./crew-agents.ts";
 import { commitFix, copyFix, crewGit, fixChanges, freshCheckout, installRepro, snapshot } from "./crew-checkout.ts";
 import type { Snapshot } from "./crew-checkout.ts";
@@ -50,8 +50,9 @@ async function candidate(ctx: CaseContext, attempt: number): Promise<{ candidate
   return { candidate: { dir, sha, changes, regression } };
 }
 
-export function rejectFix(ctx: CaseContext, attempt: number, findings: string, gateSummary?: string): void {
+export function rejectFix(ctx: CaseContext, attempt: number, findings: string, gateSummary?: string, lateGate?: CaseState["lateGate"]): void {
   ctx.complete({ candidate: undefined, verified: false, feedback: findings, reason: findings.split("\n", 1)[0],
+    ...(lateGate && { lateGate, step: "gate", gatePassed: undefined, outcome: undefined }),
     attempts: [...ctx.state.attempts, findings],
     ...(gateSummary && { gateFailures: [...(ctx.state.gateFailures ?? []), gateSummary] }),
     ...(attempt >= 3 && { outcome: "fix_failed" as const }),

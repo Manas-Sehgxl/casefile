@@ -81,7 +81,7 @@ function spansOf(events: readonly RunEvent[]): { spans: Span[]; backlogWait: Spa
     if (a.kind !== "sleep") activity = a;
     if (a.kind === "reporting" || a.kind === "title") reporting = true;
     const start = Date.parse(a.at);
-    if (!reporting && a.caseId) backlogStart = undefined;
+    if (!reporting && a.caseId && a.activity === "work") backlogStart = undefined;
     if (a.kind !== "sleep" && !a.caseId && a.step === "night" && a.activity === "waiting") backlogStart ??= start;
     const end = Date.parse(b.at);
     const mode = modeBetween(activity, b);

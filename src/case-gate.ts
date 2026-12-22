@@ -2,8 +2,9 @@ import type { CaseContext } from "./case-state.ts";
 import { rejectFix } from "./case-fix.ts";
 import { buildPrBody } from "./pr-body.ts";
 import type { PrBodyOptions } from "./pr-body.ts";
-import { formatFindings, summarizeGateFailure, waitForGate } from "./sonar.ts";
-import type { GatePass, GateResult } from "./sonar.ts";
+import { formatFindings, probeGate, summarizeGateFailure, waitForGate } from "./sonar.ts";
+import type { GateOptions, GatePass, GateResult } from "./sonar.ts";
+import { pathWithin } from "./night-paths.ts";
 
 const pending: GateResult = { status: "unavailable", reason: "Awaiting analysis for this commit." };
 
@@ -24,14 +25,14 @@ function body(ctx: CaseContext, gate: GateResult): string {
   });
 }
 
-async function gate(ctx: CaseContext): Promise<GateResult> {
+async function gate(ctx: CaseContext, receipt?: string): Promise<GateResult> {
   const { state, options } = ctx;
   const publisher = options.publisher!;
   const pr = state.pr!;
   const headSha = state.candidate!.sha;
   let started = false;
-  return waitForGate({ projectKey: state.target.sonarProjectKey, pullRequest: pr.number, headSha,
-    timeoutMs: options.config.timeouts.gateMs, pollMs: options.config.timeouts.pollMs, signal: options.signal, fetch: options.fetch,
+  const input: GateOptions = { projectKey: state.target.sonarProjectKey, pullRequest: pr.number, headSha,
+    timeoutMs: receipt ? 5_000 : options.config.timeouts.gateMs, pollMs: options.config.timeouts.pollMs, signal: options.signal, fetch: options.fetch,
     githubCheck: (sha, signal) => publisher.githubCheck(pr, sha, signal),
     onActivity(activity) {
       if (!started && activity === "waiting") {
@@ -40,7 +41,42 @@ async function gate(ctx: CaseContext): Promise<GateResult> {
       } else options.event("gate", "Gate poll activity changed.", { activity, journalOnly: true });
     },
     onHeartbeat: (activity) => options.event("gate", "Still waiting for the quality gate.", { activity }),
-  });
+  };
+  return receipt ? probeGate(input, receipt) : waitForGate(input);
+}
+
+async function publishPass(ctx: CaseContext, result: GatePass): Promise<void> {
+  const { state, options } = ctx;
+  const publisher = options.publisher!;
+  const pr = state.pr!;
+  await publisher.updatePr(pr, { body: body(ctx, result) });
+  await publisher.markReady(pr, state.candidate!.sha, result);
+}
+
+export async function recheckGate(ctx: CaseContext): Promise<void> {
+  const { state, options } = ctx;
+  const recheck = options.recheck;
+  if (!recheck || state.lateGate?.at === recheck.at || state.outcome !== "gate_unavailable") return;
+  if (!options.config.publish || !state.pr || !state.candidate || !state.verified || state.fixAttempt !== recheck.attempt) {
+    throw new Error("Expected the verified pull request for the gate recheck.");
+  }
+  const key = `gate-recheck-${recheck.at}`;
+  const result = await gate(ctx, pathWithin(options.dir, `${key}.json`));
+  options.signal?.throwIfAborted();
+  if (result.status === "unavailable") {
+    options.event("gate", "Gate recheck: unavailable.", { activity: "waiting", key, hourly: true });
+    return;
+  }
+  const lateGate = { ...recheck, status: result.status };
+  if (result.status === "passed") {
+    options.event("gate", "Gate recheck: passed.", { activity: "waiting", key });
+    await ctx.once(`${key}-ready`, async () => { await publishPass(ctx, result); return true; });
+    ctx.save({ step: "finish", gatePassed: true, outcome: "fixed", reason: undefined, lateGate });
+  } else {
+    const summary = summarizeGateFailure(result);
+    options.event("gate", `Gate recheck: failed. Gate failed: ${summary}`, { activity: "waiting", key });
+    rejectFix(ctx, recheck.attempt, formatFindings(result), summary, lateGate);
+  }
 }
 
 export function gateSteps(ctx: CaseContext) {
@@ -92,16 +128,14 @@ export function gateSteps(ctx: CaseContext) {
       return;
     }
     if (!state.gatePassed) { ctx.finish("fix_failed"); return; }
-    await ctx.once("ready", async () => {
+    const ready = state.lateGate ? `ready-recheck-${state.lateGate.at}` : "ready";
+    await ctx.once(ready, async () => {
       const result = proof ?? await gate(ctx);
       options.signal?.throwIfAborted();
       if (result.status === "failed") options.event("gate", `Gate failed on recheck: ${summarizeGateFailure(result)}`);
       else if (!proof) options.event("gate", `Gate recheck: ${result.status}.`);
       if (result.status !== "passed") return { status: result.status, findings: formatFindings(result) };
-      const publisher = options.publisher!;
-      const pr = state.pr!;
-      await publisher.updatePr(pr, { body: body(ctx, result) });
-      await publisher.markReady(pr, state.candidate!.sha, result);
+      await publishPass(ctx, result);
       return { status: result.status, findings: "" };
     }).then(({ status, findings }) => {
       if (status === "passed") ctx.finish("fixed");

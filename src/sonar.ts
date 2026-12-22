@@ -1,4 +1,5 @@
 import { waitUntil } from "./night-clock.ts";
+import { readJson, writeJson } from "./durable.ts";
 import { checkPrNumber, checkSha, oneLine } from "./publish-values.ts";
 import { sonarApi, SonarRequestError } from "./sonar-api.ts";
 import type { GateCondition, SonarIssue } from "./sonar-api.ts";
@@ -153,7 +154,46 @@ async function poll(options: GateOptions, signal: AbortSignal, note: (reason: st
   }
 }
 
-export async function waitForGate(options: GateOptions): Promise<GateResult> {
+export function waitForGate(options: GateOptions): Promise<GateResult> {
+  return readGate(options, false);
+}
+
+interface ProbeReceipt { projectKey: string; pullRequest: number; headSha: string; result: GateResult }
+
+export async function probeGate(options: GateOptions, receiptPath: string): Promise<GateResult> {
+  options.signal?.throwIfAborted();
+  const { projectKey, pullRequest, headSha } = options;
+  const receipt = readJson<ProbeReceipt>(receiptPath);
+  if (receipt) {
+    if (receipt.projectKey !== projectKey || receipt.pullRequest !== pullRequest || receipt.headSha !== headSha) {
+      throw new Error("Gate receipt does not match the requested analysis.");
+    }
+    const { result } = receipt;
+    if (result.status === "unavailable") return result;
+    if (result.headSha !== headSha) throw new Error("Gate receipt has the wrong analysis commit.");
+    if (result.status === "failed") return result;
+    if (result.status !== "passed" || result.pullRequest !== pullRequest) throw new Error("Invalid gate receipt verdict.");
+    // Only this module writes the private receipt, after validating the analysis.
+    const { conditions, issues } = result;
+    return verdict("passed", { headSha, conditions, issues }, pullRequest);
+  }
+  const result = await readGate(options, true);
+  options.signal?.throwIfAborted();
+  writeJson(receiptPath, { projectKey, pullRequest, headSha, result });
+  return result;
+}
+
+async function inspectOnce(options: GateOptions, signal: AbortSignal): Promise<Inspection> {
+  try {
+    const api = sonarApi(options.projectKey, options.pullRequest, options.fetch ?? fetch, signal);
+    const result = await inspect(api, options, signal);
+    return typeof result === "string" ? { status: "unavailable", reason: result } : result;
+  } catch (error) {
+    return { status: "unavailable", reason: error instanceof Error ? oneLine(error.message) : "Could not read the quality gate." };
+  }
+}
+
+async function readGate(options: GateOptions, once: boolean): Promise<GateResult> {
   options = { ...options };
   checkSha(options.headSha);
   checkPrNumber(options.pullRequest);
@@ -185,7 +225,8 @@ export async function waitForGate(options: GateOptions): Promise<GateResult> {
       onAbort = () => resolve(unavailable());
       signal.addEventListener("abort", onAbort, { once: true });
     });
-    const result = await Promise.race([stopped, poll({ ...options, onActivity }, signal, (message) => { reason = message; })]);
+    const reading = once ? inspectOnce(options, signal) : poll({ ...options, onActivity }, signal, (message) => { reason = message; });
+    const result = await Promise.race([stopped, reading]);
     if (signal.aborted || Date.now() >= deadline) return unavailable();
     if (!("failure" in result)) return result;
     const failure = await enrich(options, result, signal);

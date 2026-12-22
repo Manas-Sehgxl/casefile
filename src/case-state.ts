@@ -17,6 +17,8 @@ export type Step = "read" | "reproduce" | "challenge" | "history" | "fix" | "ver
 export type Outcome = "fixed" | "fix_unchecked" | "fix_failed" | "gate_unavailable" | "cannot_tell" | "not_reproduced" | "reproduction_disputed" | "error";
 export interface Reproduction { source: string; output: string }
 export interface Candidate { dir: string; sha: string; changes: string[]; regression?: Regression }
+export interface GateRecheck { at: number; attempt: number }
+interface LateGate extends GateRecheck { status: "passed" | "failed" }
 export interface CaseState {
   report: Report;
   target: Target;
@@ -40,6 +42,7 @@ export interface CaseState {
   verified?: boolean;
   gatePassed?: boolean;
   gateFailures?: string[];
+  lateGate?: LateGate;
   pr?: PullRequest;
   attempts: string[];
   feedback: string;
@@ -57,6 +60,7 @@ export interface CaseOptions {
   baseline: () => Promise<Baseline>;
   config: NightConfig;
   publisher?: Publisher;
+  recheck?: GateRecheck;
   fetch?: typeof fetch;
   signal?: AbortSignal;
   event: (step: Step, message: string, details?: CaseEventDetails) => void;
@@ -88,7 +92,8 @@ export class CaseContext {
   }
 
   complete(change: Partial<CaseState>, attempt?: number): void {
-    const name = attempt === undefined ? this.state.step : `${this.state.step}-${attempt}`;
+    const step = change.step ?? this.state.step;
+    const name = attempt === undefined ? step : `${step}-${attempt}`;
     this.save({ ...change, completions: [...(this.state.completions ?? []), name] });
   }
 

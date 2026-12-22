@@ -64,6 +64,7 @@ export interface ReportCase {
   refused?: boolean;
   readerReason?: string;
   hadFix?: boolean;
+  lateGate?: boolean;
   checks?: ReportChecks;
   historyKind?: NonNullable<CaseState["history"]>["kind"];
   historyStarted?: boolean;
@@ -170,7 +171,7 @@ export function loadReportCase(stateDir: string, id: string, title?: string, eve
     pr: pullRequest(state?.pr), culprit: found, historyStatus: historyStatus(state?.history, found), historyKind: state?.history?.kind,
     historyStarted: state?.step === "history" || events.some(({ step }) => step === "history"),
     step: state?.step, refused: state?.errorKind === "refused", readerReason: oneLine(state?.reading?.reason),
-    hadFix: Boolean(state?.candidate || state?.fixChecked), checks: reportChecks(state, events),
+    hadFix: Boolean(state?.candidate || state?.fixChecked), checks: reportChecks(state, events), lateGate: Boolean(state?.lateGate),
     expected: oneLine(state?.reading?.expected), actual: oneLine(state?.reading?.actual), source: source && safeText(source), failure: findFailure(state?.repro?.output),
     observations: hash ? journalRows(dir, "history.jsonl")?.flatMap((row) => observation(row, hash)) : undefined };
 }
