@@ -14,7 +14,7 @@ Casefile is an overnight crew for Go libraries. [Omega](https://www.npmjs.com/pa
 |---|---|
 | Does it survive a pulled plug? | Run `npm ci && npm run demo -- --reset --kill-at history`, then `npm run demo -- --fast`. No account, key or model needed. |
 | Did it run for 6 hours alone? | [Night 1](runs/2026-12-20-first-night/README.md), 6 h 15 min. [Night 2](runs/2026-12-21-second-night/README.md), 6 h 16 min with a planned `SIGKILL`. |
-| What do you read in the morning? | [`report.md`](runs/2026-12-21-second-night/report.md), or download [`report.html`](runs/2026-12-21-second-night/report.html) |
+| What do you read in the morning? | [The night 2 report](https://manas-sehgxl.github.io/casefile/runs/2026-12-21-second-night/report.html), or the same as [Markdown](runs/2026-12-21-second-night/report.md) |
 | Did SonarQube change a fix? | [One bug, two attempts](#one-bug-two-attempts) |
 | Was the answer key fixed before the results? | [The sealed third night](preregistration/README.md) |
 
@@ -113,6 +113,12 @@ You need Linux, Node.js 22.18+, Git, `tar` and `flock`.
 npm ci
 npm run demo -- --reset --kill-at history   # kills itself after bisect step 3
 npm run demo -- --fast                      # carries on from step 4
+```
+
+On a Mac or Windows, or without Node, one container does both steps:
+
+```sh
+docker run --rm node:22 bash -c 'git clone -q https://github.com/Manas-Sehgxl/casefile && cd casefile && npm ci --silent && (npm run demo -- --reset --kill-at history; npm run demo -- --fast)'
 ```
 
 The demo runs the real workflow on a tiny Go library with 40 commits. The agent answers and the gate responses are recordings, and the banner says so. You can also run `npm run demo` and press Ctrl+C whenever you like.
