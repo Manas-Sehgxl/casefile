@@ -1,11 +1,44 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readdirSync, unlinkSync } from "node:fs";
+import { constants, readdirSync, unlinkSync } from "node:fs";
+import { open, realpath } from "node:fs/promises";
+import { join } from "node:path";
+import type { Step } from "./case-state.ts";
 import { appendLine, missing, readJson, readText, repairJournal, syncDir, writeJson } from "./durable.ts";
-import { pathWithin } from "./night-paths.ts";
+import { caseIdPattern, pathWithin } from "./night-paths.ts";
 import type { NightState } from "./night-state.ts";
 
 const runId = /^\d{8}T\d{9}Z$/;
 const filename = "supervisor.log";
+const steps: Record<Step, true> = { read: true, reproduce: true, challenge: true, history: true,
+  fix: true, verify: true, gate: true, finish: true };
+const maxSnapshotBytes = 1024 * 1024;
+
+async function readSnapshot<T>(path: string): Promise<T | undefined> {
+  if (await realpath(path) !== path) return;
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = await file.stat();
+    const { size } = stat;
+    if (!stat.isFile() || size > maxSnapshotBytes) return;
+    // The crew publishes each checkpoint by rename, so the open file should not change size.
+    const buffer = Buffer.alloc(size + 1);
+    const { bytesRead } = await file.read(buffer);
+    if (bytesRead === size) return JSON.parse(buffer.toString("utf8", 0, bytesRead)) as T;
+  } finally { await file.close(); }
+}
+
+export async function plannedKillEnding(stateDir: string): Promise<string | undefined> {
+  try {
+    const state = await readSnapshot<Pick<NightState, "version" | "finished" | "active">>(join(stateDir, "night.json"));
+    if (state?.version !== 1 || (state.finished !== undefined && state.finished !== false)) return;
+    if (state.active === undefined) return " while the crew was waiting for new reports.";
+    const id = state.active?.id;
+    if (typeof id !== "string" || caseIdPattern.exec(id)?.[0] !== id) return;
+    const saved = await readSnapshot<{ step?: unknown }>(join(stateDir, "cases", id, "case.json"));
+    const step = saved?.step;
+    if (typeof step === "string" && Object.hasOwn(steps, step)) return ` while ${id} was at ${step}.`;
+  } catch { /* Checkpoints are optional context for the signal. */ }
+}
 
 interface Entry { id: string; at: string; message: string }
 interface Pending { after?: string; resume?: string; target?: string; entries: Entry[] }

@@ -8,13 +8,14 @@ import type { TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseCrashDuration } from "../src/supervise.ts";
-import { readSupervisorLog } from "../src/supervisor-log.ts";
+import { plannedKillEnding, readSupervisorLog } from "../src/supervisor-log.ts";
 import { executable } from "./fake-gh.ts";
 
 const worker = fileURLToPath(new URL("./supervisor-worker.ts", import.meta.url));
 const linux = { skip: process.platform !== "linux", timeout: 8_000 };
 const runId = "20261219T120945228Z";
 const older = "20261218T120945228Z";
+const sending = "Sending SIGKILL to the night process group (planned crash test)";
 
 async function fixture(t: TestContext, mode: string) {
   const root = await mkdtemp(join(tmpdir(), "casefile-supervisor-"));
@@ -52,9 +53,19 @@ if (!existsSync(dir + '/events.jsonl')) event('start', 'Starting');
 if (mode === 'limit' || mode === 'backoff') process.exit(7);
 if (mode === 'reset' && count < 6) process.exit(7);
 if (mode === 'reset' && count === 6) { setTimeout(() => process.exit(7), 450); return; }
-if (mode === 'planned' && count === 1) {
-  const descendant = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-  writeFileSync('descendant', String(descendant.pid));
+if (mode.startsWith('planned') && count === 1) {
+  const state = 'checkpoints/night.json';
+  const night = { version: 1, id: '20261219T120945228Z' };
+  if (mode === 'planned') {
+    const dir = 'checkpoints/cases/sample-1';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(state, JSON.stringify({ ...night, active: { id: 'sample-1' } }));
+    writeFileSync(dir + '/case.json', JSON.stringify({ step: 'history' }));
+    const descendant = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+    writeFileSync('descendant', String(descendant.pid));
+  } else {
+    writeFileSync(state, mode === 'planned-idle' ? JSON.stringify(night) : '{"torn":');
+  }
   setInterval(() => {}, 1000);
   return;
 }
@@ -126,8 +137,15 @@ test("announces a single planned SIGKILL, kills the process group, and restarts"
   assert.equal(await f.calls(), 2);
   assert.match(result.output, /Planned crash test:.*\n[\s\S]*Sending SIGKILL[\s\S]*stopped with SIGKILL \(planned crash test\)[\s\S]*Started again/);
   const log = readSupervisorLog(f.runDir).map(({ message }) => message);
-  assert.equal(log.filter((line) => line.startsWith("Sending SIGKILL")).length, 1);
+  const message = `${sending} while sample-1 was at history.`;
+  assert.deepEqual(log.filter((line) => line.startsWith(sending)), [message]);
   assert.ok(log.includes("The night was stopped with SIGKILL (planned crash test)."));
+  const html = await readFile(join(f.runDir, "report.html"), "utf8");
+  const md = await readFile(join(f.runDir, "report.md"), "utf8");
+  for (const report of [html, md]) {
+    assert.ok(report.split("Supervisor and night restarts")[1]?.includes(message));
+  }
+  assert.equal(JSON.parse(await readFile(join(f.root, "checkpoints", "cases", "sample-1", "case.json"), "utf8")).step, "history");
   const pid = await readFile(join(f.root, "descendant"), "utf8");
   assert.match(pid, /^\d+$/);
   const status = await readFile(`/proc/${pid}/stat`, "utf8").catch((error: unknown) => {
@@ -136,6 +154,37 @@ test("announces a single planned SIGKILL, kills the process group, and restarts"
   });
   // An orphaned child can remain a zombie until the host's init reaps it.
   if (status) assert.match(status.slice(status.lastIndexOf(")") + 1), /^ [ZX] /);
+});
+
+for (const [mode, ending] of [["planned-idle", " while the crew was waiting for new reports."], ["planned-unreadable", "."]] as const) {
+  test(`${mode}: sends the planned SIGKILL and restarts`, linux, async (t) => {
+    const f = await fixture(t, mode);
+    const result = await f.start().done;
+    assert.equal(result.code, 0, result.output);
+    assert.equal(await f.calls(), 2);
+    const log = readSupervisorLog(f.runDir).map(({ message }) => message);
+    assert.deepEqual(log.filter((line) => line.startsWith(sending)), [`${sending}${ending}`]);
+    assert.ok(log.includes("The night was stopped with SIGKILL (planned crash test)."));
+  });
+}
+
+test("crash context refuses invalid case ids and steps and missing case checkpoints", async (t) => {
+  const { root } = await fixture(t, "clean");
+  const stateDir = join(root, "checkpoints");
+  const caseDir = join(stateDir, "cases", "sample-1");
+  await mkdir(caseDir, { recursive: true });
+  const saveNight = (id: string) => writeFile(join(stateDir, "night.json"), JSON.stringify({ version: 1, active: { id } }));
+  await saveNight("sample-1");
+  assert.equal(await plannedKillEnding(stateDir), undefined);
+  for (const step of ["history\n", "<script>", "constructor", 2]) {
+    await writeFile(join(caseDir, "case.json"), JSON.stringify({ step }));
+    assert.equal(await plannedKillEnding(stateDir), undefined);
+  }
+  await writeFile(join(caseDir, "case.json"), JSON.stringify({ step: "history" }));
+  for (const id of ["../sample-1", "sample-1\n", "<script>"]) {
+    await saveNight(id);
+    assert.equal(await plannedKillEnding(stateDir), undefined);
+  }
 });
 
 test("does not restart after exit zero; stops after five restarts; resets on a long run", linux, async (t) => {
