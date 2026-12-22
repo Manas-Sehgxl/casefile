@@ -28,17 +28,26 @@ export function nightClock(options: NightClockOptions): () => { runningMs: numbe
   const awake = options.awakeNow ?? options.now ?? (() => performance.now());
   // Linux uptime includes suspend, but the monotonic clock used by Node's timers does not.
   const boot = options.bootNow ?? (options.now || process.platform !== "linux" ? options.now ?? Date.now : bootTime);
-  let previousAwake = awake();
-  let previousBoot = boot();
+  function sample() {
+    const before = awake();
+    const bootMs = boot();
+    const after = awake();
+    return { before, offsetMin: bootMs - after, offsetMax: bootMs - before };
+  }
+
+  const minimumSleep = 5000;
+  let baseline = sample();
+  let previousAwake = baseline.before;
   let runningMs = 0;
   return () => {
-    const currentAwake = awake();
-    const currentBoot = boot();
-    const elapsed = Math.max(0, currentAwake - previousAwake);
-    const suspended = currentBoot - previousBoot - elapsed;
-    previousAwake = currentAwake;
-    previousBoot = currentBoot;
-    runningMs += elapsed;
-    return { runningMs: Math.floor(runningMs), sleepMs: suspended >= 100 ? Math.round(suspended) : 0 };
+    const current = sample();
+    runningMs += Math.max(0, current.before - previousAwake);
+    previousAwake = current.before;
+
+    const suspended = current.offsetMin - baseline.offsetMax;
+    const possibleSleep = current.offsetMax - baseline.offsetMin;
+    // If the read straddles the cutoff, keep the baseline for a clearer sample.
+    if (!(suspended < minimumSleep && possibleSleep >= minimumSleep)) baseline = current;
+    return { runningMs: Math.floor(runningMs), sleepMs: suspended >= minimumSleep ? Math.round(suspended) : 0 };
   };
 }
