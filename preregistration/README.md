@@ -31,7 +31,7 @@ Case names hold the first six characters of the frozen commit: `go-github-284029
 
 ## Check it
 
-After the night, `revealed-key.json` is published beside the score. Then:
+`revealed-key.json` is now published [beside the score](../runs/2026-12-22-sealed-night/README.md). To check it, copy it and `sealed.json` into one folder. Then:
 
 ```sh
 npm run verify-seal -- --sealed sealed.json --revealed revealed-key.json

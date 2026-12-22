@@ -139,7 +139,7 @@ See report.html for the chart.
 
 18:10 · The night was stopped with SIGKILL (planned crash test).
 
-18:10 · Started again
+18:10 · Started again — Killed while the crew was waiting. The crew started again.
 
 ## Supervisor and night restarts
 
@@ -155,11 +155,11 @@ See report.html for the chart.
 
 ### kong-454 · existingpath with default value fails even if a config file is provided with a valid path
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “Parsing succeeds using the existing file `somefile` specified in the config.” Instead, it observed “Parsing fails in `Reset` before config resolution because Kong tries to stat the missing default `myfile`.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
@@ -177,11 +177,11 @@ The report did not give the crew enough to reproduce the bug.
 
 ### expr-825 · Panic when using pointer-type map as environment
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “expr.Compile accepts a non-nil pointer to a map as its environment, dereferencing it before performing map operations.” Instead, it observed “Compilation panics in conf.Env: reflect: call of reflect.Value.Len on ptr to non-array Value”. The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
@@ -199,44 +199,44 @@ The report did not give the crew enough to reproduce the bug.
 
 ### kong-649 · callAnyFunction panics on value-typed errors returned from provider bindings
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “When the provider is invoked, Kong returns the struct-valued error without panicking.” Instead, it observed “The report says callAnyFunction panics when reflect.Value.IsNil is called on the struct-valued error.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### go-github-4584 · http.Client.Timeout is ignored by redirect-aware requests
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “The helper honors the configured HTTP client timeout without following the first redirect.” Instead, it observed “The helper calls the transport directly with the caller's context, so the configured 10 ms client timeout does not cancel the request.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### expr-1000 · Field access on `filter(...)[0]` panics at compile time when the optimizer rewrites it to `find`
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “With the default optimizer, both expressions compile and run without error. Index 0 returns 1 and index -1 returns 2, matching the direct find and findLast calls.” Instead, it observed “Both filter expressions fail during compilation with an invalid memory address or nil pointer dereference error. The direct find and findLast calls work, and the index 0 expression works with optimization disabled.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### expr-1008 · Type checking nested builtin calls takes exponential time
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “Compile time for nested calls to an overloaded builtin should grow roughly linearly with nesting depth, not exponentially.” Instead, it observed “In v1.17.7, builtin compile time rose from 695 µs at depth 10 to 993.25 ms at depth 20, while the registered-function control took 53 µs at depth 20. The report says v1.18.0 behaves the same.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
@@ -254,22 +254,22 @@ The report did not give the crew enough to reproduce the bug.
 
 ### go-github-4758 · HookDelivery.ParseRequestPayload panics when Request is nil
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “ParseRequestPayload returns a non-nil error without panicking when the receiver or its Request is nil.” Instead, it observed “ParseRequestPayload panics with a nil pointer dereference. For a non-nil receiver with a nil Request, the report identifies the access to d.Request.RawPayload.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### prometheus-2273 · promhttp: a # UNIT that is not a name suffix makes Prometheus drop the whole OpenMetrics 1.0 scrape
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider chatgpt refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “Prometheus parses the OpenMetrics 1.0 response and retains the unrelated queue_length sample.” Instead, it observed “The handler emits a unit that is not a suffix of the metric family name. Prometheus rejects the response, discards the entire scrape, and reports up = 0.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).

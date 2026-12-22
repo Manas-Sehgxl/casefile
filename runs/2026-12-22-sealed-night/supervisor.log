@@ -1,0 +1,6 @@
+{"id":"33361c55-f02c-4908-926f-b6fba0ed70ee","at":"2026-12-21T23:12:14.421Z","message":"Started the night."}
+{"id":"4dd7dceb-b180-436e-a2f0-0217e3016a79","at":"2026-12-21T23:12:14.429Z","message":"Planned crash test: will send SIGKILL to the night process group at 2026-12-21T23:37:14.420Z."}
+{"id":"61286a29-8c34-438c-9ff3-79a85ace81cb","at":"2026-12-21T23:37:14.444Z","message":"Sending SIGKILL to the night process group (planned crash test)."}
+{"id":"1da19f68-86e6-4af1-85ba-711bc7ffbab3","at":"2026-12-21T23:37:14.466Z","message":"The night was stopped with SIGKILL (planned crash test)."}
+{"id":"b58d3f36-f6a8-496a-8481-e4067b869f34","at":"2026-12-21T23:37:19.479Z","message":"Started again (restart 1)."}
+{"id":"5e409539-9bc3-4710-95f9-e6fb415b1000","at":"2026-12-22T05:30:49.987Z","message":"The night exited with code 0."}
