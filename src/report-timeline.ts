@@ -1,4 +1,5 @@
 import type { Outcome } from "./case-state.ts";
+import { outcomeGroup, outcomeLabels } from "./report-outcomes.ts";
 import type { ReportTimeline } from "./report-time.ts";
 import { duration } from "./report-time.ts";
 import { h } from "./report-html-values.ts";
@@ -18,7 +19,7 @@ function bars(entries: ReportTimeline["idle"], group: string, ruleClass: RuleCla
   return entries.map(({ left, width, label }) => `<span class="bar ${group} ${ruleClass(`left:${percent(left)};width:${percent(width)}`)}" title="${h(label)}"><span class="sr">${h(label)}</span></span>`).join("");
 }
 
-export function renderTimeline(t: ReportTimeline, cases: readonly GroupedCase[], ruleClass: RuleClass): string {
+export function renderTimeline(t: ReportTimeline, cases: readonly GroupedCase[], ruleClass: RuleClass, scored = false): string {
   if (!cases.length && !t.idle.length && !t.marks.length) return "";
   const position = (left: number) => ruleClass(`left:${percent(left)}`);
   const ticks = t.ticks.map(({ left, label }) => `<span class="tick ${position(left)}">${h(label)}</span>`).join("");
@@ -28,14 +29,15 @@ export function renderTimeline(t: ReportTimeline, cases: readonly GroupedCase[],
     const entry = byId.get(id);
     const outcome = entry?.row.outcome;
     const label = entry ? `<a href="#${h(id)}">${h(id)}</a>` : h(id);
-    return plot(label, outcome && Object.hasOwn(outcomes, outcome) ? outcomes[outcome] : "Outcome unknown",
-      bars(t.cases.get(id) ?? [], `g-${entry?.group ?? "nocmp"}`, ruleClass));
+    const status = entry?.row.refused ? "Refused" : scored && outcome && Object.hasOwn(outcomes, outcome) ? outcomes[outcome]
+      : entry ? outcomeLabels[outcomeGroup(entry.row)] : outcomeLabels.unknown;
+    return plot(label, status, bars(t.cases.get(id) ?? [], `g-${entry?.group ?? "unknown"}`, ruleClass));
   });
   const waiting = duration(t.waiting);
   if (t.idle.length) rows.push(plot("Waiting", waiting, bars(t.idle, "waiting", ruleClass)));
   const markers = t.marks.map(({ left, label, kind }) => `<span class="mark ${kind} ${position(left)}" title="${h(label)}" aria-hidden="true"></span>`).join("");
   if (markers) rows.push(plot("Stops and restarts", "", markers));
-  const logged = t.marks.length ? `<ul class="markers note">${t.marks.map(({ label, kind }) => `<li><i class="key ${kind}" aria-hidden="true"></i>${h(label)}</li>`).join("")}</ul>` : "";
+  const logged = t.marks.length ? `<ul class="markers note">${t.marks.map(({ label, kind, recovery }) => `<li><i class="key ${kind}" aria-hidden="true"></i>${h(label)}${recovery ? ` — ${h(recovery)}` : ""}</li>`).join("")}</ul>` : "";
   const { finalBacklog } = t;
   const restart = finalBacklog?.restarted ? " The night stopped and restarted during this period." : "";
   const backlog = finalBacklog ? ` Waiting for new reports: ${finalBacklog.range} (${waiting}).${restart}` : "";

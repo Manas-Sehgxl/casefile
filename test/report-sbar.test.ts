@@ -96,7 +96,7 @@ test("SBAR summarizes all eight outcomes from saved facts in all three reports",
   assert.match(rejected!.background, /broken in every release the crew could test/);
   assert.ok(rejected?.assessment.includes(`project’s tests and go vet found no new failures. The Skeptic confirmed that the test matched the report. The SonarQube gate failed after three attempts: ${finding}. The scorer found no fix to compare.`));
   assert.doesNotMatch(rejected!.assessment, /Earlier finding/);
-  assert.equal(refused!.situation, "Stopped at Reproduce: the model provider refused the request.");
+  assert.equal(refused!.situation, "The model provider refused this request.");
   assert.match(refused!.background, /not reached/);
   assert.equal(refused!.assessment, "No test was written; the case stopped at Reproduce.");
   assert.equal(declined!.situation, "Declined: the report did not give enough to reproduce.");

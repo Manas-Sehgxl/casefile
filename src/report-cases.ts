@@ -36,6 +36,8 @@ export function reporterTitle(value: unknown): string | undefined {
   if (title && [...title].length <= 80 && title.split(" ").length <= 12) return title;
 }
 
+export const refusalStatus = "The model provider refused this request.";
+
 const outcomes: Record<Outcome, string> = {
   fixed: "The fix passed SonarQube’s checks.",
   fix_unchecked: "The fix passed local checks, but SonarQube hasn’t checked it.",
@@ -160,17 +162,19 @@ export function loadReportCase(stateDir: string, id: string, title?: string, eve
   catch (error) { if (!(error instanceof SyntaxError)) throw error; }
   const plainTitle = oneLine(state?.report?.title);
   const outcome = state?.outcome;
+  const refused = state?.errorKind === "refused";
+  const status = outcome && Object.hasOwn(outcomes, outcome) ? outcomes[outcome] : "Outcome unknown.";
   const reason = state?.reason || (outcome && outcome !== "fixed" ? state?.feedback : undefined);
   const source = state?.repro?.source;
   const hash = source && createHash("sha256").update(source).digest("hex");
   const found = culprit(state?.history, state?.target?.githubRepo);
   return { id, library: id.slice(0, id.lastIndexOf("-")), title: title ?? plainTitle ?? "", plainTitle, outcome, model: state?.model,
-    status: outcome && Object.hasOwn(outcomes, outcome) ? outcomes[outcome] : "Outcome unknown.",
+    status: refused ? refusalStatus : status,
     reason: reason?.trim() ? safeText(reason).trim() : undefined, dispute: outcome === "reproduction_disputed",
-    titleEligible: state?.errorKind !== "refused", fixedGateFinding: fixedGateFinding(state),
+    titleEligible: !refused, fixedGateFinding: fixedGateFinding(state),
     pr: pullRequest(state?.pr), culprit: found, historyStatus: historyStatus(state?.history, found), historyKind: state?.history?.kind,
     historyStarted: state?.step === "history" || events.some(({ step }) => step === "history"),
-    step: state?.step, refused: state?.errorKind === "refused", readerReason: oneLine(state?.reading?.reason),
+    step: state?.step, refused, readerReason: oneLine(state?.reading?.reason),
     hadFix: Boolean(state?.candidate || state?.fixChecked), checks: reportChecks(state, events), lateGate: Boolean(state?.lateGate),
     expected: oneLine(state?.reading?.expected), actual: oneLine(state?.reading?.actual), source: source && safeText(source), failure: findFailure(state?.repro?.output),
     observations: hash ? journalRows(dir, "history.jsonl")?.flatMap((row) => observation(row, hash)) : undefined };

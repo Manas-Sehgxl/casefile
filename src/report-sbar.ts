@@ -1,6 +1,7 @@
 import type { Step } from "./case-state.ts";
-import { safeText } from "./report-cases.ts";
+import { refusalStatus, safeText } from "./report-cases.ts";
 import type { ReportCase } from "./report-cases.ts";
+import type { CrewResult } from "./report-outcomes.ts";
 import type { ScoreCase, ScoreResult } from "./score-data.ts";
 
 export interface Sbar {
@@ -23,16 +24,13 @@ function stepLabel(step?: Step): string | undefined {
   return step && Object.hasOwn(steps, step) ? steps[step] : undefined;
 }
 
-export function gateRejected(row: ReportCase): boolean {
+export function gateRejected(row: Pick<CrewResult, "outcome" | "checks" | "step">): boolean {
   return row.outcome === "fix_failed" && row.checks?.gate?.result === "failed" &&
     (row.step === "gate" || row.step === "finish" || row.checks.gate.attempts === 3);
 }
 
 function situation(row: ReportCase): string {
-  if (row.refused) {
-    const step = stepLabel(row.step);
-    return `Stopped${step ? ` at ${step}` : ""}: the model provider refused the request.`;
-  }
+  if (row.refused) return refusalStatus;
   if (row.outcome === "cannot_tell") return "Declined: the report did not give enough to reproduce.";
   if (row.outcome === "fixed") return row.pr?.open
     ? `Fixed. Pull request${row.pr.number ? ` #${row.pr.number}` : ""} is ready for review.` : "Fixed. The fix passed SonarQube’s checks.";
