@@ -120,11 +120,11 @@ See report.html for the chart.
 
 ### kong-454 · existingpath with default value fails even if a config file is provided with a valid path
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “Parsing succeeds because the JSON config sets `path` to `somefile`, which exists.” Instead, it observed “Parsing fails in `Reset` before config resolution because Kong tries to stat the missing default `myfile`.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
@@ -142,33 +142,33 @@ The report did not give the crew enough to reproduce the bug.
 
 ### expr-825 · Panic when using pointer-type map as environment
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “Compiling `foo > 0` with a non-nil pointer to a map as the environment should succeed without panicking.” Instead, it observed “Compilation panics in conf.Env with `reflect: call of reflect.Value.Len on ptr to non-array Value`.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### kong-554 · Custom validator does not run for embedded structs
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “Kong invokes the custom validator for an embedded struct.” Instead, it observed “The custom validator does not run for the embedded struct in the reported reproduction.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### kong-561 · Allow Root commands when there are subcommands
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “Running `./myapp` with no arguments calls the root `Run()` and prints `This is the root command`. Running `./myapp sub-cmd1` still calls the first subcommand.” Instead, it observed “Running `./myapp` with no arguments fails with `myapp: error: expected one of "sub-cmd1", "sub-cmd2"` instead of calling the root `Run()`.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
@@ -186,44 +186,44 @@ The report did not give the crew enough to reproduce the bug.
 
 ### kong-649 · callAnyFunction panics on value-typed errors returned from provider bindings
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “The provider's struct-valued error is returned to the caller without a panic.” Instead, it observed “The report says callAnyFunction calls reflect.Value.IsNil on the struct-valued error and panics.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### go-github-4584 · http.Client.Timeout is ignored by redirect-aware requests
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “The helper honors the configured HTTP client timeout while leaving the first redirect response unfollowed.” Instead, it observed “The helper calls the transport directly with the caller's context, bypassing the configured client timeout. The transport can remain blocked past 10 ms.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### expr-1000 · Field access on `filter(...)[0]` panics at compile time when the optimizer rewrites it to `find`
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “With the default optimizer, `filter(L, true)[0].X` and `filter(L, true)[-1].X` should compile and evaluate to 1 and 2, respectively.” Instead, it observed “Both expressions return a compile error reporting a nil pointer dereference. The direct `find` and `findLast` expressions return 1 and 2, and the first `filter` expression returns 1 with optimization disabled.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
 
 ### expr-1008 · Type checking nested builtin calls takes exponential time
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “Type-checking nested calls to an overloaded builtin should scale linearly with nesting depth rather than rechecking the same argument subtree for each overload.” Instead, it observed “On v1.17.7, compiling nested replace calls rose from 695 µs at depth 10 to 993 ms at depth 20, while the registered equivalent took 53 µs at depth 20. The report says v1.18.0 behaves the same and that one production compile exhausted server memory.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).
@@ -241,11 +241,11 @@ The report did not give the crew enough to reproduce the bug.
 
 ### go-github-4758 · HookDelivery.ParseRequestPayload panics when Request is nil
 
-An error stopped work on this case.
+The model provider refused this request.
 
 > Case stopped in reproduce: The model provider refused the request.
 
-- **Situation:** Stopped at Reproduce: the model provider refused the request.
+- **Situation:** The model provider refused this request.
 - **Background:** The report expected “ParseRequestPayload returns a non-nil error without panicking when the receiver or its Request is nil.” Instead, it observed “ParseRequestPayload panics with a nil pointer dereference. With a non-nil receiver and nil Request, the panic occurs at d.Request.RawPayload.” The history search was not reached.
 - **Assessment:** No test was written; the case stopped at Reproduce.
 - **Recommendation:** Reproduce it by hand, or choose another model for this case before the next night (see design/night-models.md).

@@ -13,10 +13,11 @@ Casefile is an overnight crew for Go libraries. [Omega](https://www.npmjs.com/pa
 | Question | Where to look |
 |---|---|
 | Does it survive a pulled plug? | Run `npm ci && npm run demo -- --reset --kill-at history`, then `npm run demo -- --fast`. No account, key or model needed. |
-| Did it run for 6 hours alone? | [Night 1](runs/2026-12-20-first-night/README.md), 6 h 15 min. [Night 2](runs/2026-12-21-second-night/README.md), 6 h 16 min with a planned `SIGKILL`. |
+| Did it run for 6 hours alone? | [Night 1](runs/2026-12-20-first-night/README.md), 6 h 15 min. [Night 2](runs/2026-12-21-second-night/README.md), 6 h 16 min. [Night 3](runs/2026-12-22-sealed-night/README.md), 6 h 18 min. |
+| Was it killed in the middle of a job? | [Night 3](runs/2026-12-22-sealed-night/README.md#the-plug-was-pulled-in-the-middle-of-a-case): `SIGKILL` during a case, back in 5 seconds, finished work not repeated |
 | What do you read in the morning? | [The night 2 report](https://manas-sehgxl.github.io/casefile/runs/2026-12-21-second-night/report.html), or the same as [Markdown](runs/2026-12-21-second-night/report.md) |
 | Did SonarQube change a fix? | [One bug, two attempts](#one-bug-two-attempts) |
-| Was the answer key fixed before the results? | [The sealed third night](preregistration/README.md) |
+| Was the answer key fixed before the results? | [Sealed on GitHub](preregistration/README.md) before night 3, then [published with the score](runs/2026-12-22-sealed-night/README.md) |
 
 ## How a case moves
 
@@ -49,22 +50,25 @@ Casefile never merges anything. It writes only to the practice copy you configur
 
 ## How well did it do?
 
-25 real bug reports from expr, kong, Google's go-github and Prometheus client_golang, each frozen before the maintainers fixed it. "Match" means the maintainers' test passes on our fix **and** our test passes on theirs.
+Real bug reports from expr, kong, Google's go-github and Prometheus client_golang, each frozen before the maintainers fixed it. "Match" means the maintainers' test passes on our fix **and** our test passes on theirs.
 
-| | Night 1 | Night 2 |
-|---|---:|---:|
-| **Fixed, past the SonarQube gate** | **12** | **14** |
-| · match the maintainers' fix | 4 | 6 |
-| · fix the reported case, but the maintainers' test asks for more | 4 | 1 |
-| · wrong | 1 | 2 |
-| · could not be compared | 3 | 5 |
-| Declined as too vague | 3 | 3 |
-| Rejected by the gate three times | 1 | 0 |
-| Refused by the model provider | 9 | 8 |
+| | Night 1 | Night 2 | Night 3, sealed |
+|---|---:|---:|---:|
+| Bug reports | 25 | the same 25 | 18 new ones |
+| **Fixed, past the SonarQube gate** | **12** | **14** | **6** |
+| Fixed, but SonarQube never answered | 0 | 0 | 2 |
+| Declined as too vague | 3 | 3 | 0 |
+| Rejected by the gate three times | 1 | 0 | 0 |
+| Refused by the model provider | 9 | 8 | 10 |
+| **Score of the finished fixes** | | | |
+| · match the maintainers' fix | 4 | 6 | 5 |
+| · fix the reported case, but the maintainers' test asks for more | 4 | 1 | 0 |
+| · wrong | 1 | 2 | 1 |
+| · the scorer could not compare them | 3 | 5 | 2 |
 
-A green gate does not mean a correct fix. In night 2, two fixes passed SonarQube and were still wrong, so the report puts the score beside every fix and says which one to check first.
+**A green gate does not mean a correct fix.** Three fixes on nights 2 and 3 passed SonarQube and were still wrong, so the report puts the score beside every fix and says which one to check first.
 
-The two nights used the same reports, and the crew improved in between. The third night fixes that: 18 reports the crew had never seen, picked by a rule, with the answer key [sealed on GitHub before the start](preregistration/README.md).
+**Night 3 is the fairest test.** Nights 1 and 2 used the same reports, and the crew improved in between. For night 3 a rule picked reports the crew had never seen, and the answer key was sealed on GitHub before the start. All five matches came from reports that hint at the fix. [Read what went right and wrong](runs/2026-12-22-sealed-night/README.md).
 
 ## Tirion and SonarQube, together
 
@@ -125,7 +129,7 @@ The demo runs the real workflow on a tiny Go library with 40 commits. The agent 
 
 ## Would you leave it running?
 
-- **It can say no.** It declined 3 vague reports each night instead of guessing.
+- **It can say no.** On nights 1 and 2 it declined 3 vague reports instead of guessing.
 - **It stops at a draft.** Only a green gate marks a pull request ready, and a person merges it.
 - **It tells you what went wrong.** Refusals, failed fixes, crashes and waiting time all have a place in the report.
 - **It hands over like a hospital ward.** Every case ends with a short SBAR note: situation, background, assessment, recommendation.
@@ -134,10 +138,10 @@ The demo runs the real workflow on a tiny Go library with 40 commits. The agent 
 
 ## Known limits
 
-- OpenAI's filter refused 9 and 8 of the 25 ordinary bug reports. Casefile records a refusal and moves on. It does not retry with other words or switch models.
+- OpenAI's filter refused 9, 8 and 10 ordinary bug reports on the three nights. Casefile records a refusal and moves on. It does not retry with other words or switch models.
 - A handful of Go libraries is a small sample.
 - The crew works offline because its instructions say so. Its Go checks have no network at all, but the model process itself does.
-- Most of each long night was waiting. The work took about an hour and a half, and the crew then watched for new reports.
+- Most of each long night was waiting. The work took between one and one and a half hours, and the crew then watched for new reports.
 
 ## Run it on your own library
 

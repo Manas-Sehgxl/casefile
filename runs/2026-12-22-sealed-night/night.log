@@ -1,0 +1,563 @@
+23:12:56  night           night      work    Publishing enabled.
+23:12:56  night           night      work    prometheus-7d30a8: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    prometheus-2c6e6c: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    prometheus-e03749: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    prometheus-552031: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    prometheus-f93020: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    prometheus-c9b1ba: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    prometheus-6dc720: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    prometheus-7c6a40: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    prometheus-d45663: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    go-github-da8ff8: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    go-github-af24e3: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    go-github-284029: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    go-github-4ef89c: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    go-github-5c5bbe: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    go-github-d5ae3d: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    go-github-49f1e2: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  night           night      work    go-github-cb25f1: SonarQube has not checked the default branch yet. If the first pull request gets no result, give the SonarQube GitHub app access to this repository.
+23:12:56  prometheus-2c6e6c-1258 read       work    Started.
+23:13:04  prometheus-2c6e6c-1258 read       work    Model read: 4819 input, 269 output (0 reasoning).
+23:13:04  prometheus-2c6e6c-1258 reproduce  work    Started.
+23:14:11  prometheus-2c6e6c-1258 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+23:14:11  prometheus-2c6e6c-1258 reproduce  work    Outcome: error. Tokens: 4819 input, 269 output (0 reasoning).
+23:14:11  prometheus-6dc720-1268 read       work    Started.
+23:14:18  prometheus-6dc720-1268 read       work    Model read: 6559 input, 228 output (45 reasoning).
+23:14:18  prometheus-6dc720-1268 reproduce  work    Started.
+23:14:43  prometheus-6dc720-1268 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+23:14:43  prometheus-6dc720-1268 reproduce  work    Outcome: error. Tokens: 6559 input, 228 output (45 reasoning).
+23:14:43  expr-52612b-609 read       work    Started.
+23:14:50  expr-52612b-609 read       work    Model read: 4804 input, 193 output (0 reasoning).
+23:14:50  expr-52612b-609 reproduce  work    Started.
+23:15:25  expr-52612b-609 reproduce  work    Model reproduce-1: 80442 input, 1024 output (54 reasoning).
+23:15:27  expr-52612b-609 reproduce  work    Attempt 1: bug in all three runs.
+23:15:27  expr-52612b-609 challenge  work    Started.
+23:15:31  expr-52612b-609 challenge  work    Model challenge-1: 7658 input, 68 output (0 reasoning).
+23:15:31  expr-52612b-609 challenge  work    same_bug
+23:15:31  expr-52612b-609 history    work    Started.
+23:15:31  expr-52612b-609 history    work    head 52612b9 bug
+23:15:34  expr-52612b-609 history    work    release v1.18.1 bug
+23:15:34  expr-52612b-609 history    work    release v1.18.0 bug
+23:15:34  expr-52612b-609 history    work    release v1.17.8 bug
+23:15:35  expr-52612b-609 history    work    release v1.17.7 bug
+23:15:35  expr-52612b-609 history    work    release v1.17.6 bug
+23:15:35  expr-52612b-609 history    work    release v1.17.5 bug
+23:15:36  expr-52612b-609 history    work    release v1.17.4 bug
+23:15:36  expr-52612b-609 history    work    release v1.17.3 bug
+23:15:36  expr-52612b-609 history    work    release v1.17.2 bug
+23:15:37  expr-52612b-609 history    work    release v1.17.1 bug
+23:15:37  expr-52612b-609 history    work    release v1.17.0 bug
+23:15:37  expr-52612b-609 history    work    release v1.16.9 bug
+23:15:37  expr-52612b-609 history    work    release v1.16.8 bug
+23:15:38  expr-52612b-609 history    work    release v1.16.7 bug
+23:15:38  expr-52612b-609 history    work    release v1.16.6 bug
+23:15:38  expr-52612b-609 history    work    release v1.16.5 bug
+23:15:38  expr-52612b-609 history    work    release v1.16.4 bug
+23:15:38  expr-52612b-609 history    work    release v1.16.3 bug
+23:15:39  expr-52612b-609 history    work    release v1.16.2 bug
+23:15:39  expr-52612b-609 history    work    release v1.16.1 bug
+23:15:39  expr-52612b-609 history    work    release v1.16.0 bug
+23:15:40  expr-52612b-609 history    work    release v1.15.8 bug
+23:15:40  expr-52612b-609 history    work    release v1.15.7 bug
+23:15:40  expr-52612b-609 history    work    release v1.15.6 bug
+23:15:41  expr-52612b-609 history    work    release v1.15.5 bug
+23:15:41  expr-52612b-609 history    work    release v1.15.4 bug
+23:15:41  expr-52612b-609 history    work    release v1.15.3 bug
+23:15:42  expr-52612b-609 history    work    release v1.15.2 bug
+23:15:42  expr-52612b-609 history    work    release v1.15.1 bug
+23:15:42  expr-52612b-609 history    work    release v1.15.0 bug
+23:15:43  expr-52612b-609 history    work    release v1.14.3 bug
+23:15:43  expr-52612b-609 history    work    release v1.14.2 bug
+23:15:43  expr-52612b-609 history    work    release v1.14.1 bug
+23:15:43  expr-52612b-609 history    work    release v1.14.0 bug
+23:15:43  expr-52612b-609 history    work    release v1.13.0 bug
+23:15:43  expr-52612b-609 history    work    release v1.12.7 bug
+23:15:44  expr-52612b-609 history    work    release v1.12.6 bug
+23:15:44  expr-52612b-609 history    work    release v1.12.5 bug
+23:15:44  expr-52612b-609 history    work    release v1.12.4 bug
+23:15:45  expr-52612b-609 history    work    release v1.12.3 bug
+23:15:45  expr-52612b-609 history    work    release v1.12.2 bug
+23:15:45  expr-52612b-609 history    work    release v1.12.1 bug
+23:15:46  expr-52612b-609 history    work    release v1.12.0 bug
+23:15:46  expr-52612b-609 history    work    release v1.11.1 bug
+23:15:46  expr-52612b-609 history    work    release v1.11.0 bug
+23:15:47  expr-52612b-609 history    work    release v1.10.5 bug
+23:15:47  expr-52612b-609 history    work    release v1.10.4 bug
+23:15:47  expr-52612b-609 history    work    release v1.10.3 bug
+23:15:47  expr-52612b-609 history    work    release v1.10.2 bug
+23:15:48  expr-52612b-609 history    work    release v1.10.1 bug
+23:15:48  expr-52612b-609 history    work    release v1.10.0 bug
+23:15:49  expr-52612b-609 history    work    release v1.9.0 bug
+23:15:49  expr-52612b-609 history    work    release v1.8.9 bug
+23:15:49  expr-52612b-609 history    work    release v1.8.8 bug
+23:15:49  expr-52612b-609 history    work    release v1.8.7 bug
+23:15:49  expr-52612b-609 history    work    release v1.8.6 bug
+23:15:50  expr-52612b-609 history    work    release v1.8.5 bug
+23:15:50  expr-52612b-609 history    work    release v1.8.4 bug
+23:15:50  expr-52612b-609 history    work    release v1.8.3 bug
+23:15:51  expr-52612b-609 history    work    release v1.8.2 bug
+23:15:51  expr-52612b-609 history    work    release v1.8.1 bug
+23:15:51  expr-52612b-609 history    work    release v1.8.0 bug
+23:15:51  expr-52612b-609 history    work    release v1.7.1 bug
+23:15:52  expr-52612b-609 history    work    release v1.7.0 bug
+23:15:52  expr-52612b-609 history    work    release v1.6.0 bug
+23:15:52  expr-52612b-609 history    work    release v1.5.10 bug
+23:15:53  expr-52612b-609 history    work    release v1.5.9 bug
+23:15:53  expr-52612b-609 history    work    release v1.5.8 bug
+23:15:53  expr-52612b-609 history    work    release v1.5.7 bug
+23:15:54  expr-52612b-609 history    work    release v1.5.6 bug
+23:15:54  expr-52612b-609 history    work    release v1.5.5 bug
+23:15:54  expr-52612b-609 history    work    release v1.5.4 bug
+23:15:55  expr-52612b-609 history    work    release v1.5.3 untestable
+23:15:55  expr-52612b-609 history    work    release v1.5.2 untestable
+23:15:55  expr-52612b-609 history    work    release v1.5.1 untestable
+23:15:56  expr-52612b-609 history    work    1 more releases untestable.
+23:15:56  expr-52612b-609 history    work    release v1.4.5 bug
+23:15:56  expr-52612b-609 history    work    release v1.4.4 bug
+23:15:57  expr-52612b-609 history    work    release v1.4.3 bug
+23:15:57  expr-52612b-609 history    work    release v1.4.2 bug
+23:15:57  expr-52612b-609 history    work    release v1.4.1 bug
+23:15:58  expr-52612b-609 history    work    release v1.4.0 bug
+23:15:58  expr-52612b-609 history    work    release v1.3.2 bug
+23:15:58  expr-52612b-609 history    work    release v1.3.1 bug
+23:15:59  expr-52612b-609 history    work    release v1.3.0 bug
+23:15:59  expr-52612b-609 history    work    release v1.2.0 bug
+23:15:59  expr-52612b-609 history    work    release v1.1.4 untestable
+23:15:59  expr-52612b-609 history    work    release v1.1.3 untestable
+23:15:59  expr-52612b-609 history    work    release v1.1.2 untestable
+23:15:59  expr-52612b-609 history    work    15 more releases untestable.
+23:15:59  expr-52612b-609 fix        work    Started.
+23:18:17  expr-52612b-609 fix        work    Model fix-1: 588013 input, 4111 output (1184 reasoning).
+23:18:17  expr-52612b-609 fix        work    Attempt 1: candidate built.
+23:18:17  expr-52612b-609 verify     work    Started.
+23:18:43  expr-52612b-609 verify     work    Attempt 1: passed.
+23:18:43  expr-52612b-609 gate       work    Started.
+23:18:49  expr-52612b-609 gate       waiting Waiting for the quality gate.
+23:19:18  expr-52612b-609 gate       work    Attempt 1: passed.
+23:19:18  expr-52612b-609 finish     work    Started.
+23:19:22  expr-52612b-609 finish     work    Outcome: fixed. Tokens: 680917 input, 5396 output (1238 reasoning).
+23:19:22  prometheus-7d30a8-1619 read       work    Started.
+23:19:27  prometheus-7d30a8-1619 read       work    Model read: 5100 input, 162 output (0 reasoning).
+23:19:28  prometheus-7d30a8-1619 reproduce  work    Started.
+23:20:26  prometheus-7d30a8-1619 reproduce  work    Model reproduce-1: 93309 input, 1736 output (153 reasoning).
+23:20:28  prometheus-7d30a8-1619 reproduce  work    Attempt 1: bug in all three runs.
+23:20:28  prometheus-7d30a8-1619 challenge  work    Started.
+23:20:32  prometheus-7d30a8-1619 challenge  work    Model challenge-1: 8787 input, 66 output (0 reasoning).
+23:20:32  prometheus-7d30a8-1619 challenge  work    same_bug
+23:20:32  prometheus-7d30a8-1619 history    work    Started.
+23:20:32  prometheus-7d30a8-1619 history    work    head 7d30a88 bug
+23:20:33  prometheus-7d30a8-1619 history    work    release v1.23.2 bug
+23:20:33  prometheus-7d30a8-1619 history    work    release v1.23.1 bug
+23:20:33  prometheus-7d30a8-1619 history    work    release v1.23.0 bug
+23:20:34  prometheus-7d30a8-1619 history    work    release v1.23.0-rc.1 bug
+23:20:34  prometheus-7d30a8-1619 history    work    release v1.22.0 bug
+23:20:34  prometheus-7d30a8-1619 history    work    release v1.22.0-rc.0 bug
+23:20:35  prometheus-7d30a8-1619 history    work    release v1.21.1 bug
+23:20:35  prometheus-7d30a8-1619 history    work    release v1.21.0 bug
+23:20:35  prometheus-7d30a8-1619 history    work    release v1.21.0-rc.0 bug
+23:20:36  prometheus-7d30a8-1619 history    work    release v1.20.5 bug
+23:20:36  prometheus-7d30a8-1619 history    work    release v1.20.4 bug
+23:20:36  prometheus-7d30a8-1619 history    work    release v1.20.3 bug
+23:20:37  prometheus-7d30a8-1619 history    work    release v1.20.2 bug
+23:20:37  prometheus-7d30a8-1619 history    work    release v1.20.1 bug
+23:20:37  prometheus-7d30a8-1619 history    work    release v1.20.0 bug
+23:20:38  prometheus-7d30a8-1619 history    work    release v1.19.0 bug
+23:20:38  prometheus-7d30a8-1619 history    work    release v1.18.0 bug
+23:20:38  prometheus-7d30a8-1619 history    work    release v1.16.0 bug
+23:20:38  prometheus-7d30a8-1619 history    work    release v1.15.1 bug
+23:20:38  prometheus-7d30a8-1619 history    work    release v1.15.0 bug
+23:20:38  prometheus-7d30a8-1619 history    work    release v1.14.0 bug
+23:20:39  prometheus-7d30a8-1619 history    work    release v1.13.1 bug
+23:20:39  prometheus-7d30a8-1619 history    work    release v1.13.0 bug
+23:20:39  prometheus-7d30a8-1619 history    work    release v1.12.2 bug
+23:20:40  prometheus-7d30a8-1619 history    work    release v1.12.1 bug
+23:20:40  prometheus-7d30a8-1619 history    work    release v1.12.0 bug
+23:20:40  prometheus-7d30a8-1619 history    work    release v1.11.0 bug
+23:20:41  prometheus-7d30a8-1619 history    work    release v1.10.0 bug
+23:20:41  prometheus-7d30a8-1619 history    work    release v1.9.0 bug
+23:20:41  prometheus-7d30a8-1619 history    work    release v1.8.0 bug
+23:20:42  prometheus-7d30a8-1619 history    work    release v1.7.1 bug
+23:20:42  prometheus-7d30a8-1619 history    work    release v1.7.0 bug
+23:20:42  prometheus-7d30a8-1619 history    work    release v1.6.0 bug
+23:20:43  prometheus-7d30a8-1619 history    work    release v1.5.1 bug
+23:20:43  prometheus-7d30a8-1619 history    work    release v1.5.0 bug
+23:20:43  prometheus-7d30a8-1619 history    work    release v1.4.1 bug
+23:20:44  prometheus-7d30a8-1619 history    work    release v1.4.0 bug
+23:20:44  prometheus-7d30a8-1619 history    work    release v1.3.0 bug
+23:20:44  prometheus-7d30a8-1619 history    work    release v1.2.1 bug
+23:20:45  prometheus-7d30a8-1619 history    work    release v1.2.0 bug
+23:20:45  prometheus-7d30a8-1619 history    work    release v1.1.0 bug
+23:20:45  prometheus-7d30a8-1619 history    work    release v1.0.0 bug
+23:20:46  prometheus-7d30a8-1619 history    work    release v0.9.4 untestable
+23:20:46  prometheus-7d30a8-1619 history    work    release v0.9.3 untestable
+23:20:46  prometheus-7d30a8-1619 history    work    release v0.9.2 untestable
+23:20:46  prometheus-7d30a8-1619 history    work    13 more releases untestable.
+23:20:46  prometheus-7d30a8-1619 fix        work    Started.
+23:21:26  prometheus-7d30a8-1619 fix        work    Model fix-1: 105676 input, 750 output (125 reasoning).
+23:21:26  prometheus-7d30a8-1619 fix        work    Attempt 1: candidate built.
+23:21:26  prometheus-7d30a8-1619 verify     work    Started.
+23:21:50  prometheus-7d30a8-1619 verify     work    Attempt 1: passed.
+23:21:50  prometheus-7d30a8-1619 gate       work    Started.
+23:21:57  prometheus-7d30a8-1619 gate       waiting Waiting for the quality gate.
+23:22:25  prometheus-7d30a8-1619 gate       work    Attempt 1: passed.
+23:22:25  prometheus-7d30a8-1619 finish     work    Started.
+23:22:29  prometheus-7d30a8-1619 finish     work    Outcome: fixed. Tokens: 212872 input, 2714 output (278 reasoning).
+23:22:29  prometheus-e03749-2064 read       work    Started.
+23:22:35  prometheus-e03749-2064 read       work    Model read: 5269 input, 152 output (0 reasoning).
+23:22:35  prometheus-e03749-2064 reproduce  work    Started.
+23:23:03  prometheus-e03749-2064 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+23:23:03  prometheus-e03749-2064 reproduce  work    Outcome: error. Tokens: 5269 input, 152 output (0 reasoning).
+23:23:03  go-github-af24e3-4457 read       work    Started.
+23:23:07  go-github-af24e3-4457 read       work    Model read: 4513 input, 91 output (0 reasoning).
+23:23:07  go-github-af24e3-4457 reproduce  work    Started.
+23:24:12  go-github-af24e3-4457 reproduce  work    Model reproduce-1: 139017 input, 1707 output (265 reasoning).
+23:24:18  go-github-af24e3-4457 reproduce  work    Attempt 1: bug in all three runs.
+23:24:18  go-github-af24e3-4457 challenge  work    Started.
+23:24:21  go-github-af24e3-4457 challenge  work    Model challenge-1: 7857 input, 59 output (0 reasoning).
+23:24:21  go-github-af24e3-4457 challenge  work    same_bug
+23:24:21  go-github-af24e3-4457 history    work    Started.
+23:24:21  go-github-af24e3-4457 history    work    head af24e38 bug
+23:24:22  go-github-af24e3-4457 history    work    release v93.0.0 bug
+23:24:22  go-github-af24e3-4457 history    work    release v92.0.0 bug
+23:24:23  go-github-af24e3-4457 history    work    release v91.0.0 bug
+23:24:24  go-github-af24e3-4457 history    work    release v90.0.0 bug
+23:24:24  go-github-af24e3-4457 history    work    release v89.0.0 bug
+23:24:24  go-github-af24e3-4457 history    work    release v88.0.0 bug
+23:24:25  go-github-af24e3-4457 history    work    release v87.0.0 bug
+23:24:25  go-github-af24e3-4457 history    work    release v86.0.0 bug
+23:24:25  go-github-af24e3-4457 history    work    release v85.0.0 bug
+23:24:26  go-github-af24e3-4457 history    work    release v84.0.0 bug
+23:24:26  go-github-af24e3-4457 history    work    release v83.0.0 bug
+23:24:26  go-github-af24e3-4457 history    work    release v82.0.0 bug
+23:24:27  go-github-af24e3-4457 history    work    release v81.0.0 bug
+23:24:27  go-github-af24e3-4457 history    work    release v80.0.0 bug
+23:24:27  go-github-af24e3-4457 history    work    release v79.0.0 bug
+23:24:28  go-github-af24e3-4457 history    work    release v78.0.0 bug
+23:24:28  go-github-af24e3-4457 history    work    release v77.0.0 bug
+23:24:28  go-github-af24e3-4457 history    work    release v76.0.0 bug
+23:24:29  go-github-af24e3-4457 history    work    release v75.0.0 bug
+23:24:29  go-github-af24e3-4457 history    work    release v74.0.0 bug
+23:24:30  go-github-af24e3-4457 history    work    release v73.0.0 bug
+23:24:31  go-github-af24e3-4457 history    work    release v72.0.0 bug
+23:24:31  go-github-af24e3-4457 history    work    release v71.0.0 bug
+23:24:31  go-github-af24e3-4457 history    work    release v70.0.0 bug
+23:24:32  go-github-af24e3-4457 history    work    release v69.2.0 bug
+23:24:32  go-github-af24e3-4457 history    work    release v69.1.0 bug
+23:24:32  go-github-af24e3-4457 history    work    release v69.0.0 bug
+23:24:33  go-github-af24e3-4457 history    work    release v68.0.0 bug
+23:24:33  go-github-af24e3-4457 history    work    release v67.0.0 bug
+23:24:33  go-github-af24e3-4457 history    work    release v66.0.0 bug
+23:24:34  go-github-af24e3-4457 history    work    release v65.0.0 bug
+23:24:34  go-github-af24e3-4457 history    work    release v64.0.0 bug
+23:24:34  go-github-af24e3-4457 history    work    release v63.0.0 bug
+23:24:35  go-github-af24e3-4457 history    work    release v62.0.0 bug
+23:24:35  go-github-af24e3-4457 history    work    release v61.0.0 bug
+23:24:35  go-github-af24e3-4457 history    work    release v60.0.0 bug
+23:24:36  go-github-af24e3-4457 history    work    release v59.0.0 untestable
+23:24:36  go-github-af24e3-4457 history    work    release v58.0.0 untestable
+23:24:36  go-github-af24e3-4457 history    work    release v57.0.0 untestable
+23:24:57  go-github-af24e3-4457 history    work    115 more releases untestable.
+23:24:57  go-github-af24e3-4457 fix        work    Started.
+23:28:18  go-github-af24e3-4457 fix        work    Model fix-1: 518798 input, 2973 output (427 reasoning).
+23:28:19  go-github-af24e3-4457 fix        work    Attempt 1: candidate built.
+23:28:19  go-github-af24e3-4457 verify     work    Started.
+23:28:50  go-github-af24e3-4457 verify     work    Attempt 1: passed.
+23:28:50  go-github-af24e3-4457 gate       work    Started.
+23:28:56  go-github-af24e3-4457 gate       waiting Waiting for the quality gate.
+23:29:43  go-github-af24e3-4457 gate       work    Attempt 1: passed.
+23:29:43  go-github-af24e3-4457 finish     work    Started.
+23:29:47  go-github-af24e3-4457 finish     work    Outcome: fixed. Tokens: 670185 input, 4830 output (692 reasoning).
+23:29:47  go-github-da8ff8-4484 read       work    Started.
+23:29:53  go-github-da8ff8-4484 read       work    Model read: 6852 input, 179 output (0 reasoning).
+23:29:53  go-github-da8ff8-4484 reproduce  work    Started.
+23:30:19  go-github-da8ff8-4484 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+23:30:19  go-github-da8ff8-4484 reproduce  work    Outcome: error. Tokens: 6852 input, 179 output (0 reasoning).
+23:30:19  prometheus-552031-2147 read       work    Started.
+23:30:25  prometheus-552031-2147 read       work    Model read: 7977 input, 216 output (0 reasoning).
+23:30:25  prometheus-552031-2147 reproduce  work    Started.
+23:30:50  prometheus-552031-2147 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+23:30:50  prometheus-552031-2147 reproduce  work    Outcome: error. Tokens: 7977 input, 216 output (0 reasoning).
+23:30:50  go-github-284029-4656 read       work    Started.
+23:30:57  go-github-284029-4656 read       work    Model read: 5700 input, 193 output (0 reasoning).
+23:30:57  go-github-284029-4656 reproduce  work    Started.
+23:32:18  go-github-284029-4656 reproduce  work    Model reproduce-1: 180420 input, 2715 output (386 reasoning).
+23:32:24  go-github-284029-4656 reproduce  work    Attempt 1: bug in all three runs.
+23:32:24  go-github-284029-4656 challenge  work    Started.
+23:32:28  go-github-284029-4656 challenge  work    Model challenge-1: 16042 input, 82 output (0 reasoning).
+23:32:28  go-github-284029-4656 challenge  work    same_bug
+23:32:28  go-github-284029-4656 history    work    Started.
+23:32:28  go-github-284029-4656 history    work    head 2840290 bug
+23:32:29  go-github-284029-4656 history    work    release v93.0.0 bug
+23:32:29  go-github-284029-4656 history    work    release v92.0.0 bug
+23:32:29  go-github-284029-4656 history    work    release v91.0.0 bug
+23:32:30  go-github-284029-4656 history    work    release v90.0.0 bug
+23:32:30  go-github-284029-4656 history    work    release v89.0.0 bug
+23:32:30  go-github-284029-4656 history    work    release v88.0.0 bug
+23:32:31  go-github-284029-4656 history    work    release v87.0.0 bug
+23:32:31  go-github-284029-4656 history    work    release v86.0.0 untestable
+23:32:31  go-github-284029-4656 history    work    release v85.0.0 untestable
+23:32:32  go-github-284029-4656 history    work    release v84.0.0 untestable
+23:32:59  go-github-284029-4656 history    work    144 more releases untestable.
+23:32:59  go-github-284029-4656 fix        work    Started.
+23:36:44  go-github-284029-4656 fix        work    Model fix-1: 701473 input, 4602 output (1102 reasoning).
+23:36:45  go-github-284029-4656 fix        work    Attempt 1: candidate built.
+23:36:45  go-github-284029-4656 verify     work    Started.
+23:37:21  night           night      work    Process stopped at or after 2026-12-21T23:36:45.363Z (last recorded event).
+23:37:21  go-github-284029-4656 verify     work    Picked up go-github-284029-4656 again at verify.
+23:37:21  night           night      work    Publishing enabled.
+23:37:21  go-github-284029-4656 verify     work    Started.
+23:37:27  go-github-284029-4656 verify     work    Attempt 1: passed.
+23:37:27  go-github-284029-4656 gate       work    Started.
+23:37:33  go-github-284029-4656 gate       waiting Waiting for the quality gate.
+23:38:20  go-github-284029-4656 gate       work    Attempt 1: passed.
+23:38:20  go-github-284029-4656 finish     work    Started.
+23:38:24  go-github-284029-4656 finish     work    Outcome: fixed. Tokens: 903635 input, 7592 output (1488 reasoning).
+23:38:25  prometheus-c9b1ba-2199 read       work    Started.
+23:38:31  prometheus-c9b1ba-2199 read       work    Model read: 4654 input, 200 output (0 reasoning).
+23:38:31  prometheus-c9b1ba-2199 reproduce  work    Started.
+23:39:51  prometheus-c9b1ba-2199 reproduce  work    Model reproduce-1: 261242 input, 2273 output (269 reasoning).
+23:39:53  prometheus-c9b1ba-2199 reproduce  work    Attempt 1: bug in all three runs.
+23:39:53  prometheus-c9b1ba-2199 challenge  work    Started.
+23:39:57  prometheus-c9b1ba-2199 challenge  work    Model challenge-1: 8339 input, 69 output (0 reasoning).
+23:39:57  prometheus-c9b1ba-2199 challenge  work    same_bug
+23:39:57  prometheus-c9b1ba-2199 history    work    Started.
+23:39:57  prometheus-c9b1ba-2199 history    work    head c9b1ba1 bug
+23:39:58  prometheus-c9b1ba-2199 history    work    release v1.24.1 untestable
+23:39:58  prometheus-c9b1ba-2199 history    work    release v1.24.0 untestable
+23:39:58  prometheus-c9b1ba-2199 history    work    release v1.24.0-rc.0 untestable
+23:40:08  prometheus-c9b1ba-2199 history    work    58 more releases untestable.
+23:40:08  prometheus-c9b1ba-2199 history    work    History unknown: no older release could be tested (61 untestable releases).
+23:40:08  prometheus-c9b1ba-2199 fix        work    Started.
+23:41:53  prometheus-c9b1ba-2199 fix        work    Model fix-1: 253172 input, 2014 output (24 reasoning).
+23:41:53  prometheus-c9b1ba-2199 fix        work    Attempt 1: candidate built.
+23:41:53  prometheus-c9b1ba-2199 verify     work    Started.
+23:42:26  prometheus-c9b1ba-2199 verify     work    Attempt 1: passed.
+23:42:26  prometheus-c9b1ba-2199 gate       work    Started.
+23:42:32  prometheus-c9b1ba-2199 gate       waiting Waiting for the quality gate.
+23:43:00  prometheus-c9b1ba-2199 gate       work    Attempt 1: passed.
+23:43:00  prometheus-c9b1ba-2199 finish     work    Started.
+23:43:04  prometheus-c9b1ba-2199 finish     work    Outcome: fixed. Tokens: 527407 input, 4556 output (293 reasoning).
+23:43:04  prometheus-7c6a40-2203 read       work    Started.
+23:43:10  prometheus-7c6a40-2203 read       work    Model read: 5031 input, 177 output (0 reasoning).
+23:43:10  prometheus-7c6a40-2203 reproduce  work    Started.
+23:44:21  prometheus-7c6a40-2203 reproduce  work    Model reproduce-1: 113378 input, 1855 output (449 reasoning).
+23:44:25  prometheus-7c6a40-2203 reproduce  work    Attempt 1: bug in all three runs.
+23:44:25  prometheus-7c6a40-2203 challenge  work    Started.
+23:44:29  prometheus-7c6a40-2203 challenge  work    Model challenge-1: 10996 input, 84 output (0 reasoning).
+23:44:29  prometheus-7c6a40-2203 challenge  work    same_bug
+23:44:29  prometheus-7c6a40-2203 history    work    Started.
+23:44:29  prometheus-7c6a40-2203 history    work    head 7c6a403 bug
+23:44:31  prometheus-7c6a40-2203 history    work    release v1.24.1 bug
+23:44:31  prometheus-7c6a40-2203 history    work    release v1.24.0 bug
+23:44:31  prometheus-7c6a40-2203 history    work    release v1.24.0-rc.0 bug
+23:44:33  prometheus-7c6a40-2203 history    work    release v1.23.2 bug
+23:44:33  prometheus-7c6a40-2203 history    work    release v1.23.1 bug
+23:44:33  prometheus-7c6a40-2203 history    work    release v1.23.0 bug
+23:44:34  prometheus-7c6a40-2203 history    work    release v1.23.0-rc.1 bug
+23:44:35  prometheus-7c6a40-2203 history    work    release v1.22.0 bug
+23:44:35  prometheus-7c6a40-2203 history    work    release v1.22.0-rc.0 bug
+23:44:36  prometheus-7c6a40-2203 history    work    release v1.21.1 bug
+23:44:37  prometheus-7c6a40-2203 history    work    release v1.21.0 bug
+23:44:37  prometheus-7c6a40-2203 history    work    release v1.21.0-rc.0 bug
+23:44:38  prometheus-7c6a40-2203 history    work    release v1.20.5 bug
+23:44:38  prometheus-7c6a40-2203 history    work    release v1.20.4 bug
+23:44:38  prometheus-7c6a40-2203 history    work    release v1.20.3 bug
+23:44:40  prometheus-7c6a40-2203 history    work    release v1.20.2 bug
+23:44:40  prometheus-7c6a40-2203 history    work    release v1.20.1 bug
+23:44:40  prometheus-7c6a40-2203 history    work    release v1.20.0 bug
+23:44:42  prometheus-7c6a40-2203 history    work    release v1.19.0 bug
+23:44:42  prometheus-7c6a40-2203 history    work    release v1.18.0 bug
+23:44:42  prometheus-7c6a40-2203 history    work    release v1.16.0 bug
+23:44:45  prometheus-7c6a40-2203 history    work    release v1.15.1 bug
+23:44:45  prometheus-7c6a40-2203 history    work    release v1.15.0 bug
+23:44:45  prometheus-7c6a40-2203 history    work    release v1.14.0 bug
+23:44:47  prometheus-7c6a40-2203 history    work    release v1.13.1 bug
+23:44:47  prometheus-7c6a40-2203 history    work    release v1.13.0 bug
+23:44:47  prometheus-7c6a40-2203 history    work    release v1.12.2 bug
+23:44:49  prometheus-7c6a40-2203 history    work    release v1.12.1 bug
+23:44:49  prometheus-7c6a40-2203 history    work    release v1.12.0 bug
+23:44:49  prometheus-7c6a40-2203 history    work    release v1.11.0 bug
+23:44:52  prometheus-7c6a40-2203 history    work    release v1.10.0 bug
+23:44:52  prometheus-7c6a40-2203 history    work    release v1.9.0 bug
+23:44:52  prometheus-7c6a40-2203 history    work    release v1.8.0 bug
+23:44:54  prometheus-7c6a40-2203 history    work    release v1.7.1 bug
+23:44:54  prometheus-7c6a40-2203 history    work    release v1.7.0 bug
+23:44:54  prometheus-7c6a40-2203 history    work    release v1.6.0 bug
+23:44:56  prometheus-7c6a40-2203 history    work    release v1.5.1 bug
+23:44:56  prometheus-7c6a40-2203 history    work    release v1.5.0 bug
+23:44:56  prometheus-7c6a40-2203 history    work    release v1.4.1 bug
+23:44:58  prometheus-7c6a40-2203 history    work    release v1.4.0 bug
+23:44:58  prometheus-7c6a40-2203 history    work    release v1.3.0 bug
+23:44:58  prometheus-7c6a40-2203 history    work    release v1.2.1 bug
+23:45:00  prometheus-7c6a40-2203 history    work    release v1.2.0 bug
+23:45:00  prometheus-7c6a40-2203 history    work    release v1.1.0 bug
+23:45:00  prometheus-7c6a40-2203 history    work    release v1.0.0 bug
+23:45:02  prometheus-7c6a40-2203 history    work    release v0.9.4 bug
+23:45:02  prometheus-7c6a40-2203 history    work    release v0.9.3 bug
+23:45:02  prometheus-7c6a40-2203 history    work    release v0.9.2 bug
+23:45:02  prometheus-7c6a40-2203 history    work    release v0.9.1 untestable
+23:45:02  prometheus-7c6a40-2203 history    work    release v0.9.0 untestable
+23:45:02  prometheus-7c6a40-2203 history    work    release v0.9.0-pre1 untestable
+23:45:03  prometheus-7c6a40-2203 history    work    10 more releases untestable.
+23:45:03  prometheus-7c6a40-2203 fix        work    Started.
+23:47:38  prometheus-7c6a40-2203 fix        work    Model fix-1: 233907 input, 1648 output (105 reasoning).
+23:47:39  prometheus-7c6a40-2203 fix        work    Attempt 1: candidate built.
+23:47:39  prometheus-7c6a40-2203 verify     work    Started.
+23:48:20  prometheus-7c6a40-2203 verify     work    Attempt 1: passed.
+23:48:20  prometheus-7c6a40-2203 gate       work    Started.
+23:48:27  prometheus-7c6a40-2203 gate       waiting Waiting for the quality gate.
+23:48:56  prometheus-7c6a40-2203 gate       work    Attempt 1: passed.
+23:48:56  prometheus-7c6a40-2203 finish     work    Started.
+23:48:59  prometheus-7c6a40-2203 finish     work    Outcome: fixed. Tokens: 363312 input, 3764 output (554 reasoning).
+23:48:59  prometheus-f93020-2213 read       work    Started.
+23:49:05  prometheus-f93020-2213 read       work    Model read: 4605 input, 144 output (0 reasoning).
+23:49:05  prometheus-f93020-2213 reproduce  work    Started.
+23:50:14  prometheus-f93020-2213 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+23:50:14  prometheus-f93020-2213 reproduce  work    Outcome: error. Tokens: 4605 input, 144 output (0 reasoning).
+23:50:14  go-github-4ef89c-4720 read       work    Started.
+23:50:23  go-github-4ef89c-4720 read       work    Model read: 4612 input, 212 output (0 reasoning).
+23:50:23  go-github-4ef89c-4720 reproduce  work    Started.
+23:52:36  go-github-4ef89c-4720 reproduce  work    Model reproduce-1: 161243 input, 2647 output (219 reasoning).
+23:52:51  go-github-4ef89c-4720 reproduce  work    Attempt 1: bug in all three runs.
+23:52:51  go-github-4ef89c-4720 challenge  work    Started.
+23:52:56  go-github-4ef89c-4720 challenge  work    Model challenge-1: 23600 input, 81 output (0 reasoning).
+23:52:56  go-github-4ef89c-4720 challenge  work    same_bug
+23:52:56  go-github-4ef89c-4720 history    work    Started.
+23:52:56  go-github-4ef89c-4720 history    work    head 4ef89ca bug
+23:52:59  go-github-4ef89c-4720 history    work    release v93.0.0 bug
+23:52:59  go-github-4ef89c-4720 history    work    release v92.0.0 bug
+23:52:59  go-github-4ef89c-4720 history    work    release v91.0.0 bug
+23:53:01  go-github-4ef89c-4720 history    work    release v90.0.0 bug
+23:53:01  go-github-4ef89c-4720 history    work    release v89.0.0 bug
+23:53:01  go-github-4ef89c-4720 history    work    release v88.0.0 bug
+23:53:03  go-github-4ef89c-4720 history    work    release v87.0.0 bug
+23:53:03  go-github-4ef89c-4720 history    work    release v86.0.0 untestable
+23:53:03  go-github-4ef89c-4720 history    work    release v85.0.0 untestable
+23:53:04  go-github-4ef89c-4720 history    work    release v84.0.0 untestable
+23:53:44  go-github-4ef89c-4720 history    work    144 more releases untestable.
+23:53:44  go-github-4ef89c-4720 fix        work    Started.
+23:54:27  night           night      waiting The computer slept for less than 1 s.
+23:59:10  go-github-4ef89c-4720 fix        work    Model fix-1: 742148 input, 2755 output (738 reasoning).
+23:59:11  go-github-4ef89c-4720 fix        work    Attempt 1: candidate built.
+23:59:11  go-github-4ef89c-4720 verify     work    Started.
+00:00:02  go-github-4ef89c-4720 verify     work    Attempt 1: passed.
+00:00:02  go-github-4ef89c-4720 gate       work    Started.
+00:00:12  go-github-4ef89c-4720 gate       waiting Waiting for the quality gate.
+00:01:12  go-github-4ef89c-4720 gate       waiting Still waiting for the quality gate.
+00:02:12  go-github-4ef89c-4720 gate       work    Still waiting for the quality gate.
+00:03:12  go-github-4ef89c-4720 gate       waiting Still waiting for the quality gate.
+00:04:12  go-github-4ef89c-4720 gate       waiting Still waiting for the quality gate.
+00:05:12  go-github-4ef89c-4720 gate       waiting Still waiting for the quality gate.
+00:06:12  go-github-4ef89c-4720 gate       work    Still waiting for the quality gate.
+00:07:12  go-github-4ef89c-4720 gate       waiting Still waiting for the quality gate.
+00:08:12  go-github-4ef89c-4720 gate       waiting Still waiting for the quality gate.
+00:09:12  go-github-4ef89c-4720 gate       waiting Still waiting for the quality gate.
+00:10:11  go-github-4ef89c-4720 gate       work    Attempt 1: unavailable.
+00:10:11  go-github-4ef89c-4720 gate       work    Outcome: gate_unavailable. Tokens: 931603 input, 5695 output (957 reasoning).
+00:10:11  prometheus-d45663-2228 read       work    Started.
+00:10:19  prometheus-d45663-2228 read       work    Model read: 4782 input, 234 output (0 reasoning).
+00:10:19  prometheus-d45663-2228 reproduce  work    Started.
+00:11:06  prometheus-d45663-2228 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+00:11:06  prometheus-d45663-2228 reproduce  work    Outcome: error. Tokens: 4782 input, 234 output (0 reasoning).
+00:11:06  go-github-d5ae3d-4727 read       work    Started.
+00:11:13  go-github-d5ae3d-4727 read       work    Model read: 4983 input, 194 output (0 reasoning).
+00:11:13  go-github-d5ae3d-4727 reproduce  work    Started.
+00:12:18  go-github-d5ae3d-4727 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+00:12:18  go-github-d5ae3d-4727 reproduce  work    Outcome: error. Tokens: 4983 input, 194 output (0 reasoning).
+00:12:18  go-github-5c5bbe-4731 read       work    Started.
+00:12:24  go-github-5c5bbe-4731 read       work    Model read: 4953 input, 175 output (0 reasoning).
+00:12:24  go-github-5c5bbe-4731 reproduce  work    Started.
+00:12:56  go-github-5c5bbe-4731 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+00:12:56  go-github-5c5bbe-4731 reproduce  work    Outcome: error. Tokens: 4953 input, 175 output (0 reasoning).
+00:12:56  go-github-49f1e2-4762 read       work    Started.
+00:13:05  go-github-49f1e2-4762 read       work    Model read: 5061 input, 294 output (0 reasoning).
+00:13:05  go-github-49f1e2-4762 reproduce  work    Started.
+00:14:53  go-github-49f1e2-4762 reproduce  work    Model reproduce-1: 198567 input, 3030 output (897 reasoning).
+00:15:00  go-github-49f1e2-4762 reproduce  work    Attempt 1: bug in all three runs.
+00:15:00  go-github-49f1e2-4762 challenge  work    Started.
+00:15:05  go-github-49f1e2-4762 challenge  work    Model challenge-1: 9280 input, 108 output (0 reasoning).
+00:15:05  go-github-49f1e2-4762 challenge  work    same_bug
+00:15:05  go-github-49f1e2-4762 history    work    Started.
+00:15:05  go-github-49f1e2-4762 history    work    head 49f1e2e bug
+00:15:06  go-github-49f1e2-4762 history    work    release v93.0.0 bug
+00:15:06  go-github-49f1e2-4762 history    work    release v92.0.0 bug
+00:15:06  go-github-49f1e2-4762 history    work    release v91.0.0 bug
+00:15:07  go-github-49f1e2-4762 history    work    release v90.0.0 bug
+00:15:07  go-github-49f1e2-4762 history    work    release v89.0.0 bug
+00:15:07  go-github-49f1e2-4762 history    work    release v88.0.0 bug
+00:15:08  go-github-49f1e2-4762 history    work    release v87.0.0 bug
+00:15:08  go-github-49f1e2-4762 history    work    release v86.0.0 untestable
+00:15:08  go-github-49f1e2-4762 history    work    release v85.0.0 untestable
+00:15:09  go-github-49f1e2-4762 history    work    release v84.0.0 untestable
+00:15:37  go-github-49f1e2-4762 history    work    144 more releases untestable.
+00:15:37  go-github-49f1e2-4762 fix        work    Started.
+00:19:09  go-github-49f1e2-4762 fix        work    Model fix-1: 632527 input, 4293 output (808 reasoning).
+00:19:09  go-github-49f1e2-4762 fix        work    Attempt 1: candidate built.
+00:19:10  go-github-49f1e2-4762 verify     work    Started.
+00:19:44  go-github-49f1e2-4762 verify     work    Attempt 1: passed.
+00:19:44  go-github-49f1e2-4762 gate       work    Started.
+00:19:51  go-github-49f1e2-4762 gate       waiting Waiting for the quality gate.
+00:20:51  go-github-49f1e2-4762 gate       waiting Still waiting for the quality gate.
+00:21:51  go-github-49f1e2-4762 gate       work    Still waiting for the quality gate.
+00:22:51  go-github-49f1e2-4762 gate       waiting Still waiting for the quality gate.
+00:23:51  go-github-49f1e2-4762 gate       waiting Still waiting for the quality gate.
+00:24:51  go-github-49f1e2-4762 gate       waiting Still waiting for the quality gate.
+00:25:51  go-github-49f1e2-4762 gate       work    Still waiting for the quality gate.
+00:26:51  go-github-49f1e2-4762 gate       waiting Still waiting for the quality gate.
+00:27:51  go-github-49f1e2-4762 gate       work    Still waiting for the quality gate.
+00:28:51  go-github-49f1e2-4762 gate       waiting Still waiting for the quality gate.
+00:29:51  go-github-49f1e2-4762 gate       work    Attempt 1: unavailable.
+00:29:51  go-github-49f1e2-4762 gate       work    Outcome: gate_unavailable. Tokens: 845435 input, 7725 output (1705 reasoning).
+00:29:51  go-github-cb25f1-4807 read       work    Started.
+00:29:58  go-github-cb25f1-4807 read       work    Model read: 4830 input, 191 output (0 reasoning).
+00:29:58  go-github-cb25f1-4807 reproduce  work    Started.
+00:30:58  go-github-cb25f1-4807 reproduce  work    Case stopped in reproduce: The model provider chatgpt refused the request.
+00:30:58  go-github-cb25f1-4807 reproduce  work    Outcome: error. Tokens: 4830 input, 191 output (0 reasoning).
+00:30:58  night           night      waiting Backlog empty. Waiting for new reports.
+00:32:54  night           night      waiting The computer slept for less than 1 s.
+00:33:21  night           night      waiting The computer slept for less than 1 s.
+00:33:25  night           night      waiting The computer slept for less than 1 s.
+00:35:38  night           night      waiting The computer slept for less than 1 s.
+00:47:51  night           night      waiting The computer slept for 3 s.
+00:48:42  night           night      waiting Backlog empty. Waiting for new reports.
+00:53:53  night           night      waiting The computer slept for less than 1 s.
+00:55:43  night           night      waiting The computer slept for less than 1 s.
+01:05:13  night           night      waiting The computer slept for 1 s.
+01:05:34  night           night      waiting Backlog empty. Waiting for new reports.
+01:06:24  night           night      waiting The computer slept for less than 1 s.
+01:07:08  night           night      waiting The computer slept for less than 1 s.
+01:20:09  night           night      waiting Backlog empty. Waiting for new reports.
+01:35:09  night           night      waiting Backlog empty. Waiting for new reports.
+01:50:09  night           night      waiting Backlog empty. Waiting for new reports.
+02:05:09  night           night      waiting Backlog empty. Waiting for new reports.
+02:20:09  night           night      waiting Backlog empty. Waiting for new reports.
+02:35:09  night           night      waiting Backlog empty. Waiting for new reports.
+02:50:09  night           night      waiting Backlog empty. Waiting for new reports.
+03:05:09  night           night      waiting Backlog empty. Waiting for new reports.
+03:20:09  night           night      waiting Backlog empty. Waiting for new reports.
+03:35:09  night           night      waiting Backlog empty. Waiting for new reports.
+03:50:09  night           night      waiting Backlog empty. Waiting for new reports.
+04:05:09  night           night      waiting Backlog empty. Waiting for new reports.
+04:20:09  night           night      waiting Backlog empty. Waiting for new reports.
+04:35:09  night           night      waiting Backlog empty. Waiting for new reports.
+04:50:09  night           night      waiting Backlog empty. Waiting for new reports.
+05:05:10  night           night      waiting Backlog empty. Waiting for new reports.
+05:20:10  night           night      waiting Backlog empty. Waiting for new reports.
+05:28:08  night           night      work    Preparing the morning report.
+05:28:08  expr-52612b-609 finish     work    Reporter started.
+05:28:28  expr-52612b-609 finish     work    Reporter did not return a usable title.
+05:28:28  prometheus-7d30a8-1619 finish     work    Reporter started.
+05:28:48  prometheus-7d30a8-1619 finish     work    Reporter did not return a usable title.
+05:28:48  go-github-af24e3-4457 finish     work    Reporter started.
+05:29:08  go-github-af24e3-4457 finish     work    Reporter did not return a usable title.
+05:29:08  go-github-284029-4656 finish     work    Reporter started.
+05:29:29  go-github-284029-4656 finish     work    Reporter did not return a usable title.
+05:29:29  prometheus-c9b1ba-2199 finish     work    Reporter started.
+05:29:49  prometheus-c9b1ba-2199 finish     work    Reporter did not return a usable title.
+05:29:49  prometheus-7c6a40-2203 finish     work    Reporter started.
+05:30:09  prometheus-7c6a40-2203 finish     work    Reporter did not return a usable title.
+05:30:09  go-github-4ef89c-4720 finish     work    Reporter started.
+05:30:29  go-github-4ef89c-4720 finish     work    Reporter did not return a usable title.
+05:30:29  go-github-49f1e2-4762 finish     work    Reporter started.
+05:30:49  go-github-49f1e2-4762 finish     work    Reporter did not return a usable title.
+05:30:49  night           night      work    Night complete. Tokens: 5190995 input, 44254 output (7250 reasoning).
