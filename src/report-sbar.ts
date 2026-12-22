@@ -37,8 +37,8 @@ function situation(row: ReportCase): string {
   if (gateRejected(row)) {
     const gate = row.checks?.gate;
     const when = gate?.rechecked ? " on recheck" : gate?.attempts === 1 ? " once" : gate?.attempts ? ` ${count(gate.attempts)} times` : "";
-    const draft = row.pr?.open && row.pr.draft ? "; the draft pull request stays open" : "";
-    return `Not fixed. SonarQube rejected the fix${when}${draft}.`;
+    const draft = row.pr?.open && row.pr.draft ? " The draft pull request stays open." : "";
+    return `Not fixed. SonarQube rejected the fix${when}.${draft}`;
   }
   return row.status;
 }
@@ -91,13 +91,14 @@ function scoreAssessment(score: ScoreCase): string {
 function testAssessment(row: ReportCase): string {
   const checks = row.checks;
   const test = row.failure?.test ? `The reproduction test “${row.failure.test}”` : "The reproduction test";
-  const before = checks?.reproduced ? `${test} failed 3 of 3 times before any fix` : "";
+  const before = checks?.reproduced ? `${test} failed 3 of 3 times before any fix.` : "";
+  const start = before ? `${before} ` : "";
   switch (checks?.local) {
-    case "passed": return `${before}; it passed 3 of 3 times with the fix, and the project’s tests and go vet found no new failures`;
-    case "test failures": return `${before}; it passed with the candidate, and go vet found nothing new, but the project’s tests found new failures`;
-    case "vet findings": return `${before}; it passed with the candidate, but go vet found new issues before the full suite ran`;
-    case "reproduction failed": return `${before}; it did not pass reliably with the candidate`;
-    case "incomplete": return `${before}; local verification did not complete`;
+    case "passed": return `${start}It passed 3 of 3 times with the fix. The project’s tests and go vet found no new failures`;
+    case "test failures": return `${start}It passed with the candidate. Go vet found nothing new. The project’s tests found new failures`;
+    case "vet findings": return `${start}It passed with the candidate, but go vet found new issues before the full suite ran`;
+    case "reproduction failed": return `${start}It did not pass reliably with the candidate`;
+    case "incomplete": return `${start}Local verification did not complete`;
     default: return before || (checks?.reproductionChecked ? "The reproduction checks did not confirm the reported bug" : "");
   }
 }
@@ -126,7 +127,7 @@ function noTest(row: ReportCase): boolean {
 
 function assessment(row: ReportCase, score?: ScoreCase): string {
   if (noTest(row)) {
-    const stopped = `No test was written; the case stopped at ${stepLabel(row.step) ?? "an unrecorded step"}.`;
+    const stopped = `No test was written. The case stopped at ${stepLabel(row.step) ?? "an unrecorded step"}.`;
     return score?.result === "right to decline" ? `${stopped} ${sentence(scoreAssessment(score))}` : stopped;
   }
   const scored = score && (score.result !== "no fix" || row.hadFix || row.checks?.local) ? scoreAssessment(score) : "";
@@ -137,12 +138,12 @@ function assessment(row: ReportCase, score?: ScoreCase): string {
 function scoredRecommendation(score: ScoreCase): string | undefined {
   switch (score.result) {
     case "wrong": return score.b && score.b.kind !== "fail" ? "Check that the crew understood the bug before merging."
-      : "Check that the crew understood the bug before merging; its test fails on the maintainers' fix.";
-    case "fixes the report, differs from the maintainers": return "Review it; the maintainers' own test asks for more than the report did.";
+      : "Check that the crew understood the bug before merging. Its test fails on the maintainers' fix.";
+    case "fixes the report, differs from the maintainers": return "Review it. The maintainers' own test asks for more than the report did.";
     case "matches": return "Review and merge if it fits.";
     case "cannot compare": return score.reason && !/build|compil/iu.test(score.reason)
-      ? "Review by hand; the score could not compare the fixes."
-      : "Review by hand; the maintainers' test does not build on this version.";
+      ? "Review by hand. The score could not compare the fixes."
+      : "Review by hand. The maintainers' test does not build on this version.";
   }
 }
 

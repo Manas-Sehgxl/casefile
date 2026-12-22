@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, chmodSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
@@ -18,6 +18,14 @@ export async function crewGit(dir: string, args: string[], signal?: AbortSignal)
   return (await exec(program("git"), ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", ...args], {
     cwd: dir, signal, env, maxBuffer: 8 * 1024 * 1024,
   })).stdout;
+}
+
+export function crewGitSync(dir: string, args: string[], timeoutMs = 10_000, maxBuffer = 8 * 1024 * 1024): string {
+  checkPath(dir);
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null", GIT_TERMINAL_PROMPT: "0" };
+  return execFileSync(program("git"), ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", ...args], {
+    cwd: dir, encoding: "utf8", timeout: timeoutMs, maxBuffer, env,
+  });
 }
 
 export async function freshCheckout(base: string, sha: string, parent: string, branch: string, signal?: AbortSignal): Promise<string> {

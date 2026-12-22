@@ -13,7 +13,7 @@ kong-541: Review the fix — https://github.com/manas-sehgxl/kong-night-shift/pu
 expr-841: Review the fix — https://github.com/manas-sehgxl/expr-night-shift/pull/12
 kong-561: Review the fix — https://github.com/manas-sehgxl/kong-night-shift/pull/9
 kong-589: Review the fix — https://github.com/manas-sehgxl/kong-night-shift/pull/10
-expr-990 recommendation: Check that the crew understood the bug before merging; its test fails on the maintainers' fix.
+expr-990 recommendation: Check that the crew understood the bug before merging. Its test fails on the maintainers' fix.
 Killed while the crew was waiting. The crew started again.
 And 12 more cases in the full report.
 Totals: 25 reports · 14 fixed · 11 still at large.

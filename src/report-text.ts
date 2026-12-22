@@ -78,7 +78,7 @@ export function renderReportMarkdown(data: ReportData): string {
     ...(waiting.length ? ["## Waiting for SonarQube", ...waiting.map((row) => caseText(row, scores, data.mixedModels))] : []),
     ...(cold.length ? ["## Cold cases", ...cold.map((row) => caseText(row, scores, data.mixedModels))] : []),
     ...(data.solved.length ? ["## Solved", ...data.solved.map((row) => caseText(row, scores, data.mixedModels))] : []),
-    data.score && renderScoreMarkdown(data.score, md), ...data.closing.map((line) => md(line)), ...data.notes.map((line) => md(line)),
+    data.score && renderScoreMarkdown(data.score, md, data.hints), ...data.closing.map((line) => md(line)), ...data.notes.map((line) => md(line)),
   ].filter(Boolean).join("\n\n") + "\n";
 }
 

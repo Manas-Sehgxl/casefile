@@ -1,6 +1,6 @@
 import type { ReportCase } from "./report-cases.ts";
 import type { ReportEvidence } from "./report-data.ts";
-import { facts, h, link, text } from "./report-html-values.ts";
+import { facts, h, inlineCode, link, text } from "./report-html-values.ts";
 import type { RuleClass } from "./report-html-values.ts";
 
 function chart(evidence: ReportEvidence, ruleClass: RuleClass): string {
@@ -46,10 +46,10 @@ export function renderStory(evidence: ReportEvidence, ruleClass: RuleClass): str
   return `<section class="story" aria-labelledby="evidence"><div><p class="kick">Guilty commit · ${text(row.id)}</p><h2 id="evidence">${h(evidence.heading)}</h2>${chart(evidence, ruleClass)}${failingTest(row)}</div>
 ${facts([
     ["Commit", link(`<code>${h(culprit.sha.slice(0, 7))}</code>`, culprit.url)],
-    ...(culprit.subject ? [["Subject", text(culprit.subject)] as const] : []),
+    ...(culprit.subject ? [["Subject", inlineCode(culprit.subject)] as const] : []),
     ...(culprit.date ? [["Committed", h(culprit.date)] as const] : []),
-    ["Library", text(row.library)], ["Case", `<a href="#${h(row.id)}">${h(row.id)}</a>`],
-    ...(row.actual ? [["Effect", text(row.actual)] as const] : []),
-    ["Fix", row.pr?.open ? link("Ready for your review", row.pr.url) : h(row.status)],
+    ["Library", inlineCode(row.library)], ["Case", link(h(row.id), `#${row.id}`)],
+    ...(row.actual ? [["Effect", inlineCode(row.actual)] as const] : []),
+    ["Fix", row.pr?.open ? link("Ready for your review", row.pr.url) : inlineCode(row.status)],
   ], "facts")}</section>`;
 }

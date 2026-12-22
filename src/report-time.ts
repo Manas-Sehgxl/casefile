@@ -3,11 +3,22 @@ import { restartRecovery } from "./report-recovery.ts";
 
 const hour = 3_600_000;
 const minute = 60_000;
-const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
-const zone = clock.resolvedOptions().timeZone;
+const clockFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const zone = clockFormat.resolvedOptions().timeZone;
 const longDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 const shortDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "short" });
 const zonedClock = new Intl.DateTimeFormat(/^Asia\/(Kolkata|Calcutta)$/.test(zone) ? "en-IN" : "en-US", { timeZoneName: "short" });
+
+export function clock(time: number): string {
+  return new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+export function short(ms: number): string {
+  if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))} s`;
+  const minutes = Math.floor(ms / 60_000);
+  const seconds = Math.round(ms % 60_000 / 1000);
+  return `${minutes} min${seconds ? ` ${seconds} s` : ""}`;
+}
 
 export function reportDates(time: number): { long: string; short: string } {
   return { long: longDate.format(time), short: shortDate.format(time).replaceAll("/", ".") };
@@ -17,15 +28,15 @@ export function reportDateTime(value: string): string {
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return "at an unrecorded time";
   const name = zonedClock.formatToParts(time).find(({ type }) => type === "timeZoneName")?.value;
-  return `${reportDates(time).long}, ${clock.format(time)} ${name ?? zone}`;
+  return `${reportDates(time).long}, ${clockFormat.format(time)} ${name ?? zone}`;
 }
 
 export function reportSupervisorLine(at: string, message: string): string {
   const local = message.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})\b/gu, (stamp) => {
     const time = Date.parse(stamp);
-    return Number.isFinite(time) ? clock.format(time) : stamp;
+    return Number.isFinite(time) ? clockFormat.format(time) : stamp;
   });
-  return `${clock.format(Date.parse(at))} · ${local}`;
+  return `${clockFormat.format(Date.parse(at))} · ${local}`;
 }
 
 export function duration(ms: number): string {
@@ -104,11 +115,11 @@ function axis(start: number, end: number, position: (time: number) => number): P
   while (next <= end) {
     // Use the offset at each mark, including nights when clocks change.
     if (new Date(next).getMinutes() === 0) {
-      ticks.push({ left: position(next), label: clock.format(next) });
+      ticks.push({ left: position(next), label: clockFormat.format(next) });
       next += step - 59 * minute;
     } else next += minute;
   }
-  return ticks.length ? ticks : [{ left: 0, label: clock.format(start) }];
+  return ticks.length ? ticks : [{ left: 0, label: clockFormat.format(start) }];
 }
 
 function markers(events: readonly RunEvent[], supervisor: readonly SupervisorEntry[], position: (time: number) => number): ReportTimeline["marks"] {
@@ -117,7 +128,7 @@ function markers(events: readonly RunEvent[], supervisor: readonly SupervisorEnt
     const lastActivity = activity;
     if (event.kind !== "sleep") activity = event;
     const time = Date.parse(event.at);
-    const mark = (at: number, kind: "stop" | "restart", label: string) => ({ left: position(at), kind, label: `${clock.format(at)} · ${label}` });
+    const mark = (at: number, kind: "stop" | "restart", label: string) => ({ left: position(at), kind, label: `${clockFormat.format(at)} · ${label}` });
     if (event.kind === "stop") return [mark(time, "stop", "Stopped")];
     if (event.kind !== "restart") return [];
     const previous = events[i - 1];
@@ -146,7 +157,7 @@ export function buildTimeline(events: readonly RunEvent[], supervisor: readonly 
   const totals = { work: 0, waiting: 0, gap: 0, sleep: 0 };
   const cases = new Map<string, Bar[]>();
   const bar = ({ start, end }: Span): Bar => ({ left: position(start), width: position(end) - position(start),
-    label: `${clock.format(start)}–${clock.format(end)} (${duration(end - start)})` });
+    label: `${clockFormat.format(start)}–${clockFormat.format(end)} (${duration(end - start)})` });
   for (const span of spans) {
     totals[span.mode] += span.end - span.start;
     if (!span.caseId) continue;
@@ -157,7 +168,7 @@ export function buildTimeline(events: readonly RunEvent[], supervisor: readonly 
   const marks = [...crashMarks(supervisor, start, end, position), ...markers(events, supervisor, position)]
     .sort((a, b) => a.left - b.left);
   const finalBacklog = backlogStart !== undefined && backlogWait.at(-1)?.end === end ? {
-    range: `${clock.format(backlogStart)}–${clock.format(end)}`,
+    range: `${clockFormat.format(backlogStart)}–${clockFormat.format(end)}`,
     restarted: marks.some(({ kind, left }) => kind === "restart" && left > position(backlogStart)),
   } : undefined;
   return { zone, ticks: times.length ? axis(start, end, position) : [], cases, idle: backlogWait.map(bar), finalBacklog, marks, ...totals };

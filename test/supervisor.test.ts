@@ -124,7 +124,7 @@ test("restarts a failed night and combines durable supervisor and resume lines i
   await appendFile(join(f.runDir, "supervisor.log"), '{"torn":');
   assert.deepEqual(readSupervisorLog(f.runDir).map(({ message }) => message), lines);
   const html = await readFile(join(f.runDir, "report.html"), "utf8");
-  assert.match(html, /Supervisor and night restarts.*code 7.*Started again.*Picked up sample-1 again at history.*code 0/s);
+  assert.match(html, /Supervisor log and usage.*code 7.*Started again.*Picked up sample-1 again at history.*code 0/s);
   const md = await readFile(join(f.runDir, "report.md"), "utf8");
   assert.match(md, /Supervisor and night restarts[\s\S]*code 7[\s\S]*Picked up sample/);
   assert.deepEqual(readSupervisorLog(join(f.root, "nights", older)), []);
@@ -142,9 +142,8 @@ test("announces a single planned SIGKILL, kills the process group, and restarts"
   assert.ok(log.includes("The night was stopped with SIGKILL (planned crash test)."));
   const html = await readFile(join(f.runDir, "report.html"), "utf8");
   const md = await readFile(join(f.runDir, "report.md"), "utf8");
-  for (const report of [html, md]) {
-    assert.ok(report.split("Supervisor and night restarts")[1]?.includes(message));
-  }
+  assert.ok(html.split("Supervisor log and usage")[1]?.includes(message));
+  assert.ok(md.split("Supervisor and night restarts")[1]?.includes(message));
   assert.equal(JSON.parse(await readFile(join(f.root, "checkpoints", "cases", "sample-1", "case.json"), "utf8")).step, "history");
   const pid = await readFile(join(f.root, "descendant"), "utf8");
   assert.match(pid, /^\d+$/);

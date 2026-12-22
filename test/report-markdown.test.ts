@@ -41,11 +41,12 @@ test("Needs you distinguishes unscored fixes from scores without changing stored
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const paths = makeReportFixture(root, 6);
   const unscored = writeNightReport(paths);
+  assert.equal(unscored.hints, undefined);
   const fixes = unscored.actions.filter(({ label }) => label === "Review the fix");
   assert.equal(fixes.length, 2);
   const read = (name: string) => readFileSync(join(paths.nightDir, name), "utf8");
   assert.match(read("report.md"), /## Needs you\n\nThese fixes passed the crew's checks\. Checks do not prove a fix is what the maintainers would do, so review each one\.\n\n- /);
-  assert.match(read("report.html"), /<h2 id="needs">Needs you<\/h2><p>These fixes passed the crew&#39;s checks\. Checks do not prove a fix is what the maintainers would do, so review each one\.<\/p>/);
+  assert.match(read("report.html"), /<h2 id="needs">2 pull requests to review<\/h2>/);
 
   const reason = "the crew's test fails on the maintainers' fix";
   const stored = "fixes the report, differs from the maintainers";
@@ -66,14 +67,36 @@ test("Needs you distinguishes unscored fixes from scores without changing stored
   assert.ok(markdown.includes(`- ${displayed}: 1 of 2 cases (50%)`));
   assert.ok(markdown.includes(`| ${fixes[1]!.id} | ${displayed} · left \\| right # heading |`));
   const html = read("report.html");
-  assert.match(html, /<span class="sc"><bdi>Check first<\/bdi><\/span>/);
-  assert.match(html, /<span class="sc"><bdi>Partly matches<\/bdi><\/span>/);
+  assert.match(html, /<span class="sc">Wrong<\/span>/);
+  assert.match(html, /<span class="sc">Partly matches<\/span>/);
   assert.match(html, /<summary>Details<\/summary><ul><li>left \| right\n# heading/);
   assert.match(html, /<li>Partly matches: 1 of 2 cases \(50%\)<\/li>/);
   for (const report of [markdown, html]) {
     assert.ok(!report.includes(stored));
     assert.doesNotMatch(report, /These fixes passed/);
   }
+
+  const sealed = summarizeScore("fixture", [
+    { case: fixes[0]!.id, result: "wrong", hint: true },
+    { case: fixes[1]!.id, result: stored, hint: false },
+  ]);
+  sealed.sealed = { sealedAt: "2026-12-19T11:00:00.000Z", commitment: "a".repeat(64), verified: true, beforeFirstEvent: true };
+  writeNightReport(paths, sealed);
+  assert.equal(writeNightReport(paths, sealed).hints, undefined);
+  const unopenedMarkdown = read("report.md");
+  assert.match(unopenedMarkdown, /Not opened/);
+  assert.doesNotMatch(unopenedMarkdown, /Reports with a hint|\| Yes \|$/m);
+  writeFileSync(join(paths.nightDir, "revealed-key.json"), JSON.stringify({ nonce: "b".repeat(64), key: [
+    { case: fixes[0]!.id, hint: true }, { case: fixes[1]!.id, hint: false },
+  ] }));
+  const opened = writeNightReport(paths, sealed);
+  assert.deepEqual([...opened.hints!], [fixes[0]!.id]);
+  const hintedMarkdown = read("report.md");
+  assert.match(hintedMarkdown, /Reports with a hint \(included above\): 1 of 2 cases \(50%\)/);
+  const hintedRow = hintedMarkdown.split("\n").find((line) => line.startsWith(`| ${fixes[0]!.id} |`));
+  const unhintedRow = hintedMarkdown.split("\n").find((line) => line.startsWith(`| ${fixes[1]!.id} |`));
+  assert.match(hintedRow ?? "", /\| Yes \|$/);
+  assert.match(unhintedRow ?? "", /\| No \|$/);
 
   const withHostileText = renderReportMarkdown({ ...unscored, intro: ["<img> [link](bad) ![image](bad)\n# heading"] });
   assert.ok(withHostileText.includes("&lt;img&gt; \\[link\\](bad) !\\[image\\](bad)\n\\# heading"));

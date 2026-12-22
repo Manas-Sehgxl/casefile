@@ -19,3 +19,4 @@ This is an unedited run of `npm run night` on 25 real bug reports. The reports c
 | `events.jsonl` | Every event, one JSON object per line |
 | `report.html`, `report.md` | The morning report, with the score |
 | `score.json` | The score data |
+| `maintainer-fixes.json` | The maintainers' own fixes, saved after the night for the comparison |

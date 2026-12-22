@@ -29,9 +29,8 @@ test("the morning report allows only its hashed stylesheet", (t) => {
   const chartClass = html.match(/class="bi (layout-\d+)"/)?.[1];
   assert.ok(chartClass);
   assert.ok(css.includes(`.${chartClass}{--columns:${data.evidence?.columns}}`));
-  const waitingClass = html.match(/class="bar waiting (layout-\d+)"/)?.[1];
-  const waiting = data.timeline.idle[0];
-  assert.ok(waitingClass && waiting);
-  assert.ok(css.includes(`.${waitingClass}{left:${waiting.left.toFixed(4)}%;width:${waiting.width.toFixed(4)}%}`));
+  assert.match(css, /\.sheet\{overflow-x:auto/);
+  assert.match(css, /\.score-table\{overflow-x:auto/);
   assert.ok(html.includes('<div class="score-table" role="region" aria-label="Score table">'));
+  assert.doesNotMatch(html, /tabindex/);
 });

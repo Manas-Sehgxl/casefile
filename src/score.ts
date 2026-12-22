@@ -19,6 +19,7 @@ import type { ReportPaths } from "./report-data.ts";
 import { checkError, isAncestor, parentOf, prepareScoreCommit, runMaintainerTests, runScoreRepro, scoreReproModule } from "./score-checks.ts";
 import type { Check, Commit, ScoreRunner } from "./score-checks.ts";
 import { readAnswers } from "./score-answers.ts";
+import { writeMaintainerFixes } from "./report-patch-store.ts";
 import { preparedCommitKey, readScoreAnswerBytes, requireScoreCache, stampScoreCache } from "./score-cache.ts";
 import type { PreparedCommit } from "./score-cache.ts";
 import { verifyScoreSeal } from "./score-seal.ts";
@@ -134,6 +135,18 @@ function readScoreCase(stateDir: string, id: string): CaseState | undefined {
   catch (error) { if (!(error instanceof SyntaxError)) throw error; }
 }
 
+function maintainerPatches(states: ReadonlyMap<string, CaseState | undefined>, answers: ReadonlyMap<string, Answer | Error>) {
+  const rows: { case: string; repoDir: string; sha: string }[] = [];
+  for (const [id, state] of states) {
+    const answer = answers.get(id);
+    const fix = state && verified(state) ? candidate(state) : undefined;
+    if (fix && answer && !(answer instanceof Error) && answer.answerable) {
+      rows.push({ case: id, repoDir: answer.commit.repoDir, sha: answer.commit.sha });
+    }
+  }
+  return rows;
+}
+
 function requiredCommits(states: ReadonlyMap<string, CaseState | undefined>, answers: ReadonlyMap<string, Answer | Error>): PreparedCommit[] {
   const commits: PreparedCommit[] = [];
   for (const [id, state] of states) {
@@ -175,6 +188,7 @@ export async function scoreNight(options: ScoreOptions): Promise<Score> {
     const root = pathWithin(nightDir, ".score-work");
     await cleanCheckouts(root);
     const score = summarizeScore(night, await scoreCases(states, answers, { root, cacheDir, timeoutMs: 300_000 }), verified?.sealed);
+    writeMaintainerFixes(pathWithin(nightDir, "maintainer-fixes.json"), maintainerPatches(states, answers));
     if (verified) writeJson(pathWithin(nightDir, "revealed-key.json"), verified.revealed);
     writeJson(pathWithin(nightDir, "score.json"), score);
     writeNightReport(options, score);

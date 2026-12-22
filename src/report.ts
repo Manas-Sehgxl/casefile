@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { durableWrite, readJson } from "./durable.ts";
 import { reportDirectories } from "./night-config.ts";
 import { readReportData } from "./report-data.ts";
+import { readReportHints } from "./report-attachments.ts";
 import type { ReportData, ReportPaths } from "./report-data.ts";
 import { renderReportHtml } from "./report-html.ts";
 import { renderReportMarkdown, renderReportMessage, sendReportMessage } from "./report-text.ts";
@@ -14,6 +15,9 @@ import type { Score } from "./score-data.ts";
 export function writeNightReport(paths: ReportPaths, score?: Score): ReportData {
   const data = readReportData(paths);
   data.score = score ?? readJson<Score>(pathWithin(paths.nightDir, "score.json"));
+  const hints = readReportHints(paths.nightDir, data.score);
+  if (hints) data.hints = hints;
+  else delete data.hints;
   durableWrite(pathWithin(paths.nightDir, "report.html"), renderReportHtml(data));
   durableWrite(pathWithin(paths.nightDir, "report.md"), renderReportMarkdown(data));
   durableWrite(pathWithin(paths.nightDir, "report-message.txt"), renderReportMessage(data));
