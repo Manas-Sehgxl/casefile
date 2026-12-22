@@ -3,6 +3,7 @@ import type { ReportData } from "./report-data.ts";
 import { h, paragraphs } from "./report-html-values.ts";
 import { caseGroupLabel, groupLabels, groups, shape } from "./report-shapes.ts";
 import type { Group } from "./report-shapes.ts";
+import { reportHeadline, reportIntro } from "./report-outcomes.ts";
 import { duration } from "./report-time.ts";
 
 export interface GroupedCase { row: ReportCase; group: Group }
@@ -28,7 +29,7 @@ export function renderPoster(data: ReportData, cases: readonly GroupedCase[]): s
   const { work, waiting, gap, sleep } = data.timeline;
   const time = data.date ? `<p class="time">${duration(work + waiting + gap + sleep)} unattended · ${duration(work)} working</p>` : "";
   return `<section class="poster" aria-labelledby="headline"><ol class="grid" role="list" aria-label="${cases.length} bug reports, one tile each">${tiles}</ol>
-<div class="side"><p class="vert" aria-hidden="true">NIGHT${data.posterDate ? ` · ${h(data.posterDate)}` : ""}</p><div><p class="kicker">Stage clear</p><h1 id="headline">${h(data.headline)}</h1>
+<div class="side"><p class="vert" aria-hidden="true">NIGHT${data.posterDate ? ` · ${h(data.posterDate)}` : ""}</p><div><p class="kicker">Stage clear</p><h1 id="headline">${h(reportHeadline(data))}</h1>
 <ol class="tally" role="list">${rows}<li class="total"><span>Bug reports</span>${dots}<b>${cases.length}</b></li></ol>${time}
-${data.intro.length || data.date ? `<div class="intro">${paragraphs([data.date, ...data.intro].filter(Boolean))}</div>` : ""}</div></div></section>`;
+${data.intro.length || data.date ? `<div class="intro">${paragraphs([data.date, ...reportIntro(data)].filter(Boolean))}</div>` : ""}</div></div></section>`;
 }

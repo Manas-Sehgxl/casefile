@@ -9,8 +9,6 @@ import { reportDateTime } from "./report-time.ts";
 const caveats = "The maintainers’ fixes are public. The crew’s test environment had no network access during the night. Some reports suggested a fix themselves (hint: true). A model may have seen older code during its training.";
 const columns = ["Case", "Result", "A: maintainer tests on crew fix", "B: crew reproduction on maintainer fix", "Crew reproduction on crew fix", "Culprit ancestor of fix", "Reproduction on culprit’s parent", "Hint"];
 
-export const unscoredReviewNote = "These fixes passed the crew's checks. Checks do not prove a fix is what the maintainers would do, so review each one.";
-
 export function resultLabel(result: ScoreResult): string {
   switch (result) {
     case "matches": return groupLabels.match;
@@ -74,7 +72,7 @@ export function renderScoreMarkdown(score: Score, escape: (value: string, contex
 
 const htmlColumns = ["Case", "Result", "Maintainers’ test on the crew’s fix", "Crew’s test on the maintainers’ fix", "Guilty commit"];
 
-const scoreRank: Record<Group, number> = { wrong: 0, more: 1, match: 2, nocmp: 3, gate: 4, thin: 5, refused: 6 };
+const scoreRank: Partial<Record<Group, number>> = { wrong: 0, more: 1, match: 2, nocmp: 3, gate: 4, thin: 5, refused: 6 };
 
 function checkLabel(check?: Check): string {
   if (check?.kind === "pass") return "Passes";
@@ -111,8 +109,8 @@ export function renderScoreHtml(score: Score, escape: (value: string) => string,
   const rows = score.cases.map((entry) => {
     const report = reports.get(entry.case);
     const group = caseGroup(report ?? entry, entry.result);
-    return { entry, report, group: entry.result === "no fix" && group === "nocmp" ? "gate" as const : group };
-  }).sort((a, b) => scoreRank[a.group] - scoreRank[b.group]);
+    return { entry, report, group };
+  }).sort((a, b) => (scoreRank[a.group] ?? 7) - (scoreRank[b.group] ?? 7));
   return `<section class="score" aria-labelledby="score"><h2 id="score">How often was the crew right?</h2>
 <p class="lede">The scorer compares the crew’s work with the maintainers’ fixes after the night.</p><p class="seal">${escape(sealNote(score))}</p>
 <div class="score-table" role="region" aria-label="Score table"><table><thead><tr>${headings}</tr></thead>${rows.map(({ entry, report, group }) => scoreRow(entry, group, escape, report)).join("")}</table></div>
