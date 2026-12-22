@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { waitUntil } from "../src/night-clock.ts";
+import { nightClock, waitUntil } from "../src/night-clock.ts";
 import { runNight } from "../src/night.ts";
 import { readReportData } from "../src/report-data.ts";
 import { fixture, loadFixtureConfig } from "./crew-fakes.ts";
@@ -30,6 +30,33 @@ test("a wait rechecks wall time and ends as soon as its deadline passed during s
   assert.deepEqual(delays, [3 * minute]);
   assert.equal(clock.awakeNow(), minute);
 });
+
+for (const [name, sleep, readBefore, readAfter, detected, nextDetected] of [
+  ["slow read", 0, 7000, 8000, 0, 0],
+  ["sub-five-second difference", 4999, 0, 0, 0, 0],
+  ["long sleep", 8000, 0, 0, 8000, 0],
+  ["five-second sleep with a slow read before the boot timestamp", 5000, 7000, 0, 5000, 0],
+  ["long sleep obscured by a pause after the boot timestamp", 8000, 0, 9000, 0, 8000],
+] as const) {
+  test(`the night clock accounts for ${name}`, () => {
+    const clock = fakeClock();
+    let slow = false;
+    const sample = nightClock({ ...clock, bootNow() {
+      if (slow) clock.advance(readBefore);
+      const boot = clock.now();
+      if (slow) clock.advance(readAfter);
+      return boot;
+    } });
+    clock.advance(10_000, sleep);
+    slow = true;
+    assert.deepEqual(sample(), { runningMs: 10_000, sleepMs: detected });
+    slow = false;
+    clock.advance(2000);
+    const runningMs = 12_000 + readBefore + readAfter;
+    assert.deepEqual(sample(), { runningMs, sleepMs: nextDetected });
+    assert.deepEqual(sample(), { runningMs, sleepMs: 0 });
+  });
+}
 
 test("sleep is logged once and excluded from minimum runtime and report totals", async (t) => {
   const { root } = await fixture(t, "", false);
